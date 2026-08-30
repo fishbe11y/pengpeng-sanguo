@@ -50,9 +50,11 @@ export class Enemy {
     g.clear();
     const flash = this.hitFlash > 0;
     const r = this.def.radius * (1 + 0.06 * Math.sin(this.animT * 6));
-    // 影子
-    g.fillStyle(0x000000, 0.3);
-    g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 1, r * 1.7, 3);
+    // 双层软影子(接地感)
+    g.fillStyle(0x000000, 0.14);
+    g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 2, r * 2.1, 4);
+    g.fillStyle(0x000000, 0.22);
+    g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 1, r * 1.4, 3);
     // blob 主体:主圆 + 两个错位圆,产生生物感
     const body = flash ? C.fg(0) : this.def.color;
     const lumpA = this.animT * 1.7;

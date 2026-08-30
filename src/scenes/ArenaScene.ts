@@ -69,7 +69,7 @@ export class ArenaScene extends Phaser.Scene {
     this.wave = 0;
     this.gold = 0;
     this.recruitIdx = START_UNITS;
-    this.betweenTimer = 1.2;
+    this.betweenTimer = 0.8;
     this.gameOver = false;
     this.acc = 0;
     this.hitStop = 0;
@@ -286,6 +286,7 @@ export class ArenaScene extends Phaser.Scene {
                 }
               }
               this.fx.hitCircle(p.x, p.y, p.aoe, C.orange(0));
+              this.fx.burst(p.x, p.y, C.orange(0), 10, 80);
             } else {
               this.damageEnemy(e, p.dmg, p.vx, p.vy, 60);
             }
@@ -342,7 +343,7 @@ export class ArenaScene extends Phaser.Scene {
       if (leader) this.addUnit(def, leader.x, leader.y);
       this.message(`武将来投:${def.name}`, hex(C.yellow(0)), 40);
     }
-    const count = Math.min(3 + this.wave, 26);
+    const count = Math.min(5 + this.wave * 2, 40);
     const leader = this.units[0];
     for (let i = 0; i < count; i++) {
       // 每 5 波刷一个黄巾头目压轴
@@ -353,7 +354,7 @@ export class ArenaScene extends Phaser.Scene {
       this.spawnQueue.push({ t, def, x: pos.x, y: pos.y });
       this.fx.spawnMarker(pos.x, pos.y, t);
     }
-    this.betweenTimer = 1.4;
+    this.betweenTimer = 1;
   }
 
   private findSpawnPos(leader: Unit | undefined): { x: number; y: number } {
@@ -374,8 +375,8 @@ export class ArenaScene extends Phaser.Scene {
     e.hp -= amount;
     e.hitFlash = 0.1;
     knock(e, dirX, dirY, force);
-    this.fx.damageText(e.x, e.y - e.def.h / 2 - 4, String(amount));
-    this.fx.burst(e.x, e.y, e.def.color, 3, 40);
+    this.fx.damageText(e.x, e.y - e.def.radius - 4, String(amount));
+    this.fx.burst(e.x, e.y, e.def.color, 5, 50);
     if (e.hp <= 0) {
       e.dead = true;
       const elite = e.def.id === "huangjinElite";

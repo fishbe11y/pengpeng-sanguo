@@ -62,9 +62,11 @@ export class Unit {
     const sy = this.attackFlash > 0 ? 0.8 : 1;
     const w = UNIT_RADIUS * 2 * sx;
     const h = UNIT_RADIUS * 2 * sy;
-    // 落地影子(接地感)
-    g.fillStyle(0x000000, 0.3);
-    g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 1, w * 0.9, 3);
+    // 双层软影子(接地感)
+    g.fillStyle(0x000000, 0.14);
+    g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 2, w * 1.3, 4);
+    g.fillStyle(0x000000, 0.22);
+    g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 1, w * 0.8, 3);
     // 本体 + 深色描边
     g.fillStyle(flash ? C.fg(0) : this.def.color, 1);
     g.fillEllipse(this.x, this.y, w, h);

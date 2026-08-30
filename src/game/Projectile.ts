@@ -61,6 +61,12 @@ export class Projectile {
   draw(): void {
     const g = this.gfx;
     g.clear();
+    // 沿速度反方向拖出彩色尾迹
+    const l = Math.hypot(this.opts.vx, this.opts.vy) || 1;
+    const tailX = this.x - (this.opts.vx / l) * 7;
+    const tailY = this.y - (this.opts.vy / l) * 7;
+    g.lineStyle(1, this.opts.color, 0.55);
+    g.lineBetween(tailX, tailY, this.x, this.y);
     g.fillStyle(C.fg(0), 1);
     g.fillCircle(this.x, this.y, this.radius);
     g.fillStyle(this.opts.color, 1);

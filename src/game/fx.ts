@@ -8,6 +8,7 @@ interface CircleFx {
   r0: number;
   grow: number;
   lw: number;
+  fill: boolean;
   life: number;
   ttl: number;
   color: number;
@@ -63,12 +64,30 @@ export class FxLayer {
   }
 
   hitCircle(x: number, y: number, r: number, color = C.fg(0)): void {
-    this.circles.push({ x, y, r0: r * 0.4, grow: r * 0.8, lw: 1, life: 0, ttl: 0.18, color });
+    this.circles.push({ x, y, r0: r * 0.4, grow: r * 0.8, lw: 1, fill: false, life: 0, ttl: 0.18, color });
   }
 
   /** 死亡冲击环:从尸体处快速扩张的粗环 */
   deathRing(x: number, y: number, color = C.fg(0)): void {
-    this.circles.push({ x, y, r0: 3, grow: 20, lw: 2, life: 0, ttl: 0.24, color });
+    this.circles.push({ x, y, r0: 3, grow: 20, lw: 2, fill: false, life: 0, ttl: 0.24, color });
+  }
+
+  /** 冲锋残影:沿反方向拖出一串渐隐的实心圆 */
+  streak(x: number, y: number, dirX: number, dirY: number, len: number, color: number): void {
+    for (let i = 1; i <= 4; i++) {
+      const k = i / 4;
+      this.circles.push({
+        x: x - dirX * len * k,
+        y: y - dirY * len * k,
+        r0: 5 * (1 - k * 0.5),
+        grow: -2,
+        lw: 1,
+        fill: true,
+        life: 0,
+        ttl: 0.16,
+        color,
+      });
+    }
   }
 
   slash(x1: number, y1: number, x2: number, y2: number, color = C.fg(0)): void {
@@ -87,7 +106,7 @@ export class FxLayer {
         vx: Math.cos(a) * s,
         vy: Math.sin(a) * s - 20, // 稍向上抛,再被重力拉下
         life: 0,
-        ttl: 0.35 + Math.random() * 0.3,
+        ttl: 0.4 + Math.random() * 0.35,
         color: Math.random() < 0.3 ? C.fg(0) : color,
         size: 1 + Math.floor(Math.random() * 2.2),
       });
@@ -135,8 +154,14 @@ export class FxLayer {
     g.clear();
     for (const c of this.circles) {
       const k = 1 - c.life / c.ttl;
-      g.lineStyle(c.lw, c.color, k);
-      g.strokeCircle(c.x, c.y, c.r0 + (c.grow * c.life) / c.ttl);
+      const r = c.r0 + (c.grow * c.life) / c.ttl;
+      if (c.fill) {
+        g.fillStyle(c.color, k);
+        g.fillCircle(c.x, c.y, Math.max(0.5, r));
+      } else {
+        g.lineStyle(c.lw, c.color, k);
+        g.strokeCircle(c.x, c.y, r);
+      }
     }
     for (const l of this.lines) {
       g.lineStyle(l.lw, l.color, 1 - l.life / l.ttl);
@@ -154,8 +179,21 @@ export class FxLayer {
       }
     }
     for (const m of this.markers) {
-      g.lineStyle(1, C.red(0), Math.sin(m.t * 30) > 0 ? 1 : 0.35);
-      g.strokeRect(m.x - 9, m.y - 9, 18, 18);
+      // 旋转的菱形预警框
+      const a = m.t * 4;
+      const s = 9;
+      const blink = Math.sin(m.t * 30) > 0 ? 1 : 0.35;
+      g.lineStyle(1, C.red(0), blink);
+      let lx = m.x + Math.cos(a) * s;
+      let ly = m.y + Math.sin(a) * s;
+      for (let i = 1; i <= 4; i++) {
+        const ang = a + (Math.PI / 2) * i;
+        const nx = m.x + Math.cos(ang) * s;
+        const ny = m.y + Math.sin(ang) * s;
+        g.lineBetween(lx, ly, nx, ny);
+        lx = nx;
+        ly = ny;
+      }
     }
   }
 }

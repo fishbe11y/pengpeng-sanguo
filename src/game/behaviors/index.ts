@@ -63,11 +63,27 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
         hit = true;
       }
     }
-    if (hit) world.fx.slash(self.x, self.y, px, py);
+    if (hit) {
+      // 扇形三连斩:主斩 + 两侧短斩,读作一记横扫
+      world.fx.slash(self.x, self.y, px, py);
+      for (const spread of [-0.4, 0.4]) {
+        const ca = Math.cos(spread);
+        const sa = Math.sin(spread);
+        const fx2 = d.x * ca - d.y * sa;
+        const fy2 = d.x * sa + d.y * ca;
+        world.fx.slash(
+          self.x + fx2 * 2,
+          self.y + fy2 * 2,
+          self.x + fx2 * reach * 0.7,
+          self.y + fy2 * reach * 0.7,
+        );
+      }
+      world.fx.hitCircle(px, py, 5);
+    }
     return hit;
   },
 
-  // 骑:冲撞,大倍率击退,自身向前突进
+  // 骑:冲撞,大倍率击退,自身向前突进并拖出残影
   charge(self, world) {
     const t = nearestEnemy(world, self.x, self.y, self.stats.range + 14);
     if (!t) return false;
@@ -76,6 +92,7 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     self.kx += d.x * 150;
     self.ky += d.y * 150;
     world.fx.slash(self.x, self.y, t.x, t.y);
+    world.fx.streak(self.x, self.y, d.x, d.y, 14, self.def.color);
     return true;
   },
 
@@ -112,6 +129,7 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     if (!target) return false;
     const amount = Math.round(self.stats.dmg * 1.6);
     target.hp = Math.min(target.maxHp, target.hp + amount);
+    world.fx.hitCircle(target.x, target.y, 9, C.green(0));
     world.fx.damageText(target.x, target.y - 10, `+${amount}`, "#8bbf40");
     return true;
   },
