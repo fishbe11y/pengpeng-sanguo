@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { C } from "../content/sanguo/palette";
+import { C, shade } from "../content/sanguo/palette";
 import type { Unit } from "./Unit";
 
 export class GoldDrop {
@@ -45,8 +45,12 @@ export class GoldDrop {
     g.clear();
     if (this.ttl < 3 && Math.floor(this.ttl * 6) % 2 === 0) g.setAlpha(0.3);
     else g.setAlpha(1);
+    g.fillStyle(0x000000, 0.3);
+    g.fillEllipse(this.x, this.y + 2.5, 4, 2);
+    g.fillStyle(shade(C.yellow2(0), -2), 1);
+    g.fillCircle(this.x, this.y, 2.5);
     g.fillStyle(C.yellow2(0), 1);
-    g.fillCircle(this.x, this.y, 2);
+    g.fillCircle(this.x, this.y, 1.7);
     g.fillStyle(C.yellow(0), 1);
     g.fillRect(Math.round(this.x), Math.round(this.y), 1, 1);
   }

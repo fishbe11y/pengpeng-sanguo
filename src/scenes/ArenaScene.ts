@@ -17,7 +17,7 @@ import { makeText } from "../game/text";
 import { webPlatform } from "../platform/web";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 9;
+const FOLLOW_SPACING = 20;
 const MARGIN = 8;
 const SPAWN_WARN = 0.55;
 const START_UNITS = 3;
@@ -131,9 +131,11 @@ export class ArenaScene extends Phaser.Scene {
     this.stepFollowers(dt);
     for (const u of this.units) {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
+      u.attackFlash = Math.max(0, u.attackFlash - dt);
       u.cd -= dt;
       if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
         u.cd = 1 / u.stats.attackSpeed;
+        u.attackFlash = 0.12;
       }
     }
     this.hash.clear();
@@ -370,7 +372,7 @@ export class ArenaScene extends Phaser.Scene {
     u.hp -= amount;
     u.hitFlash = 0.12;
     knock(u, dirX, dirY, 40);
-    this.fx.damageText(u.x, u.y - 16, String(amount), hex(C.red(0)));
+    this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
     this.cameras.main.shake(60, 0.004);
     if (u.hp <= 0) {
       this.fx.burst(u.x, u.y, u.def.color, 12, 70);
