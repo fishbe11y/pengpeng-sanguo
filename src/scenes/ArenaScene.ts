@@ -17,8 +17,8 @@ import { makeText } from "../game/text";
 import { webPlatform } from "../platform/web";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 6; // 紧密相扣,读作"一条蛇"而非散件(对齐原作)
-const FOLLOW_CONVERGE = 22; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
+const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
+const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 0.55;
 const START_UNITS = 5;
