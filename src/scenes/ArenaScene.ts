@@ -1,0 +1,457 @@
+import Phaser from "phaser";
+import { ROSTER } from "../content/sanguo/characters";
+import { ENEMIES } from "../content/sanguo/enemies";
+import { C, hex } from "../content/sanguo/palette";
+import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
+import { PathHistory } from "../core/formation";
+import { Rng } from "../core/rng";
+import type { CharacterDef, EnemyDef } from "../core/types";
+import { Enemy } from "../game/Enemy";
+import { GoldDrop } from "../game/GoldDrop";
+import { Projectile } from "../game/Projectile";
+import { UNIT_RADIUS, Unit } from "../game/Unit";
+import { BEHAVIORS } from "../game/behaviors";
+import type { CombatWorld } from "../game/behaviors";
+import { FxLayer } from "../game/fx";
+import { makeText } from "../game/text";
+import { webPlatform } from "../platform/web";
+
+const FIXED = 1 / 60;
+const FOLLOW_SPACING = 9;
+const MARGIN = 8;
+const SPAWN_WARN = 0.55;
+const START_UNITS = 3;
+const RECRUIT_EVERY = 3;
+
+interface PendingSpawn {
+  t: number;
+  def: EnemyDef;
+  x: number;
+  y: number;
+}
+
+/** 战斗场景,对应 SNKRX 的 arena.lua(单屏竞技场 + 波次刷怪) */
+export class ArenaScene extends Phaser.Scene {
+  private units: Unit[] = [];
+  private enemies: Enemy[] = [];
+  private projectiles: Projectile[] = [];
+  private golds: GoldDrop[] = [];
+  private readonly hash = new SpatialHash<Enemy>();
+  private readonly path = new PathHistory();
+  private readonly rng = new Rng();
+  private fx!: FxLayer;
+  private world!: CombatWorld;
+  private wave = 0;
+  private gold = 0;
+  private recruitIdx = START_UNITS;
+  private betweenTimer = 1.2;
+  private spawnQueue: PendingSpawn[] = [];
+  private gameOver = false;
+  private acc = 0;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private hudWave!: Phaser.GameObjects.Text;
+  private hudGold!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super("arena");
+  }
+
+  create(): void {
+    // scene.restart 后全部状态复位
+    this.units = [];
+    this.enemies = [];
+    this.projectiles = [];
+    this.golds = [];
+    this.spawnQueue = [];
+    this.path.clear();
+    this.wave = 0;
+    this.gold = 0;
+    this.recruitIdx = START_UNITS;
+    this.betweenTimer = 1.2;
+    this.gameOver = false;
+    this.acc = 0;
+
+    this.drawBackground();
+    this.fx = new FxLayer(this, 5);
+    this.world = {
+      units: this.units,
+      enemies: this.enemies,
+      fx: this.fx,
+      spawnProjectile: (x, y, vx, vy, dmg, color, aoe) => {
+        this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe }));
+      },
+      dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
+    };
+
+    const kb = this.input.keyboard;
+    if (kb) {
+      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R") as Record<string, Phaser.Input.Keyboard.Key>;
+    }
+
+    for (let i = 0; i < START_UNITS; i++) {
+      this.addUnit(ROSTER[i], 240 - i * FOLLOW_SPACING, 135);
+    }
+    this.units[0].isLeader = true;
+    // 预置虚拟路径历史(蛇头"从左往右走来"),待机时队伍在蛇头左侧保持间距
+    this.path.push({ x: 240 - FOLLOW_SPACING * 2, y: 135 });
+    this.path.push({ x: 240 - FOLLOW_SPACING, y: 135 });
+    this.path.push({ x: 240, y: 135 });
+
+    this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
+    this.hudGold = makeText(this, 92, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
+    makeText(this, 474, 264, "WASD/方向键/左摇杆 移动", { color: hex(C.fgAlt(0)) })
+      .setOrigin(1, 1)
+      .setDepth(10)
+      .setAlpha(0.55);
+    this.updateHud();
+  }
+
+  update(_time: number, delta: number): void {
+    if (this.gameOver) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.scene.restart();
+      return;
+    }
+    this.acc = Math.min(this.acc + delta / 1000, 0.25);
+    while (this.acc >= FIXED) {
+      this.step(FIXED);
+      this.acc -= FIXED;
+    }
+    for (const u of this.units) u.draw();
+    for (const e of this.enemies) {
+      if (e.alive) e.draw();
+    }
+    for (const p of this.projectiles) p.draw();
+    for (const g of this.golds) g.draw();
+    this.fx.draw();
+  }
+
+  private step(dt: number): void {
+    const leader = this.units[0];
+    if (leader) this.stepLeader(leader, dt);
+    this.stepFollowers(dt);
+    for (const u of this.units) {
+      u.hitFlash = Math.max(0, u.hitFlash - dt);
+      u.cd -= dt;
+      if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
+        u.cd = 1 / u.stats.attackSpeed;
+      }
+    }
+    this.hash.clear();
+    for (const e of this.enemies) {
+      if (e.alive) this.hash.insert(e.x, e.y, e);
+    }
+    this.stepEnemies(dt);
+    this.stepProjectiles(dt);
+    this.stepGolds(dt);
+    this.stepSpawns(dt);
+    this.fx.step(dt);
+    if (this.units.length === 0 && !this.gameOver) this.endGame();
+  }
+
+  private stepLeader(leader: Unit, dt: number): void {
+    let ix = 0;
+    let iy = 0;
+    const k = this.keys;
+    if (k) {
+      if (k.A.isDown || k.LEFT.isDown) ix -= 1;
+      if (k.D.isDown || k.RIGHT.isDown) ix += 1;
+      if (k.W.isDown || k.UP.isDown) iy -= 1;
+      if (k.S.isDown || k.DOWN.isDown) iy += 1;
+    }
+    const pad = this.input.gamepad?.getPad(0);
+    if (pad && pad.axes.length > 1) {
+      const ax = pad.axes[0].getValue();
+      const ay = pad.axes[1].getValue();
+      if (Math.abs(ax) > 0.15) ix += ax;
+      if (Math.abs(ay) > 0.15) iy += ay;
+    }
+    const il = Math.hypot(ix, iy);
+    if (il > 1) {
+      ix /= il;
+      iy /= il;
+    }
+    const sp = leader.stats.moveSpeed;
+    leader.x += (ix * sp + leader.kx) * dt;
+    leader.y += (iy * sp + leader.ky) * dt;
+    stepKnock(leader, dt);
+    this.clampUnit(leader);
+    this.path.push({ x: leader.x, y: leader.y });
+  }
+
+  private stepFollowers(dt: number): void {
+    for (let i = 1; i < this.units.length; i++) {
+      const u = this.units[i];
+      const target = this.path.sample(i * FOLLOW_SPACING);
+      const f = Math.min(1, dt * 10);
+      u.x += (target.x - u.x) * f + u.kx * dt;
+      u.y += (target.y - u.y) * f + u.ky * dt;
+      stepKnock(u, dt);
+    }
+  }
+
+  private stepEnemies(dt: number): void {
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.attackCd = Math.max(0, e.attackCd - dt);
+      let target: Unit | null = null;
+      let best = Number.POSITIVE_INFINITY;
+      for (const u of this.units) {
+        const d = (u.x - e.x) ** 2 + (u.y - e.y) ** 2;
+        if (d < best) {
+          best = d;
+          target = u;
+        }
+      }
+      if (target) {
+        const dx = target.x - e.x;
+        const dy = target.y - e.y;
+        const l = Math.hypot(dx, dy) || 1;
+        if (l > (e.radius + target.radius) * 0.8) {
+          e.x += ((dx / l) * e.def.moveSpeed + e.kx) * dt;
+          e.y += ((dy / l) * e.def.moveSpeed + e.ky) * dt;
+        } else {
+          e.x += e.kx * dt;
+          e.y += e.ky * dt;
+        }
+        if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius) && e.attackCd <= 0) {
+          e.attackCd = 0.8;
+          this.damageUnit(target, e.def.dmg, dx / l, dy / l);
+        }
+      }
+      stepKnock(e, dt);
+      // 同伴轻推分离,防止叠成一坨
+      for (const o of this.hash.query(e.x, e.y, e.radius)) {
+        if (o === e || !o.alive) continue;
+        const dx = e.x - o.x;
+        const dy = e.y - o.y;
+        const d = Math.hypot(dx, dy);
+        const min = e.radius + o.radius - 3;
+        if (d > 0.01 && d < min) {
+          const push = ((min - d) / d) * 0.5;
+          e.x += dx * push;
+          e.y += dy * push;
+        }
+      }
+      e.x = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
+      e.y = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
+    }
+    // 原地移除已死亡标记的敌人(死亡特效/金币已在 damageEnemy 里结算)。
+    // 注意必须原地 splice 而不是重新赋值:world.enemies 持有同一数组引用。
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!e.alive) {
+        e.destroy();
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  private stepProjectiles(dt: number): void {
+    const alive: Projectile[] = [];
+    for (const p of this.projectiles) {
+      p.step(dt);
+      if (!p.dead) {
+        for (const e of this.hash.query(p.x, p.y, p.radius + 18)) {
+          if (!e.alive) continue;
+          if (circleOverlap(p.x, p.y, p.radius, e.x, e.y, e.radius)) {
+            if (p.aoe) {
+              for (const o of this.hash.query(p.x, p.y, p.aoe)) {
+                if (o.alive && circleOverlap(p.x, p.y, p.aoe, o.x, o.y, o.radius)) {
+                  this.damageEnemy(o, p.dmg, p.vx, p.vy, 90);
+                }
+              }
+              this.fx.hitCircle(p.x, p.y, p.aoe, C.orange(0));
+            } else {
+              this.damageEnemy(e, p.dmg, p.vx, p.vy, 60);
+            }
+            p.dead = true;
+            break;
+          }
+        }
+      }
+      if (!p.dead && (p.x < MARGIN || p.x > 480 - MARGIN || p.y < MARGIN || p.y > 270 - MARGIN)) {
+        p.dead = true;
+      }
+      if (!p.dead) alive.push(p);
+      else p.destroy();
+    }
+    this.projectiles = alive;
+  }
+
+  private stepGolds(dt: number): void {
+    const leader = this.units[0] ?? null;
+    const alive: GoldDrop[] = [];
+    for (const g of this.golds) {
+      const r = g.step(dt, leader);
+      if (r === "collect") {
+        this.gold++;
+        this.updateHud();
+      }
+      if (r === null) alive.push(g);
+      else g.destroy();
+    }
+    this.golds = alive;
+  }
+
+  private stepSpawns(dt: number): void {
+    for (const s of this.spawnQueue) s.t -= dt;
+    while (this.spawnQueue.length > 0 && this.spawnQueue[0].t <= 0) {
+      const s = this.spawnQueue.shift() as PendingSpawn;
+      const hpScale = Math.min(2.5, 1 + 0.06 * (this.wave - 1));
+      this.enemies.push(new Enemy(this, s.def, s.x, s.y, hpScale));
+      this.fx.burst(s.x, s.y, s.def.color, 6, 50);
+    }
+    if (this.enemies.length === 0 && this.spawnQueue.length === 0) {
+      this.betweenTimer -= dt;
+      if (this.betweenTimer <= 0) this.startWave();
+    }
+  }
+
+  private startWave(): void {
+    this.wave++;
+    this.updateHud();
+    this.message(`第 ${this.wave} 波`, hex(C.fg(0)));
+    if (this.wave % RECRUIT_EVERY === 0 && this.recruitIdx < ROSTER.length) {
+      const def = ROSTER[this.recruitIdx++];
+      const leader = this.units[0];
+      if (leader) this.addUnit(def, leader.x, leader.y);
+      this.message(`武将来投:${def.name}`, hex(C.yellow(0)), 40);
+    }
+    const count = Math.min(3 + this.wave, 26);
+    const leader = this.units[0];
+    for (let i = 0; i < count; i++) {
+      // 每 5 波刷一个黄巾头目压轴
+      const elite = this.wave >= 5 && this.wave % 5 === 0 && i === count - 1;
+      const def = elite ? ENEMIES.huangjinElite : ENEMIES.huangjin;
+      const pos = this.findSpawnPos(leader);
+      const t = SPAWN_WARN + i * 0.08;
+      this.spawnQueue.push({ t, def, x: pos.x, y: pos.y });
+      this.fx.spawnMarker(pos.x, pos.y, t);
+    }
+    this.betweenTimer = 1.4;
+  }
+
+  private findSpawnPos(leader: Unit | undefined): { x: number; y: number } {
+    for (let tries = 0; tries < 12; tries++) {
+      const x = this.rng.float(MARGIN + 20, 480 - MARGIN - 20);
+      const y = this.rng.float(MARGIN + 20, 270 - MARGIN - 20);
+      if (!leader || Math.hypot(x - leader.x, y - leader.y) > 70) return { x, y };
+    }
+    return {
+      x: this.rng.float(MARGIN + 20, 480 - MARGIN - 20),
+      y: this.rng.float(MARGIN + 20, 270 - MARGIN - 20),
+    };
+  }
+
+  private damageEnemy(e: Enemy, dmg: number, dirX: number, dirY: number, force: number): void {
+    if (!e.alive) return;
+    const amount = Math.max(1, Math.round(dmg));
+    e.hp -= amount;
+    e.hitFlash = 0.1;
+    knock(e, dirX, dirY, force);
+    this.fx.damageText(e.x, e.y - e.def.h / 2 - 4, String(amount));
+    this.fx.burst(e.x, e.y, e.def.color, 3, 40);
+    if (e.hp <= 0) {
+      e.dead = true;
+      this.fx.burst(e.x, e.y, e.def.color, 12, 75);
+      for (let i = 0; i < e.def.gold; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.golds.push(new GoldDrop(this, e.x, e.y, Math.cos(a) * 40, Math.sin(a) * 40));
+      }
+      const elite = e.def.id === "huangjinElite";
+      this.cameras.main.shake(elite ? 130 : 70, elite ? 0.006 : 0.003);
+    }
+  }
+
+  private damageUnit(u: Unit, dmg: number, dirX: number, dirY: number): void {
+    if (!u.alive) return;
+    const amount = Math.max(1, Math.round(dmg));
+    u.hp -= amount;
+    u.hitFlash = 0.12;
+    knock(u, dirX, dirY, 40);
+    this.fx.damageText(u.x, u.y - 16, String(amount), hex(C.red(0)));
+    this.cameras.main.shake(60, 0.004);
+    if (u.hp <= 0) {
+      this.fx.burst(u.x, u.y, u.def.color, 12, 70);
+      u.destroy();
+      const idx = this.units.indexOf(u);
+      if (idx >= 0) this.units.splice(idx, 1);
+      if (idx === 0 && this.units[0]) {
+        this.units[0].isLeader = true;
+        this.message(`${this.units[0].def.name} 接管蛇首`, hex(C.fgAlt(0)));
+      } else {
+        this.message(`${u.def.name} 阵亡`, hex(C.red(0)));
+      }
+    }
+  }
+
+  private addUnit(def: CharacterDef, x: number, y: number): void {
+    this.units.push(new Unit(this, def, x, y));
+  }
+
+  private clampUnit(u: Unit): void {
+    u.x = Phaser.Math.Clamp(u.x, MARGIN + UNIT_RADIUS, 480 - MARGIN - UNIT_RADIUS);
+    u.y = Phaser.Math.Clamp(u.y, MARGIN + UNIT_RADIUS, 270 - MARGIN - UNIT_RADIUS);
+  }
+
+  private message(text: string, color: string, y = 26): void {
+    const t = makeText(this, 240, y, text, { color }).setOrigin(0.5, 0.5).setDepth(10);
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      y: y - 6,
+      delay: 900,
+      duration: 500,
+      onComplete: () => t.destroy(),
+    });
+  }
+
+  private updateHud(): void {
+    this.hudWave.setText(`第 ${this.wave} 波`);
+    this.hudGold.setText(`金币 ${this.gold}`);
+  }
+
+  private endGame(): void {
+    this.gameOver = true;
+    const best = Math.max(webPlatform.loadProgress()?.bestWave ?? 0, this.wave);
+    webPlatform.saveProgress({ bestWave: best });
+    const g = this.add.graphics().setDepth(20);
+    g.fillStyle(0x1a1a1a, 0.78);
+    g.fillRect(0, 0, 480, 270);
+    makeText(this, 240, 100, "全 灭", { color: hex(C.fg(0)) })
+      .setOrigin(0.5)
+      .setScale(3)
+      .setDepth(21);
+    makeText(this, 240, 140, `到达第 ${this.wave} 波 · 金币 ${this.gold}`, { color: hex(C.fg(0)) })
+      .setOrigin(0.5)
+      .setDepth(21);
+    makeText(this, 240, 156, `历史最佳 第 ${best} 波`, { color: hex(C.fgAlt(0)) })
+      .setOrigin(0.5)
+      .setDepth(21);
+    makeText(this, 240, 184, "按 R 重新开始", { color: hex(C.yellow(0)) })
+      .setOrigin(0.5)
+      .setDepth(21);
+  }
+
+  private drawBackground(): void {
+    const g = this.add.graphics().setDepth(0);
+    // 棋盘格:22px 交错(对齐原作 shared.lua:61-75)
+    g.fillStyle(C.bgOff, 1);
+    for (let i = 0; i < Math.ceil(480 / 22); i++) {
+      for (let j = 0; j < Math.ceil(270 / 22); j++) {
+        if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
+      }
+    }
+    // 暗星点:15px 网格(对齐原作星星行距)
+    g.fillStyle(C.bg(3), 1);
+    for (let x = 0; x < 480; x += 15) {
+      for (let y = 0; y < 270; y += 15) {
+        g.fillRect(x + 7, y + 7, 1, 1);
+      }
+    }
+    // 四周墙
+    g.lineStyle(1, C.fgAlt(0), 0.8);
+    g.strokeRect(1, 1, 478, 268);
+  }
+}
