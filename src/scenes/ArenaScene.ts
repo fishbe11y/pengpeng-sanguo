@@ -17,7 +17,8 @@ import { makeText } from "../game/text";
 import { webPlatform } from "../platform/web";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 8; // 紧密相扣,读作"一条蛇"而非散件(对齐原作)
+const FOLLOW_SPACING = 6; // 紧密相扣,读作"一条蛇"而非散件(对齐原作)
+const FOLLOW_CONVERGE = 22; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 0.55;
 const START_UNITS = 5;
@@ -204,7 +205,7 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 1; i < this.units.length; i++) {
       const u = this.units[i];
       const target = this.path.sample(i * FOLLOW_SPACING);
-      const f = Math.min(1, dt * 10);
+      const f = Math.min(1, dt * FOLLOW_CONVERGE);
       u.x += (target.x - u.x) * f + u.kx * dt;
       u.y += (target.y - u.y) * f + u.ky * dt;
       stepKnock(u, dt);
