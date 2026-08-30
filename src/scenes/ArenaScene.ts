@@ -277,8 +277,18 @@ export class ArenaScene extends Phaser.Scene {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.showHpT = Math.max(0, e.showHpT - dt);
-      // 原版:所有敌人只追蛇头,保护蛇头是核心博弈(enemies.lua:305-307)
-      const target = this.units[0] ?? null;
+      // 索敌最近单位:八向移动下蛇身沿蛇头轨迹直线回放,只追蛇头会变成"平行伴跑"
+      // 永远撞不到身体;追最近让每一节都可能接敌,配合蛇身推挤形成持续弹撞
+      // (原版坦克转向走弧线,身体会抽到追头者,所以原版追蛇头成立)
+      let target: Unit | null = null;
+      let best = Number.POSITIVE_INFINITY;
+      for (const u of this.units) {
+        const d = (u.x - e.x) ** 2 + (u.y - e.y) ** 2;
+        if (d < best) {
+          best = d;
+          target = u;
+        }
+      }
       if (target) {
         const dx = target.x - e.x;
         const dy = target.y - e.y;
