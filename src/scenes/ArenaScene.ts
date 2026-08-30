@@ -56,8 +56,9 @@ export class ArenaScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
   private hudGold!: Phaser.GameObjects.Text;
-  private leaderTag!: Phaser.GameObjects.Text;
   private panelGfx!: Phaser.GameObjects.Graphics;
+  private panelTexts: Phaser.GameObjects.Text[] = [];
+  private panelSig = "";
 
   constructor() {
     super("arena");
@@ -74,7 +75,7 @@ export class ArenaScene extends Phaser.Scene {
     this.wave = 0;
     this.gold = 0;
     this.recruitIdx = START_UNITS;
-    this.betweenTimer = 0.8;
+    this.betweenTimer = 2.2; // 首波等待 3-2-1 倒计时
     this.gameOver = false;
     this.acc = 0;
     this.hitStop = 0;
@@ -110,10 +111,9 @@ export class ArenaScene extends Phaser.Scene {
 
     this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
     this.hudGold = makeText(this, 92, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
-    this.leaderTag = makeText(this, 240, 120, "", { color: hex(C.fg(0)) })
-      .setOrigin(0.5, 1)
-      .setDepth(6);
     this.panelGfx = this.add.graphics().setDepth(9);
+    this.panelTexts = [];
+    this.panelSig = "";
     // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
     for (let i = 0; i < 3; i++) {
       this.time.delayedCall(i * 700, () => {
@@ -150,29 +150,33 @@ export class ArenaScene extends Phaser.Scene {
       this.step(FIXED);
       this.acc -= FIXED;
     }
-    const leader = this.units[0];
-    if (leader) {
-      this.leaderTag.setText(leader.def.name);
-      this.leaderTag.setPosition(Math.round(leader.x), Math.round(leader.y) - 10);
-      this.leaderTag.setVisible(true);
-    } else {
-      this.leaderTag.setVisible(false);
-    }
-    // 底部小队面板:色块 + 血条 + 冷却线(对齐原作 CharacterHP)
+    // 左侧小队面板(竖排):职业色块 + 名字 + 血条 + 冷却线;名字随面板,不挂蛇身
     this.panelGfx.clear();
-    const n = this.units.length;
-    for (let i = 0; i < n; i++) {
+    const sig = this.units.map((u) => u.def.id).join(",");
+    if (sig !== this.panelSig) {
+      for (const t of this.panelTexts) t.destroy();
+      this.panelTexts = this.units.map((u) =>
+        makeText(this, 0, 0, u.def.name, { color: hex(C.fg(0)) }).setDepth(10),
+      );
+      this.panelSig = sig;
+    }
+    for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const x = 240 - ((n - 1) * 16) / 2 + i * 16;
+      const y = 22 + i * 13;
       this.panelGfx.fillStyle(u.def.color, 1);
-      this.panelGfx.fillRect(x - 3, 258, 6, 6);
+      this.panelGfx.fillRect(5, y + 1, 5, 5);
+      if (u.isLeader) {
+        this.panelGfx.fillStyle(C.fg(0), 1);
+        this.panelGfx.fillRect(1, y + 2, 2, 2); // 蛇头白点标记
+      }
+      this.panelTexts[i].setPosition(13, y).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(x - 6, 266, 12, 1);
+      this.panelGfx.fillRect(13, y + 9, 46, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(x - 6, 266, 12 * Math.max(0, u.hp / u.maxHp), 1);
+      this.panelGfx.fillRect(13, y + 9, 46 * Math.max(0, u.hp / u.maxHp), 1);
       const cdRatio = 1 - Math.min(1, u.cd * u.stats.attackSpeed);
-      this.panelGfx.fillStyle(C.fg(0), 0.9);
-      this.panelGfx.fillRect(x - 6, 268, 12 * cdRatio, 1);
+      this.panelGfx.fillStyle(C.fg(0), 0.85);
+      this.panelGfx.fillRect(13, y + 11, 46 * cdRatio, 1);
     }
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
@@ -198,6 +202,7 @@ export class ArenaScene extends Phaser.Scene {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       u.attackFlash = Math.max(0, u.attackFlash - dt);
       u.showHpT = Math.max(0, u.showHpT - dt);
+      u.ramCd = Math.max(0, u.ramCd - dt);
       u.cd -= dt;
       if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
         u.cd = 1 / u.stats.attackSpeed;
@@ -283,11 +288,18 @@ export class ArenaScene extends Phaser.Scene {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
         }
-        if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius) && e.attackCd <= 0) {
-          e.attackCd = 0.8;
-          // 蛇身碰撞是双向的:敌人吃单位体术伤害并被弹开,单位受对方伤害(player.lua:1506-1517)
-          this.damageEnemy(e, target.stats.dmg, -dx / l, -dy / l, 120);
-          this.damageUnit(target, e.def.dmg, dx / l, dy / l);
+        if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius)) {
+          // 敌人攻击单位:0.8s 一跳
+          if (e.attackCd <= 0) {
+            e.attackCd = 0.8;
+            this.damageUnit(target, e.def.dmg, dx / l, dy / l);
+          }
+          // 蛇身体术:独立 0.5s 冷却,撞击有可感知的反馈(对齐原作碰撞互伤 player.lua:1506-1517)
+          if (target.ramCd <= 0) {
+            target.ramCd = 0.5;
+            target.attackFlash = 0.12;
+            this.damageEnemy(e, target.stats.dmg, -dx / l, -dy / l, 150);
+          }
         }
       }
       stepKnock(e, dt);

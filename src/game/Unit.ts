@@ -23,6 +23,8 @@ export class Unit {
   attackFlash = 0;
   /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
   showHpT = 0;
+  /** 蛇身体术冷却:碰到敌人时造成碰撞伤害的节流 */
+  ramCd = 0;
   isLeader = false;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
