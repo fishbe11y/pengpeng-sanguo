@@ -306,16 +306,31 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       }
+      // 蛇身推挤:任何一节蛇身贴着敌人都会把它顶开,蛇能"犁"开人群
+      // (原作为 box2d 持续碰撞,玩家碰敌人即互相推)
+      for (const u of this.units) {
+        const dx = e.x - u.x;
+        const dy = e.y - u.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const min = e.radius + u.radius;
+        if (d < min) {
+          const push = (min - d) / d;
+          e.x += dx * push * 0.5;
+          e.y += dy * push * 0.5;
+          e.kx += (dx / d) * 120 * dt;
+          e.ky += (dy / d) * 120 * dt;
+        }
+      }
       stepKnock(e, dt);
-      // 同伴轻推分离,防止叠成一坨
-      for (const o of this.hash.query(e.x, e.y, e.radius)) {
+      // 同伴分离:查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨
+      for (const o of this.hash.query(e.x, e.y, e.radius + 16)) {
         if (o === e || !o.alive) continue;
         const dx = e.x - o.x;
         const dy = e.y - o.y;
         const d = Math.hypot(dx, dy);
-        const min = e.radius + o.radius - 3;
+        const min = e.radius + o.radius - 2;
         if (d > 0.01 && d < min) {
-          const push = ((min - d) / d) * 0.5;
+          const push = ((min - d) / d) * 0.35;
           e.x += dx * push;
           e.y += dy * push;
         }
