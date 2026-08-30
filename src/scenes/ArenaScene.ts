@@ -160,6 +160,9 @@ export class ArenaScene extends Phaser.Scene {
       );
       this.panelSig = sig;
     }
+    // 半透明底板:单位/敌人从面板下穿过时保持文字可读
+    this.panelGfx.fillStyle(0x1a1a1a, 0.55);
+    this.panelGfx.fillRect(0, 19, 51, this.units.length * 13 + 6);
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       const y = 22 + i * 13;
@@ -171,13 +174,13 @@ export class ArenaScene extends Phaser.Scene {
       }
       this.panelTexts[i].setPosition(13, y).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(13, y + 9, 46, 1);
+      this.panelGfx.fillRect(13, y + 9, 36, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(13, y + 9, 46 * Math.max(0, u.hp / u.maxHp), 1);
+      this.panelGfx.fillRect(13, y + 9, 36 * Math.max(0, u.hp / u.maxHp), 1);
       // cd 待机时会减到负数(出手即刻就绪),显示必须钳制在 0~1,否则行动条超长
       const cdRatio = Phaser.Math.Clamp(1 - u.cd * u.stats.attackSpeed, 0, 1);
       this.panelGfx.fillStyle(C.fg(0), 0.85);
-      this.panelGfx.fillRect(13, y + 11, 46 * cdRatio, 1);
+      this.panelGfx.fillRect(13, y + 11, 36 * cdRatio, 1);
     }
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
