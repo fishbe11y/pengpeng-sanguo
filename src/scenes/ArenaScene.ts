@@ -174,7 +174,8 @@ export class ArenaScene extends Phaser.Scene {
       this.panelGfx.fillRect(13, y + 9, 46, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
       this.panelGfx.fillRect(13, y + 9, 46 * Math.max(0, u.hp / u.maxHp), 1);
-      const cdRatio = 1 - Math.min(1, u.cd * u.stats.attackSpeed);
+      // cd 待机时会减到负数(出手即刻就绪),显示必须钳制在 0~1,否则行动条超长
+      const cdRatio = Phaser.Math.Clamp(1 - u.cd * u.stats.attackSpeed, 0, 1);
       this.panelGfx.fillStyle(C.fg(0), 0.85);
       this.panelGfx.fillRect(13, y + 11, 46 * cdRatio, 1);
     }
