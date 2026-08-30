@@ -79,6 +79,14 @@ export class Unit {
     if (this.isLeader) {
       g.fillStyle(flash ? C.bg(0) : C.fg(0), 1);
       g.fillRect(Math.round(this.x) + UNIT_RADIUS - 3, Math.round(this.y) - 1, 2, 2);
+      // 皇冠:三尖金冠,蛇头的身份标识
+      const top = Math.round(this.y - h / 2);
+      const cx = Math.round(this.x);
+      g.fillStyle(C.yellow(0), 1);
+      g.fillRect(cx - 2, top - 3, 5, 2);
+      g.fillRect(cx - 2, top - 4, 1, 1);
+      g.fillRect(cx, top - 4, 1, 1);
+      g.fillRect(cx + 2, top - 4, 1, 1);
     }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;
