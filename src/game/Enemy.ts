@@ -15,6 +15,8 @@ export class Enemy {
   ky = 0;
   hitFlash = 0;
   attackCd = 0;
+  /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
+  showHpT = 0;
   dead = false;
   /** 移动方向(场景每步写入),眼睛看向这里 */
   lookX = 0;
@@ -74,7 +76,7 @@ export class Enemy {
     const ey = Math.round(this.y + this.lookY * 2);
     g.fillRect(ex - 2, ey - 1, 1, 1);
     g.fillRect(ex + 1, ey - 1, 1, 1);
-    if (this.hp < this.maxHp) {
+    if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = this.def.radius * 2;
       g.fillStyle(C.black(2), 1);
       g.fillRect(this.x - bw / 2, this.y - this.def.radius - 4, bw, 1);

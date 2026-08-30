@@ -21,6 +21,8 @@ export class Unit {
   cd: number;
   hitFlash = 0;
   attackFlash = 0;
+  /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
+  showHpT = 0;
   isLeader = false;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
@@ -76,7 +78,7 @@ export class Unit {
       g.fillStyle(flash ? C.bg(0) : C.fg(0), 1);
       g.fillRect(Math.round(this.x) + UNIT_RADIUS - 3, Math.round(this.y) - 1, 2, 2);
     }
-    if (this.hp < this.maxHp) {
+    if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;
       g.fillStyle(C.black(2), 1);
       g.fillRect(this.x - bw / 2, this.y - UNIT_RADIUS - 3, bw, 1);

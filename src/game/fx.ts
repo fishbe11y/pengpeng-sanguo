@@ -179,21 +179,11 @@ export class FxLayer {
       }
     }
     for (const m of this.markers) {
-      // 旋转的菱形预警框
-      const a = m.t * 4;
-      const s = 9;
-      const blink = Math.sin(m.t * 30) > 0 ? 1 : 0.35;
-      g.lineStyle(1, C.red(0), blink);
-      let lx = m.x + Math.cos(a) * s;
-      let ly = m.y + Math.sin(a) * s;
-      for (let i = 1; i <= 4; i++) {
-        const ang = a + (Math.PI / 2) * i;
-        const nx = m.x + Math.cos(ang) * s;
-        const ny = m.y + Math.sin(ang) * s;
-        g.lineBetween(lx, ly, nx, ny);
-        lx = nx;
-        ly = ny;
-      }
+      // 红色 X 交叉预警(对齐原作 SpawnMarker 的双圆角条交叉),闪烁
+      const blink = Math.sin(m.t * 25) > 0 ? 1 : 0.35;
+      g.lineStyle(4, C.red(0), blink * 0.9);
+      g.lineBetween(m.x - 8, m.y - 8, m.x + 8, m.y + 8);
+      g.lineBetween(m.x - 8, m.y + 8, m.x + 8, m.y - 8);
     }
   }
 }

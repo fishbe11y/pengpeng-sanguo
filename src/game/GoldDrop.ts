@@ -24,8 +24,8 @@ export class GoldDrop {
       const dy = leader.y - this.y;
       const d = Math.hypot(dx, dy);
       if (d < 7) return "collect";
-      if (d < 30) {
-        // 靠近蛇头时磁吸
+      if (d < 16) {
+        // 弱磁吸(对齐原作默认 16px;原版大磁铁是 magnetism 被动)
         this.vx += (dx / (d || 1)) * 260 * dt;
         this.vy += (dy / (d || 1)) * 260 * dt;
       }

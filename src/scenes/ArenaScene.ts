@@ -20,7 +20,7 @@ const FIXED = 1 / 60;
 const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
-const SPAWN_WARN = 0.55;
+const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
 const START_UNITS = 5;
 const RECRUIT_EVERY = 3;
 
@@ -45,15 +45,19 @@ export class ArenaScene extends Phaser.Scene {
   private wave = 0;
   private gold = 0;
   private recruitIdx = START_UNITS;
-  private betweenTimer = 1.2;
+  private betweenTimer = 2.2; // 首波等待 3-2-1 倒计时
   private spawnQueue: PendingSpawn[] = [];
   private gameOver = false;
   private acc = 0;
   private hitStop = 0;
+  private slowAmount = 1;
+  private slowT = 0;
+  private wallCd = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
   private hudGold!: Phaser.GameObjects.Text;
   private leaderTag!: Phaser.GameObjects.Text;
+  private panelGfx!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super("arena");
@@ -74,6 +78,9 @@ export class ArenaScene extends Phaser.Scene {
     this.gameOver = false;
     this.acc = 0;
     this.hitStop = 0;
+    this.slowAmount = 1;
+    this.slowT = 0;
+    this.wallCd = 0;
 
     this.drawBackground();
     this.fx = new FxLayer(this, 5);
@@ -106,6 +113,18 @@ export class ArenaScene extends Phaser.Scene {
     this.leaderTag = makeText(this, 240, 120, "", { color: hex(C.fg(0)) })
       .setOrigin(0.5, 1)
       .setDepth(6);
+    this.panelGfx = this.add.graphics().setDepth(9);
+    // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
+    for (let i = 0; i < 3; i++) {
+      this.time.delayedCall(i * 700, () => {
+        if (this.gameOver) return;
+        const t = makeText(this, 240, 120, String(3 - i), { color: hex(C.fg(0)) })
+          .setOrigin(0.5)
+          .setScale(3)
+          .setDepth(21);
+        this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
+      });
+    }
     makeText(this, 474, 264, "WASD/方向键/左摇杆 移动", { color: hex(C.fgAlt(0)) })
       .setOrigin(1, 1)
       .setDepth(10)
@@ -118,7 +137,15 @@ export class ArenaScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.scene.restart();
       return;
     }
-    this.acc = Math.min(this.acc + delta / 1000, 0.25);
+    const eff = delta / 1000;
+    // 全局慢动作(对齐原作 slow(amount, duration)):到期后线性恢复
+    if (this.slowT > 0) {
+      this.slowT -= eff;
+      if (this.slowT <= 0) this.slowAmount = 1;
+    } else if (this.slowAmount < 1) {
+      this.slowAmount = Math.min(1, this.slowAmount + eff * 1.5);
+    }
+    this.acc = Math.min(this.acc + eff * this.slowAmount, 0.25);
     while (this.acc >= FIXED) {
       this.step(FIXED);
       this.acc -= FIXED;
@@ -130,6 +157,22 @@ export class ArenaScene extends Phaser.Scene {
       this.leaderTag.setVisible(true);
     } else {
       this.leaderTag.setVisible(false);
+    }
+    // 底部小队面板:色块 + 血条 + 冷却线(对齐原作 CharacterHP)
+    this.panelGfx.clear();
+    const n = this.units.length;
+    for (let i = 0; i < n; i++) {
+      const u = this.units[i];
+      const x = 240 - ((n - 1) * 16) / 2 + i * 16;
+      this.panelGfx.fillStyle(u.def.color, 1);
+      this.panelGfx.fillRect(x - 3, 258, 6, 6);
+      this.panelGfx.fillStyle(C.black(2), 1);
+      this.panelGfx.fillRect(x - 6, 266, 12, 1);
+      this.panelGfx.fillStyle(C.green(2), 1);
+      this.panelGfx.fillRect(x - 6, 266, 12 * Math.max(0, u.hp / u.maxHp), 1);
+      const cdRatio = 1 - Math.min(1, u.cd * u.stats.attackSpeed);
+      this.panelGfx.fillStyle(C.fg(0), 0.9);
+      this.panelGfx.fillRect(x - 6, 268, 12 * cdRatio, 1);
     }
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
@@ -148,11 +191,13 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     const leader = this.units[0];
+    this.wallCd = Math.max(0, this.wallCd - dt);
     if (leader) this.stepLeader(leader, dt);
     this.stepFollowers(dt);
     for (const u of this.units) {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       u.attackFlash = Math.max(0, u.attackFlash - dt);
+      u.showHpT = Math.max(0, u.showHpT - dt);
       u.cd -= dt;
       if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
         u.cd = 1 / u.stats.attackSpeed;
@@ -197,7 +242,12 @@ export class ArenaScene extends Phaser.Scene {
     leader.x += (ix * sp + leader.kx) * dt;
     leader.y += (iy * sp + leader.ky) * dt;
     stepKnock(leader, dt);
-    this.clampUnit(leader);
+    // 撞墙反馈:闪白 + 轻震(对齐原作,带 0.5s 节流)
+    if (this.clampUnit(leader) && this.wallCd <= 0) {
+      this.wallCd = 0.5;
+      leader.hitFlash = 0.3;
+      this.cameras.main.shake(60, 0.003);
+    }
     this.path.push({ x: leader.x, y: leader.y });
   }
 
@@ -217,15 +267,9 @@ export class ArenaScene extends Phaser.Scene {
       if (!e.alive) continue;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackCd = Math.max(0, e.attackCd - dt);
-      let target: Unit | null = null;
-      let best = Number.POSITIVE_INFINITY;
-      for (const u of this.units) {
-        const d = (u.x - e.x) ** 2 + (u.y - e.y) ** 2;
-        if (d < best) {
-          best = d;
-          target = u;
-        }
-      }
+      e.showHpT = Math.max(0, e.showHpT - dt);
+      // 原版:所有敌人只追蛇头,保护蛇头是核心博弈(enemies.lua:305-307)
+      const target = this.units[0] ?? null;
       if (target) {
         const dx = target.x - e.x;
         const dy = target.y - e.y;
@@ -241,6 +285,8 @@ export class ArenaScene extends Phaser.Scene {
         }
         if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius) && e.attackCd <= 0) {
           e.attackCd = 0.8;
+          // 蛇身碰撞是双向的:敌人吃单位体术伤害并被弹开,单位受对方伤害(player.lua:1506-1517)
+          this.damageEnemy(e, target.stats.dmg, -dx / l, -dy / l, 120);
           this.damageUnit(target, e.def.dmg, dx / l, dy / l);
         }
       }
@@ -375,6 +421,7 @@ export class ArenaScene extends Phaser.Scene {
     const amount = Math.max(1, Math.round(dmg));
     e.hp -= amount;
     e.hitFlash = 0.1;
+    e.showHpT = 2;
     knock(e, dirX, dirY, force);
     this.fx.damageText(e.x, e.y - e.def.radius - 4, String(amount));
     this.fx.burst(e.x, e.y, e.def.color, 5, 50);
@@ -382,6 +429,7 @@ export class ArenaScene extends Phaser.Scene {
       e.dead = true;
       const elite = e.def.id === "huangjinElite";
       this.hitStop = elite ? 0.09 : 0.045;
+      if (elite) this.slowMo(0.4, 0.6);
       this.fx.deathRing(e.x, e.y, C.fg(0));
       this.fx.burst(e.x, e.y, e.def.color, elite ? 30 : 18, elite ? 110 : 85);
       for (let i = 0; i < e.def.gold; i++) {
@@ -397,11 +445,13 @@ export class ArenaScene extends Phaser.Scene {
     const amount = Math.max(1, Math.round(dmg));
     u.hp -= amount;
     u.hitFlash = 0.12;
+    u.showHpT = 2;
     knock(u, dirX, dirY, 40);
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
     this.cameras.main.shake(60, 0.004);
     if (u.hp <= 0) {
-      this.fx.burst(u.x, u.y, u.def.color, 12, 70);
+      this.slowMo(0.3, 0.9); // 玩家单位阵亡全场慢动作(对齐原作 slow(0.25,1))
+      this.fx.burst(u.x, u.y, u.def.color, 16, 90);
       u.destroy();
       const idx = this.units.indexOf(u);
       if (idx >= 0) this.units.splice(idx, 1);
@@ -414,13 +464,23 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  /** 全局慢动作:amount 为冻结比例,dur 秒后线性恢复 */
+  private slowMo(amount: number, dur: number): void {
+    this.slowAmount = amount;
+    this.slowT = dur;
+  }
+
   private addUnit(def: CharacterDef, x: number, y: number): void {
     this.units.push(new Unit(this, def, x, y));
   }
 
-  private clampUnit(u: Unit): void {
-    u.x = Phaser.Math.Clamp(u.x, MARGIN + UNIT_RADIUS, 480 - MARGIN - UNIT_RADIUS);
-    u.y = Phaser.Math.Clamp(u.y, MARGIN + UNIT_RADIUS, 270 - MARGIN - UNIT_RADIUS);
+  private clampUnit(u: Unit): boolean {
+    const nx = Phaser.Math.Clamp(u.x, MARGIN + UNIT_RADIUS, 480 - MARGIN - UNIT_RADIUS);
+    const ny = Phaser.Math.Clamp(u.y, MARGIN + UNIT_RADIUS, 270 - MARGIN - UNIT_RADIUS);
+    const hit = nx !== u.x || ny !== u.y;
+    u.x = nx;
+    u.y = ny;
+    return hit;
   }
 
   private message(text: string, color: string, y = 26): void {
