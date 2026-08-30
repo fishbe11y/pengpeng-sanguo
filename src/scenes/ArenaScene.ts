@@ -17,10 +17,10 @@ import { makeText } from "../game/text";
 import { webPlatform } from "../platform/web";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 20;
+const FOLLOW_SPACING = 8; // 紧密相扣,读作"一条蛇"而非散件(对齐原作)
 const MARGIN = 8;
 const SPAWN_WARN = 0.55;
-const START_UNITS = 3;
+const START_UNITS = 5;
 const RECRUIT_EVERY = 3;
 
 interface PendingSpawn {
@@ -48,9 +48,11 @@ export class ArenaScene extends Phaser.Scene {
   private spawnQueue: PendingSpawn[] = [];
   private gameOver = false;
   private acc = 0;
+  private hitStop = 0;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
   private hudGold!: Phaser.GameObjects.Text;
+  private leaderTag!: Phaser.GameObjects.Text;
 
   constructor() {
     super("arena");
@@ -70,6 +72,7 @@ export class ArenaScene extends Phaser.Scene {
     this.betweenTimer = 1.2;
     this.gameOver = false;
     this.acc = 0;
+    this.hitStop = 0;
 
     this.drawBackground();
     this.fx = new FxLayer(this, 5);
@@ -99,6 +102,9 @@ export class ArenaScene extends Phaser.Scene {
 
     this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
     this.hudGold = makeText(this, 92, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
+    this.leaderTag = makeText(this, 240, 120, "", { color: hex(C.fg(0)) })
+      .setOrigin(0.5, 1)
+      .setDepth(6);
     makeText(this, 474, 264, "WASD/方向键/左摇杆 移动", { color: hex(C.fgAlt(0)) })
       .setOrigin(1, 1)
       .setDepth(10)
@@ -116,6 +122,14 @@ export class ArenaScene extends Phaser.Scene {
       this.step(FIXED);
       this.acc -= FIXED;
     }
+    const leader = this.units[0];
+    if (leader) {
+      this.leaderTag.setText(leader.def.name);
+      this.leaderTag.setPosition(Math.round(leader.x), Math.round(leader.y) - 10);
+      this.leaderTag.setVisible(true);
+    } else {
+      this.leaderTag.setVisible(false);
+    }
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
       if (e.alive) e.draw();
@@ -126,6 +140,12 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private step(dt: number): void {
+    // 击杀顿帧:短暂冻结全场(特效照常走),对齐原作的打击顿挫
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      this.fx.step(dt);
+      return;
+    }
     const leader = this.units[0];
     if (leader) this.stepLeader(leader, dt);
     this.stepFollowers(dt);
@@ -209,6 +229,8 @@ export class ArenaScene extends Phaser.Scene {
         const dx = target.x - e.x;
         const dy = target.y - e.y;
         const l = Math.hypot(dx, dy) || 1;
+        e.lookX = dx / l;
+        e.lookY = dy / l;
         if (l > (e.radius + target.radius) * 0.8) {
           e.x += ((dx / l) * e.def.moveSpeed + e.kx) * dt;
           e.y += ((dy / l) * e.def.moveSpeed + e.ky) * dt;
@@ -356,12 +378,14 @@ export class ArenaScene extends Phaser.Scene {
     this.fx.burst(e.x, e.y, e.def.color, 3, 40);
     if (e.hp <= 0) {
       e.dead = true;
-      this.fx.burst(e.x, e.y, e.def.color, 12, 75);
+      const elite = e.def.id === "huangjinElite";
+      this.hitStop = elite ? 0.09 : 0.045;
+      this.fx.deathRing(e.x, e.y, C.fg(0));
+      this.fx.burst(e.x, e.y, e.def.color, elite ? 30 : 18, elite ? 110 : 85);
       for (let i = 0; i < e.def.gold; i++) {
         const a = Math.random() * Math.PI * 2;
         this.golds.push(new GoldDrop(this, e.x, e.y, Math.cos(a) * 40, Math.sin(a) * 40));
       }
-      const elite = e.def.id === "huangjinElite";
       this.cameras.main.shake(elite ? 130 : 70, elite ? 0.006 : 0.003);
     }
   }
@@ -438,22 +462,22 @@ export class ArenaScene extends Phaser.Scene {
 
   private drawBackground(): void {
     const g = this.add.graphics().setDepth(0);
-    // 棋盘格:22px 交错(对齐原作 shared.lua:61-75)
-    g.fillStyle(C.bgOff, 1);
+    // 近黑的深灰棋盘格:压暗环境,让彩色单位跳出来(对齐原作对比度策略)
+    g.fillStyle(0x232323, 1);
     for (let i = 0; i < Math.ceil(480 / 22); i++) {
       for (let j = 0; j < Math.ceil(270 / 22); j++) {
         if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
       }
     }
     // 暗星点:15px 网格(对齐原作星星行距)
-    g.fillStyle(C.bg(3), 1);
+    g.fillStyle(0x2a2a2a, 1);
     for (let x = 0; x < 480; x += 15) {
       for (let y = 0; y < 270; y += 15) {
         g.fillRect(x + 7, y + 7, 1, 1);
       }
     }
     // 四周墙
-    g.lineStyle(1, C.fgAlt(0), 0.8);
+    g.lineStyle(1, C.fgAlt(0), 0.4);
     g.strokeRect(1, 1, 478, 268);
   }
 }

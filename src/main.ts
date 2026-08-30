@@ -8,7 +8,7 @@ const game = new Phaser.Game({
   parent: "app",
   width: 480,
   height: 270,
-  backgroundColor: "#303030",
+  backgroundColor: "#262626",
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },

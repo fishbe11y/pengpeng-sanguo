@@ -2,7 +2,10 @@ import type Phaser from "phaser";
 import { C, shade } from "../content/sanguo/palette";
 import type { EnemyDef } from "../core/types";
 
-/** 黄巾兵系敌人:矩形本体 + 呼吸蠕动 + 落地阴影 */
+/**
+ * 黄巾兵系敌人:灰白有机 blob(衬托彩色单位,对齐原作 Seeker 观感),
+ * 呼吸蠕动 + 眼睛看向移动目标 + 落地阴影。
+ */
 export class Enemy {
   x: number;
   y: number;
@@ -13,6 +16,9 @@ export class Enemy {
   hitFlash = 0;
   attackCd = 0;
   dead = false;
+  /** 移动方向(场景每步写入),眼睛看向这里 */
+  lookX = 0;
+  lookY = 0;
   private animT = Math.random() * 10;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
@@ -43,29 +49,35 @@ export class Enemy {
     const g = this.gfx;
     g.clear();
     const flash = this.hitFlash > 0;
-    // 呼吸蠕动:横纵反向微缩放,让敌群看起来是活的
-    const wob = Math.sin(this.animT * 7);
-    const w = this.def.w * (1 + 0.07 * wob);
-    const h = this.def.h * (1 - 0.07 * wob);
+    const r = this.def.radius * (1 + 0.06 * Math.sin(this.animT * 6));
+    // 影子
     g.fillStyle(0x000000, 0.3);
-    g.fillEllipse(this.x, this.y + this.def.h / 2 + 1, this.def.w * 0.9, 3);
-    g.fillStyle(flash ? C.fg(0) : this.def.color, 1);
-    g.fillRoundedRect(this.x - w / 2, this.y - h / 2, w, h, 2);
-    g.lineStyle(1, shade(this.def.color, -2), flash ? 0 : 1);
-    g.strokeRoundedRect(this.x - w / 2, this.y - h / 2, w, h, 2);
-    g.fillStyle(flash ? C.bg(0) : C.fg(0), 1);
-    g.fillRect(Math.round(this.x) - 2, Math.round(this.y) - 1, 1, 1);
-    g.fillRect(Math.round(this.x) + 2, Math.round(this.y) - 1, 1, 1);
+    g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 1, r * 1.7, 3);
+    // blob 主体:主圆 + 两个错位圆,产生生物感
+    const body = flash ? C.fg(0) : this.def.color;
+    const lumpA = this.animT * 1.7;
+    g.fillStyle(body, 1);
+    g.fillCircle(this.x, this.y, r);
+    g.fillCircle(this.x + Math.cos(lumpA) * r * 0.5, this.y + Math.sin(lumpA) * r * 0.5, r * 0.55);
+    g.fillCircle(
+      this.x - Math.cos(lumpA * 0.9) * r * 0.5,
+      this.y - Math.sin(lumpA * 0.9) * r * 0.5,
+      r * 0.45,
+    );
+    g.lineStyle(1, shade(this.def.color, -3), flash ? 0 : 1);
+    g.strokeCircle(this.x, this.y, r);
+    // 眼睛看向移动方向
+    g.fillStyle(flash ? C.bg(0) : C.bg(2), 1);
+    const ex = Math.round(this.x + this.lookX * 2);
+    const ey = Math.round(this.y + this.lookY * 2);
+    g.fillRect(ex - 2, ey - 1, 1, 1);
+    g.fillRect(ex + 1, ey - 1, 1, 1);
     if (this.hp < this.maxHp) {
+      const bw = this.def.radius * 2;
       g.fillStyle(C.black(2), 1);
-      g.fillRect(this.x - this.def.w / 2, this.y - this.def.h / 2 - 3, this.def.w, 1);
+      g.fillRect(this.x - bw / 2, this.y - this.def.radius - 4, bw, 1);
       g.fillStyle(C.red(2), 1);
-      g.fillRect(
-        this.x - this.def.w / 2,
-        this.y - this.def.h / 2 - 3,
-        this.def.w * (this.hp / this.maxHp),
-        1,
-      );
+      g.fillRect(this.x - bw / 2, this.y - this.def.radius - 4, bw * (this.hp / this.maxHp), 1);
     }
   }
 
