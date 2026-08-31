@@ -63,6 +63,7 @@ src/
 ## 文档
 
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 阶段路线图、每个阶段的验收标准、与原版的自定义差异记录
+- [docs/snkrx-analysis.md](docs/snkrx-analysis.md) — SNKRX 原版技术分析(架构/风格规格/全部机制条目,带原码行号,移植对照底稿)
 
 ## 风格与许可合规
 
