@@ -1,56 +1,73 @@
 # 三国 RX(sanguo-rx)
 
-三国题材的"贪吃蛇 Roguelite"——操控一队自动作战的三国武将,以蛇形编队迎战黄巾军波次。
+三国题材的"贪吃蛇 Roguelite":操控一队自动作战的三国武将,以串珠式蛇形编队迎战黄巾军,
+在关卡之间通过商店购买、合成武将、升级商店来组建阵容。25 关一循环,通关进入 NG+ 周目。
+
 本项目以 [SNKRX](https://github.com/a327ex/SNKRX) 的系统骨架为参考做 TypeScript 复刻,
-在其上逐步长出自己的玩法与内容,最终目标具备 Steam 发行能力。
+在其上替换为三国题材与自己的玩法,最终目标具备 Steam 发行能力。
+路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 运行
 
 ```bash
 npm install
 npm run dev       # 开发服务器,浏览器打开 http://localhost:5173
-npm test          # Vitest 单元测试(core 层 + 内容包校验)
+npm test          # Vitest 单元测试(core 经济/跟随/碰撞/内容包)
 npm run build     # 产物输出到 dist/(base='./',可静态部署或 file:// 直接打开)
 ```
 
-操作:WASD / 方向键 / 手柄左摇杆移动;武将自动索敌攻击;全灭后按 R 重开。
+Node 版本要求 ≥ 22.12(仓库带 `.node-version`,fnm/nvm 会自动切换)。
 
-## 玩法(Stage 1)
+## 当前玩法(Stage 2)
 
-- 开局 3 名武将(关平 / 华佗 / 张飞)组成蛇形编队,每清 3 波一名新武将来投(共 8 名)
-- 5 种职业:枪(突刺)、骑(冲撞)、弓(直射)、谋(火计 AoE)、医(治疗),职业色即单位色
-- 每 5 波刷一个黄巾头目;敌人血量随波次缓慢成长
-- 击杀掉金币,靠近蛇头时磁吸拾取
-- 全灭后结算最高波次,经 `platform/web`(localStorage)持久化
+- **关卡制**:25 关一循环;每关清空固定波数(L1 两波 → L25 二十五波)即过关,
+  清空后结算金币(原版数值表)与利息(每 5 金 1 利,上限 5)
+- **商店**:3 张卡,价格 = 品阶(1~4 金);同名 3 合 1 升星,属性每星翻倍;
+  商店等级 Lv1-5(5 金买经验,偶数关自动 +1)决定卡池品阶权重;重掷 2 金;右键卖武将
+- **队伍**:上限 7(NG+ 每级 +1,至 12);8 名武将、5 职业(枪/骑/弓/谋/医),
+  职业色即单位色;3★ 解锁专属特效(赵云三连箭、张飞溅射、诸葛亮大范围火计……)
+- **战斗**:蛇头戴皇冠领队,全体自动索敌攻击;蛇身碰撞互相伤害、可"犁"开敌群;
+  每 6 关 boss 关刷"黄巾渠帅"(占位行为)
+- **NG+**:第 25 关通关后 +1,敌人与队伍上限同步成长
+
+## 操作
+
+| 场景 | 按键 |
+|---|---|
+| 战斗移动 | WASD / 方向键 / 手柄左摇杆 |
+| 商店买卡 | 鼠标左键 或 1 / 2 / 3 |
+| 商店重掷 / 升级商店 | R / E |
+| 卖武将 | 队伍格上右键 |
+| 出征 | Enter |
+| 全灭后重开 | R |
 
 ## 架构
 
 ```
 src/
   core/       纯逻辑,零 Phaser 依赖,全部可单测
-              types / stats(数值乘数链) / formation(蛇形跟随) / collision(空间哈希) / rng
+              economy(抽卡/合成/卖价/利息/商店经验) / stats(数值乘数链)
+              formation(蛇形跟随) / collision(空间哈希) / rng / session(run 单例)
   content/    内容包 —— 换题材 = 换这个目录
-              sanguo/palette(调色板+ColorRamp) / classes / characters / enemies
+              sanguo/palette(ColorRamp) / classes / characters(含 3★ 特效)
+              enemies / tables(关卡/商店/经济数值表)
   platform/   平台能力收口 —— 上 Steam 只改这里
-              types(Platform 接口) / web(localStorage 实现)
-  scenes/     Phaser 场景:Boot(字体加载) / Arena(战斗)
-  game/       表现层:Unit / Enemy / Projectile / GoldDrop / behaviors(行为注册表) / fx
+              types(Platform 接口) / web(localStorage:进度 + run 存档)
+  scenes/     Boot(字体加载与档位路由) / Shop(商店) / Arena(战斗)
+  game/       表现层:Unit / Enemy / Projectile / GoldDrop / behaviors(行为注册表)
+              fx(粒子/斩击/冲击环) / transition(圆形转场) / text
 ```
 
-三层边界:换题材只动 `content/`;上 Steam 只动 `platform/`;平衡调整只动 `core/` 与内容数值。
+三层边界:**换题材只动 `content/`;上 Steam 只动 `platform/`;平衡调整只动 `core/` 与内容数值。**
 
-## 路线图
+## 文档
 
-- [x] Stage 1 — 可玩垂直切片(当前状态)
-- [ ] Stage 2 — 商店:抽卡 / 购买 / 同名武将合成升星
-- [ ] Stage 3 — 升级三选一被动 + 职业羁绊乘数 + 关卡曲线(对应原作 level_to_* 表)
-- [ ] Stage 4 — run 存档续玩 / 主菜单 / 音效
-- [ ] Stage 5 — Electron + steamworks.js:成就 / 云存档 / Rich Presence / Steam 上架
+- [docs/ROADMAP.md](docs/ROADMAP.md) — 阶段路线图、每个阶段的验收标准、与原版的自定义差异记录
 
 ## 风格与许可合规
 
-- 视觉风格(480×270 逻辑分辨率、13 色调色板 + ColorRamp 明度坡道、代码绘制单位与敌人、
-  22px 棋盘格背景)移植自 SNKRX 的 **MIT 许可代码**,声明见 `LICENSES/SNKRX-MIT.txt`;
+- 视觉风格(480×270 逻辑分辨率、13 色 + ColorRamp、代码绘制单位与敌人、棋盘格背景)
+  移植自 SNKRX 的 **MIT 许可代码**,声明见 `LICENSES/SNKRX-MIT.txt`;
   本项目未使用 SNKRX 的任何美术、音频或字体资产
 - 中文像素字体:[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)(OFL-1.1),
-  许可文本见 `LICENSES/fusion-pixel-OFL.txt`
+  见 `LICENSES/fusion-pixel-OFL.txt`
