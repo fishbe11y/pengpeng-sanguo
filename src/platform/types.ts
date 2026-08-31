@@ -1,3 +1,5 @@
+import type { RunState } from "../core/economy";
+
 export interface ProgressData {
   bestWave: number;
 }
@@ -11,4 +13,8 @@ export interface Platform {
   saveProgress(data: ProgressData): void;
   /** Steam 成就桩;Web 构建下为空实现 */
   unlockAchievement(id: string): void;
+  /** run 存档:roguelite 中断续玩 */
+  loadRun(): RunState | null;
+  saveRun(run: RunState): void;
+  clearRun(): void;
 }

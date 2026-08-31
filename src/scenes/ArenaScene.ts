@@ -1,19 +1,22 @@
 import Phaser from "phaser";
-import { ROSTER } from "../content/sanguo/characters";
+import { CHARACTER_BY_ID } from "../content/sanguo/characters";
 import { ENEMIES } from "../content/sanguo/enemies";
 import { C, hex } from "../content/sanguo/palette";
+import { LEVELS_PER_LOOP, goldGainedFor, isBossLevel, maxWavesFor } from "../content/sanguo/tables";
 import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
+import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { Rng } from "../core/rng";
+import { session } from "../core/session";
 import type { CharacterDef, EnemyDef } from "../core/types";
 import { Enemy } from "../game/Enemy";
-import { GoldDrop } from "../game/GoldDrop";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { BEHAVIORS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { makeText } from "../game/text";
+import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
 const FIXED = 1 / 60;
@@ -21,8 +24,6 @@ const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独�
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
-const START_UNITS = 5;
-const RECRUIT_EVERY = 3;
 
 interface PendingSpawn {
   t: number;
@@ -31,23 +32,22 @@ interface PendingSpawn {
   y: number;
 }
 
-/** 战斗场景,对应 SNKRX 的 arena.lua(单屏竞技场 + 波次刷怪) */
+/** 战斗场景,对应 SNKRX 的 arena.lua:关卡制(清空 max_waves 波过关进商店) */
 export class ArenaScene extends Phaser.Scene {
+  private run!: RunState;
   private units: Unit[] = [];
   private enemies: Enemy[] = [];
   private projectiles: Projectile[] = [];
-  private golds: GoldDrop[] = [];
   private readonly hash = new SpatialHash<Enemy>();
   private readonly path = new PathHistory();
   private readonly rng = new Rng();
   private fx!: FxLayer;
   private world!: CombatWorld;
   private wave = 0;
-  private gold = 0;
-  private recruitIdx = START_UNITS;
   private betweenTimer = 2.2; // 首波等待 3-2-1 倒计时
   private spawnQueue: PendingSpawn[] = [];
   private gameOver = false;
+  private clearing = false;
   private acc = 0;
   private hitStop = 0;
   private slowAmount = 1;
@@ -65,18 +65,18 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(): void {
+    // session.run 由商店/启动流程写入
+    this.run = session.run ?? freshRun();
     // scene.restart 后全部状态复位
     this.units = [];
     this.enemies = [];
     this.projectiles = [];
-    this.golds = [];
     this.spawnQueue = [];
     this.path.clear();
     this.wave = 0;
-    this.gold = 0;
-    this.recruitIdx = START_UNITS;
-    this.betweenTimer = 2.2; // 首波等待 3-2-1 倒计时
+    this.betweenTimer = 2.2;
     this.gameOver = false;
+    this.clearing = false;
     this.acc = 0;
     this.hitStop = 0;
     this.slowAmount = 1;
@@ -100,24 +100,25 @@ export class ArenaScene extends Phaser.Scene {
       this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R") as Record<string, Phaser.Input.Keyboard.Key>;
     }
 
-    for (let i = 0; i < START_UNITS; i++) {
-      this.addUnit(ROSTER[i], 240 - i * FOLLOW_SPACING, 135);
-    }
-    this.units[0].isLeader = true;
+    // 队伍由 run.party 组建(商店购买/合成的结果),顺序即蛇身顺序
+    this.run.party.forEach((m, i) => {
+      this.addUnit(CHARACTER_BY_ID[m.id], 240 - i * FOLLOW_SPACING, 135, m.level);
+    });
+    if (this.units[0]) this.units[0].isLeader = true;
     // 预置虚拟路径历史(蛇头"从左往右走来"),待机时队伍在蛇头左侧保持间距
     this.path.push({ x: 240 - FOLLOW_SPACING * 2, y: 135 });
     this.path.push({ x: 240 - FOLLOW_SPACING, y: 135 });
     this.path.push({ x: 240, y: 135 });
 
     this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
-    this.hudGold = makeText(this, 92, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
+    this.hudGold = makeText(this, 150, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
     this.panelGfx = this.add.graphics().setDepth(9);
     this.panelTexts = [];
     this.panelSig = "";
     // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
     for (let i = 0; i < 3; i++) {
       this.time.delayedCall(i * 700, () => {
-        if (this.gameOver) return;
+        if (this.gameOver || this.clearing) return;
         const t = makeText(this, 240, 120, String(3 - i), { color: hex(C.fg(0)) })
           .setOrigin(0.5)
           .setScale(3)
@@ -129,12 +130,19 @@ export class ArenaScene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setDepth(10)
       .setAlpha(0.55);
+    this.message(`第 ${this.run.level} 关${isBossLevel(this.run.level) ? " · 头目" : ""}`, hex(C.fg(0)));
     this.updateHud();
+    circleReveal(this, 240, 135);
   }
 
   update(_time: number, delta: number): void {
     if (this.gameOver) {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.scene.restart();
+      // 全灭后 R:清档重开,回到商店(对应原作死亡回主菜单重开)
+      if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
+        webPlatform.clearRun();
+        session.run = freshRun();
+        this.scene.start("shop");
+      }
       return;
     }
     const eff = delta / 1000;
@@ -150,13 +158,15 @@ export class ArenaScene extends Phaser.Scene {
       this.step(FIXED);
       this.acc -= FIXED;
     }
-    // 左侧小队面板(竖排):职业色块 + 名字 + 血条 + 冷却线;名字随面板,不挂蛇身
+    // 左侧小队面板(竖排):职业色块 + 名字 + 星级 + 血条 + 冷却线
     this.panelGfx.clear();
-    const sig = this.units.map((u) => u.def.id).join(",");
+    const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
       this.panelTexts = this.units.map((u) =>
-        makeText(this, 0, 0, u.def.name, { color: hex(C.fg(0)) }).setDepth(10),
+        makeText(this, 0, 0, u.level > 1 ? `${u.def.name}·${u.level}` : u.def.name, {
+          color: hex(C.fg(0)),
+        }).setDepth(10),
       );
       this.panelSig = sig;
     }
@@ -187,7 +197,6 @@ export class ArenaScene extends Phaser.Scene {
       if (e.alive) e.draw();
     }
     for (const p of this.projectiles) p.draw();
-    for (const g of this.golds) g.draw();
     this.fx.draw();
   }
 
@@ -219,7 +228,6 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.stepEnemies(dt);
     this.stepProjectiles(dt);
-    this.stepGolds(dt);
     this.stepSpawns(dt);
     this.fx.step(dt);
     if (this.units.length === 0 && !this.gameOver) this.endGame();
@@ -348,7 +356,7 @@ export class ArenaScene extends Phaser.Scene {
       e.x = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
       e.y = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
     }
-    // 原地移除已死亡标记的敌人(死亡特效/金币已在 damageEnemy 里结算)。
+    // 原地移除已死亡标记的敌人(死亡特效已在 damageEnemy 里结算)。
     // 注意必须原地 splice 而不是重新赋值:world.enemies 持有同一数组引用。
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
@@ -392,30 +400,20 @@ export class ArenaScene extends Phaser.Scene {
     this.projectiles = alive;
   }
 
-  private stepGolds(dt: number): void {
-    const leader = this.units[0] ?? null;
-    const alive: GoldDrop[] = [];
-    for (const g of this.golds) {
-      const r = g.step(dt, leader);
-      if (r === "collect") {
-        this.gold++;
-        this.updateHud();
-      }
-      if (r === null) alive.push(g);
-      else g.destroy();
-    }
-    this.golds = alive;
-  }
-
   private stepSpawns(dt: number): void {
     for (const s of this.spawnQueue) s.t -= dt;
     while (this.spawnQueue.length > 0 && this.spawnQueue[0].t <= 0) {
       const s = this.spawnQueue.shift() as PendingSpawn;
-      const hpScale = Math.min(2.5, 1 + 0.06 * (this.wave - 1));
+      const hpScale = Math.min(3, 1 + 0.07 * (this.run.level - 1));
       this.enemies.push(new Enemy(this, s.def, s.x, s.y, hpScale));
       this.fx.burst(s.x, s.y, s.def.color, 6, 50);
     }
-    if (this.enemies.length === 0 && this.spawnQueue.length === 0) {
+    if (this.enemies.length === 0 && this.spawnQueue.length === 0 && !this.clearing) {
+      const maxWaves = maxWavesFor(this.run.level);
+      if (this.wave >= maxWaves) {
+        this.levelClear();
+        return;
+      }
       this.betweenTimer -= dt;
       if (this.betweenTimer <= 0) this.startWave();
     }
@@ -425,18 +423,16 @@ export class ArenaScene extends Phaser.Scene {
     this.wave++;
     this.updateHud();
     this.message(`第 ${this.wave} 波`, hex(C.fg(0)));
-    if (this.wave % RECRUIT_EVERY === 0 && this.recruitIdx < ROSTER.length) {
-      const def = ROSTER[this.recruitIdx++];
-      const leader = this.units[0];
-      if (leader) this.addUnit(def, leader.x, leader.y);
-      this.message(`武将来投:${def.name}`, hex(C.yellow(0)), 40);
+    // boss 关(每 6 关):首波在场地中央刷放大头目(完整 boss 行为见 Stage 3)
+    if (this.wave === 1 && isBossLevel(this.run.level)) {
+      this.spawnQueue.push({ t: SPAWN_WARN, def: ENEMIES.huangjinBoss, x: 240, y: 104 });
+      this.fx.spawnMarker(240, 104, SPAWN_WARN);
+      this.message("黄巾渠帅 出阵", hex(C.red(0)), 54);
     }
-    const count = Math.min(5 + this.wave * 2, 40);
+    const count = Math.min(8 + (this.wave - 1) * 2, 70);
     const leader = this.units[0];
     for (let i = 0; i < count; i++) {
-      // 每 5 波刷一个黄巾头目压轴
-      const elite = this.wave >= 5 && this.wave % 5 === 0 && i === count - 1;
-      const def = elite ? ENEMIES.huangjinElite : ENEMIES.huangjin;
+      const def = ENEMIES.huangjin;
       const pos = this.findSpawnPos(leader);
       const t = SPAWN_WARN + i * 0.08;
       this.spawnQueue.push({ t, def, x: pos.x, y: pos.y });
@@ -468,16 +464,13 @@ export class ArenaScene extends Phaser.Scene {
     this.fx.burst(e.x, e.y, e.def.color, 5, 50);
     if (e.hp <= 0) {
       e.dead = true;
+      const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";
-      this.hitStop = elite ? 0.09 : 0.045;
-      if (elite) this.slowMo(0.4, 0.6);
+      this.hitStop = boss ? 0.12 : elite ? 0.09 : 0.045;
+      if (boss || elite) this.slowMo(0.4, 0.6);
       this.fx.deathRing(e.x, e.y, C.fg(0));
-      this.fx.burst(e.x, e.y, e.def.color, elite ? 30 : 18, elite ? 110 : 85);
-      for (let i = 0; i < e.def.gold; i++) {
-        const a = Math.random() * Math.PI * 2;
-        this.golds.push(new GoldDrop(this, e.x, e.y, Math.cos(a) * 40, Math.sin(a) * 40));
-      }
-      this.cameras.main.shake(elite ? 130 : 70, elite ? 0.006 : 0.003);
+      this.fx.burst(e.x, e.y, e.def.color, boss ? 40 : elite ? 30 : 18, boss ? 130 : elite ? 110 : 85);
+      this.cameras.main.shake(boss ? 180 : elite ? 130 : 70, boss ? 0.008 : elite ? 0.006 : 0.003);
     }
   }
 
@@ -511,8 +504,47 @@ export class ArenaScene extends Phaser.Scene {
     this.slowT = dur;
   }
 
-  private addUnit(def: CharacterDef, x: number, y: number): void {
-    this.units.push(new Unit(this, def, x, y));
+  /** 过关:结算金币/利息/商店经验,转场回商店;25 关通关 NG+1 */
+  private levelClear(): void {
+    this.clearing = true;
+    this.message("arena clear!", hex(C.green(0)));
+    const [lo, hi] = goldGainedFor(this.run.level);
+    const income = this.rng.int(lo, hi);
+    const interest = interestOf(this.run.gold);
+    this.run.gold += income + interest;
+    let xpMsg = "";
+    if (this.run.level % 2 === 0) {
+      addShopXp(this.run);
+      xpMsg = " · 商店经验 +1";
+    }
+    this.updateHud();
+    this.message(`金币 +${income} · 利息 +${interest}${xpMsg}`, hex(C.yellow(0)), 40);
+    const won = this.run.level >= LEVELS_PER_LOOP;
+    this.time.delayedCall(2400, () => {
+      if (won) {
+        this.run.ngPlus += 1;
+        this.run.level = 1;
+        const ng = this.run.ngPlus;
+        const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
+          .setOrigin(0.5)
+          .setScale(3)
+          .setDepth(21);
+        this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 500 });
+        this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 150);
+        this.time.delayedCall(1900, () => {
+          webPlatform.saveRun(this.run);
+          circleTransition(this, 240, 135, () => this.scene.start("shop"));
+        });
+      } else {
+        this.run.level += 1;
+        webPlatform.saveRun(this.run);
+        circleTransition(this, 240, 135, () => this.scene.start("shop"));
+      }
+    });
+  }
+
+  private addUnit(def: CharacterDef, x: number, y: number, level: 1 | 2 | 3 = 1): void {
+    this.units.push(new Unit(this, def, x, y, level));
   }
 
   private clampUnit(u: Unit): boolean {
@@ -537,14 +569,16 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private updateHud(): void {
-    this.hudWave.setText(`第 ${this.wave} 波`);
-    this.hudGold.setText(`金币 ${this.gold}`);
+    const mw = maxWavesFor(this.run.level);
+    this.hudWave.setText(`第 ${this.run.level}关 ${this.wave}/${mw}波`);
+    this.hudGold.setText(`金币 ${this.run.gold}`);
   }
 
   private endGame(): void {
     this.gameOver = true;
-    const best = Math.max(webPlatform.loadProgress()?.bestWave ?? 0, this.wave);
+    const best = Math.max(webPlatform.loadProgress()?.bestWave ?? 0, this.run.level);
     webPlatform.saveProgress({ bestWave: best });
+    webPlatform.clearRun();
     const g = this.add.graphics().setDepth(20);
     g.fillStyle(0x1a1a1a, 0.78);
     g.fillRect(0, 0, 480, 270);
@@ -552,10 +586,12 @@ export class ArenaScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScale(3)
       .setDepth(21);
-    makeText(this, 240, 140, `到达第 ${this.wave} 波 · 金币 ${this.gold}`, { color: hex(C.fg(0)) })
+    makeText(this, 240, 140, `倒在第 ${this.run.level} 关 · 金币 ${this.run.gold}`, {
+      color: hex(C.fg(0)),
+    })
       .setOrigin(0.5)
       .setDepth(21);
-    makeText(this, 240, 156, `历史最佳 第 ${best} 波`, { color: hex(C.fgAlt(0)) })
+    makeText(this, 240, 156, `历史最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5)
       .setDepth(21);
     makeText(this, 240, 184, "按 R 重新开始", { color: hex(C.yellow(0)) })

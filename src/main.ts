@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { ArenaScene } from "./scenes/ArenaScene";
 import { BootScene } from "./scenes/BootScene";
+import { ShopScene } from "./scenes/ShopScene";
 
 // 内部逻辑分辨率 480×270 + 整数像素渲染:SNKRX 的核心风格参数之一
 const game = new Phaser.Game({
@@ -12,7 +13,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, ArenaScene],
+  scene: [BootScene, ShopScene, ArenaScene],
 });
 
 // 验证/调试用途:无头环境下手动泵动主循环

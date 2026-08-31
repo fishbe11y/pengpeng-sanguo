@@ -83,12 +83,21 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     return hit;
   },
 
-  // 骑:冲撞,大倍率击退,自身向前突进并拖出残影
+  // 骑:冲撞,大倍率击退,自身向前突进并拖出残影;张飞 3★ 附带溅射震波
   charge(self, world) {
     const t = nearestEnemy(world, self.x, self.y, self.stats.range + 14);
     if (!t) return false;
     const d = dirTo(self.x, self.y, t.x, t.y);
     world.dealDamage(t, self.stats.dmg * 1.2, d.x, d.y, 140);
+    if (self.level === 3 && self.def.id === "zhangfei") {
+      for (const o of world.enemies) {
+        if (o === t || !o.alive) continue;
+        if (circleOverlap(t.x, t.y, 24, o.x, o.y, o.radius)) {
+          world.dealDamage(o, self.stats.dmg * 0.6, d.x, d.y, 100);
+        }
+      }
+      world.fx.hitCircle(t.x, t.y, 24, C.orange(0));
+    }
     self.kx += d.x * 150;
     self.ky += d.y * 150;
     world.fx.slash(self.x, self.y, t.x, t.y);
@@ -96,21 +105,38 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     return true;
   },
 
-  // 弓:直线箭
+  // 弓:直线箭;赵云 3★ 额外两枚斜向箭
   arrow(self, world) {
     const t = nearestEnemy(world, self.x, self.y, self.stats.range);
     if (!t) return false;
     const d = dirTo(self.x, self.y, t.x, t.y);
-    world.spawnProjectile(self.x, self.y, d.x * 170, d.y * 170, self.stats.dmg, self.def.color);
+    const shoot = (spread: number) => {
+      const ca = Math.cos(spread);
+      const sa = Math.sin(spread);
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        (d.x * ca - d.y * sa) * 170,
+        (d.x * sa + d.y * ca) * 170,
+        self.stats.dmg,
+        self.def.color,
+      );
+    };
+    shoot(0);
+    if (self.level === 3 && self.def.id === "zhaoyun") {
+      shoot(-0.22);
+      shoot(0.22);
+    }
     return true;
   },
 
-  // 谋:火计,范围伤害
+  // 谋:火计,范围伤害;诸葛亮 3★ 范围 +60%
   fireball(self, world) {
     const t = nearestEnemy(world, self.x, self.y, self.stats.range);
     if (!t) return false;
     const d = dirTo(self.x, self.y, t.x, t.y);
-    world.spawnProjectile(self.x, self.y, d.x * 115, d.y * 115, self.stats.dmg * 1.2, C.orange(0), 14);
+    const aoe = self.level === 3 && self.def.id === "zhugeliang" ? 22 : 14;
+    world.spawnProjectile(self.x, self.y, d.x * 115, d.y * 115, self.stats.dmg * 1.2, C.orange(0), aoe);
     return true;
   },
 
@@ -127,7 +153,8 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
       }
     }
     if (!target) return false;
-    const amount = Math.round(self.stats.dmg * 1.6);
+    const healM = self.def.lv3?.healMult ?? 1;
+    const amount = Math.round(self.stats.dmg * 1.6 * healM);
     target.hp = Math.min(target.maxHp, target.hp + amount);
     world.fx.hitCircle(target.x, target.y, 9, C.green(0));
     world.fx.damageText(target.x, target.y - 10, `+${amount}`, "#8bbf40");

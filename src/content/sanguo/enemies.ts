@@ -27,4 +27,17 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     gold: 6,
     color: C.white(-6),
   },
+  huangjinBoss: {
+    // boss 关占位:放大头目(专属行为见 Stage 3)
+    id: "huangjinBoss",
+    name: "黄巾渠帅",
+    hp: 320,
+    dmg: 14,
+    moveSpeed: 30,
+    w: 44,
+    h: 44,
+    radius: 22,
+    gold: 0,
+    color: C.white(-7),
+  },
 };

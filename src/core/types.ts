@@ -10,9 +10,12 @@ export type CharacterId =
   | "huatuo"
   | "liubei";
 
-export type EnemyId = "huangjin" | "huangjinElite";
+export type EnemyId = "huangjin" | "huangjinElite" | "huangjinBoss";
 
 export type BehaviorId = "spearThrust" | "charge" | "arrow" | "fireball" | "heal";
+
+/** 武将星级 1-3 */
+export type Star = 1 | 2 | 3;
 
 export interface StatBlock {
   hp: number;
@@ -33,6 +36,15 @@ export interface ClassDef {
   multipliers: Partial<StatBlock>;
 }
 
+export interface Lv3Bonus {
+  /** 3★ 数值加成:直接乘进合成属性 */
+  rangeMult?: number;
+  aspdMult?: number;
+  moveMult?: number;
+  /** 治疗量倍率(治疗行为读取) */
+  healMult?: number;
+}
+
 export interface CharacterDef {
   id: CharacterId;
   name: string;
@@ -42,6 +54,10 @@ export interface CharacterDef {
   color: number;
   stats: StatBlock;
   behavior: BehaviorId;
+  /** 3★ 专属数值加成;战斗特效类(溅射/多箭等)在 behaviors 内按 id 分支 */
+  lv3?: Lv3Bonus;
+  /** 3★ 特效文案(商店展示用) */
+  lv3Desc?: string;
 }
 
 export interface EnemyDef {

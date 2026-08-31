@@ -2,8 +2,8 @@ import type { CharacterDef, CharacterId } from "../../core/types";
 import { C } from "./palette";
 
 /**
- * 首批 8 武将。ROSTER 顺序 = 开局与"每 3 波来投"的招募顺序:
- * 前 3 名开局上阵,其余随波次加入。
+ * 8 武将花名册。Stage 2 起,队伍完全由商店购买/合成组建:
+ * tier 即购买价格(1~4 金);lv3 为 3★ 数值加成,战斗特效类在 behaviors 内按 id 分支。
  */
 export const ROSTER: CharacterDef[] = [
   {
@@ -14,6 +14,8 @@ export const ROSTER: CharacterDef[] = [
     color: C.red(0),
     stats: { hp: 75, dmg: 10, attackSpeed: 0.7, range: 18, moveSpeed: 60 },
     behavior: "spearThrust",
+    lv3: { rangeMult: 1.4 },
+    lv3Desc: "突刺范围 +40%",
   },
   {
     id: "huatuo",
@@ -23,6 +25,8 @@ export const ROSTER: CharacterDef[] = [
     color: C.yellow(0),
     stats: { hp: 60, dmg: 8, attackSpeed: 0.5, range: 80, moveSpeed: 60 },
     behavior: "heal",
+    lv3: { healMult: 2 },
+    lv3Desc: "治疗量 ×2",
   },
   {
     id: "zhangfei",
@@ -32,6 +36,7 @@ export const ROSTER: CharacterDef[] = [
     color: C.red(-1),
     stats: { hp: 110, dmg: 13, attackSpeed: 0.6, range: 18, moveSpeed: 60 },
     behavior: "charge",
+    lv3Desc: "冲撞溅射:震波对目标周围造成一半伤害",
   },
   {
     id: "zhaoyun",
@@ -41,6 +46,7 @@ export const ROSTER: CharacterDef[] = [
     color: C.orange(-1),
     stats: { hp: 95, dmg: 10, attackSpeed: 0.9, range: 75, moveSpeed: 60 },
     behavior: "arrow",
+    lv3Desc: "额外射出两枚斜向箭",
   },
   {
     id: "huangzhong",
@@ -50,6 +56,8 @@ export const ROSTER: CharacterDef[] = [
     color: C.green(0),
     stats: { hp: 65, dmg: 12, attackSpeed: 0.85, range: 95, moveSpeed: 60 },
     behavior: "arrow",
+    lv3: { aspdMult: 1.5 },
+    lv3Desc: "攻速 +50%",
   },
   {
     id: "machao",
@@ -59,6 +67,8 @@ export const ROSTER: CharacterDef[] = [
     color: C.orange(0),
     stats: { hp: 90, dmg: 11, attackSpeed: 0.8, range: 20, moveSpeed: 60 },
     behavior: "charge",
+    lv3: { moveMult: 1.3, aspdMult: 1.25 },
+    lv3Desc: "移速 +30%,攻速 +25%",
   },
   {
     id: "zhugeliang",
@@ -68,6 +78,7 @@ export const ROSTER: CharacterDef[] = [
     color: C.blue(0),
     stats: { hp: 55, dmg: 16, attackSpeed: 0.5, range: 85, moveSpeed: 60 },
     behavior: "fireball",
+    lv3Desc: "火计范围 +60%",
   },
   {
     id: "liubei",
@@ -77,6 +88,8 @@ export const ROSTER: CharacterDef[] = [
     color: C.orange(-2),
     stats: { hp: 85, dmg: 8, attackSpeed: 0.55, range: 80, moveSpeed: 60 },
     behavior: "heal",
+    lv3: { healMult: 1.5 },
+    lv3Desc: "治疗量 +50%",
   },
 ];
 

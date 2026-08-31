@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
 import { CLASSES } from "../content/sanguo/classes";
 import { C, shade } from "../content/sanguo/palette";
+import { starMult } from "../core/economy";
 import { calculateStats } from "../core/stats";
-import type { CharacterDef, StatBlock } from "../core/types";
+import type { CharacterDef, Star, StatBlock } from "../core/types";
 
 export const UNIT_RADIUS = 6;
 
@@ -13,6 +14,8 @@ export const UNIT_RADIUS = 6;
  */
 export class Unit {
   readonly stats: StatBlock;
+  /** 星级 1-3;属性倍率 2^(星-1),3★ 附带 lv3 加成 */
+  readonly level: Star;
   x: number;
   y: number;
   hp: number;
@@ -33,11 +36,22 @@ export class Unit {
     readonly def: CharacterDef,
     x: number,
     y: number,
+    level: Star = 1,
   ) {
+    this.level = level;
+    // 星级倍率作用在基础 hp/dmg 上,再过职业乘数链(对齐 objects.lua:227-229)
+    const m = starMult(level);
+    const base = { ...def.stats, hp: def.stats.hp * m, dmg: def.stats.dmg * m };
     this.stats = calculateStats(
-      def.stats,
+      base,
       def.classes.map((c) => CLASSES[c].multipliers),
     );
+    if (level === 3 && def.lv3) {
+      const b = def.lv3;
+      if (b.rangeMult) this.stats.range *= b.rangeMult;
+      if (b.aspdMult) this.stats.attackSpeed *= b.aspdMult;
+      if (b.moveMult) this.stats.moveSpeed *= b.moveMult;
+    }
     this.hp = this.stats.hp;
     this.x = x;
     this.y = y;

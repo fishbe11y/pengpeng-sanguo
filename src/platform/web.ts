@@ -1,6 +1,8 @@
+import type { RunState } from "../core/economy";
 import type { Platform, ProgressData } from "./types";
 
 const KEY = "sanguo-rx:progress";
+const RUN_KEY = "sanguo-rx:run";
 
 export const webPlatform: Platform = {
   loadProgress(): ProgressData | null {
@@ -20,5 +22,27 @@ export const webPlatform: Platform = {
   },
   unlockAchievement(): void {
     // Web 构建无成就系统
+  },
+  loadRun(): RunState | null {
+    try {
+      const raw = localStorage.getItem(RUN_KEY);
+      return raw ? (JSON.parse(raw) as RunState) : null;
+    } catch {
+      return null;
+    }
+  },
+  saveRun(run: RunState): void {
+    try {
+      localStorage.setItem(RUN_KEY, JSON.stringify(run));
+    } catch {
+      // 同上
+    }
+  },
+  clearRun(): void {
+    try {
+      localStorage.removeItem(RUN_KEY);
+    } catch {
+      // 同上
+    }
   },
 };
