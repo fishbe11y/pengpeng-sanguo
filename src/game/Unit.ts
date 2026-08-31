@@ -63,6 +63,11 @@ export class Unit {
     return UNIT_RADIUS;
   }
 
+  /** 预览等场景需要调整单位渲染层级 */
+  set depth(v: number) {
+    this.gfx.setDepth(v);
+  }
+
   get alive(): boolean {
     return this.hp > 0;
   }
