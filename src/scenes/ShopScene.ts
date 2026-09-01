@@ -328,14 +328,44 @@ export class ShopScene extends Phaser.Scene {
         chipX += widths[k] + 5;
       });
       if (def.lv3Desc) {
-        texts.push(
-          makeText(this, cx, y + 96, `3★ ${def.lv3Desc}`, { color: hex(C.blue(0)) })
-            .setOrigin(0.5)
-            .setDepth(7),
-        );
+        const t = makeText(this, cx, y + 96, `3★ ${def.lv3Desc}`, { color: hex(C.blue(0)) })
+          .setOrigin(0.5)
+          .setDepth(7);
+        this.wrapText(t, COL_W - 14);
+        texts.push(t);
       }
       return texts;
     });
+  }
+
+  /** 超宽时按实测像素宽度折行(居中);溢出时优先在最后一个标点处断 */
+  private wrapText(t: Phaser.GameObjects.Text, maxW: number): void {
+    if (t.width <= maxW) {
+      t.setAlign("center");
+      return;
+    }
+    const BREAK_AFTER = "：:、，,;；";
+    const lines: string[] = [];
+    let cur = "";
+    for (const ch of Array.from(t.text)) {
+      const cand = cur + ch;
+      t.setText(cand);
+      if (t.width > maxW && cur) {
+        const p = Math.max(...Array.from(BREAK_AFTER).map((c) => cur.lastIndexOf(c)));
+        if (p > 0 && p < cur.length - 1) {
+          lines.push(cur.slice(0, p + 1));
+          cur = cur.slice(p + 1) + ch;
+        } else {
+          lines.push(cur);
+          cur = ch;
+        }
+      } else {
+        cur = cand;
+      }
+    }
+    if (cur) lines.push(cur);
+    t.setAlign("center");
+    t.setText(lines.join("\n"));
   }
 
   private drawCards(): void {
