@@ -1,7 +1,10 @@
 import Phaser from "phaser";
 import { hex } from "../content/sanguo/palette";
 
-export const FONT_FAMILY = "Fusion Pixel 8px Monospaced SC";
+export const FONT_FAMILY = "Fusion Pixel 12px Monospaced SC";
+
+/** 像素字体设计栅格:文字必须用这个尺寸(或整数倍)渲染才对齐像素点阵 */
+export const FONT_SIZE = 12;
 
 export interface TextOpts {
   color?: string;
@@ -40,7 +43,7 @@ export function makeText(
 ): Phaser.GameObjects.Text {
   const t = scene.add.text(x, y, content, {
     fontFamily: `"${FONT_FAMILY}"`,
-    fontSize: `${opts.size ?? 8}px`,
+    fontSize: `${opts.size ?? FONT_SIZE}px`,
     color: opts.color ?? hex(0xdadada),
   });
   t.setResolution(1);
@@ -80,4 +83,32 @@ export function makeText(
     return t;
   };
   return t;
+}
+
+const BREAK_AFTER = "：:、，,;；";
+
+/** 超宽时按实测像素宽度折行(居中);溢出时优先在最后一个标点处断 */
+export function wrapText(t: Phaser.GameObjects.Text, maxW: number): void {
+  t.setAlign("center");
+  if (t.width <= maxW) return;
+  const lines: string[] = [];
+  let cur = "";
+  for (const ch of Array.from(t.text)) {
+    const cand = cur + ch;
+    t.setText(cand);
+    if (t.width > maxW && cur) {
+      const p = Math.max(...Array.from(BREAK_AFTER).map((c) => cur.lastIndexOf(c)));
+      if (p > 0 && p < cur.length - 1) {
+        lines.push(cur.slice(0, p + 1));
+        cur = cur.slice(p + 1) + ch;
+      } else {
+        lines.push(cur);
+        cur = ch;
+      }
+    } else {
+      cur = cand;
+    }
+  }
+  if (cur) lines.push(cur);
+  t.setText(lines.join("\n"));
 }

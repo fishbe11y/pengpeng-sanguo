@@ -16,12 +16,12 @@ import {
   salePrice,
 } from "../core/economy";
 import { PathHistory } from "../core/formation";
-import { drawPortrait } from "../game/portrait";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
-import { makeText } from "../game/text";
+import { drawPortrait } from "../game/portrait";
+import { makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
@@ -34,7 +34,7 @@ const PARTY_Y = 172;
 const CELL_W = 72;
 const CELL_H = 17;
 const BTN_X = 312;
-const BTN_W = 152;
+const BTN_W = 160;
 
 /** 商店场景(对应原作 buy_screen.lua):大字卡片 + 队伍在背景游走 */
 export class ShopScene extends Phaser.Scene {
@@ -306,8 +306,9 @@ export class ShopScene extends Phaser.Scene {
       const def = CHARACTER_BY_ID[id];
       const texts: Phaser.GameObjects.Text[] = [];
       texts.push(
-        makeText(this, cx - COL_W / 2 + 5, COL_Y - 5, `${def.tier}金`, { color: hex(C.yellow(0)) })
-          .setDepth(7),
+        makeText(this, cx - COL_W / 2 + 5, COL_Y - 5, `${def.tier}金`, { color: hex(C.yellow(0)) }).setDepth(
+          7,
+        ),
       );
       texts.push(
         makeText(this, cx, y + 32, def.name, { color: hex(def.color) })
@@ -316,7 +317,7 @@ export class ShopScene extends Phaser.Scene {
           .setDepth(7),
       );
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * 8 + 10);
+      const widths = cls.map((n) => n.length * 12 + 10);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
@@ -328,44 +329,14 @@ export class ShopScene extends Phaser.Scene {
         chipX += widths[k] + 5;
       });
       if (def.lv3Desc) {
-        const t = makeText(this, cx, y + 96, `3★ ${def.lv3Desc}`, { color: hex(C.blue(0)) })
+        const t = makeText(this, cx, y + 94, `3★ ${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
           .setDepth(7);
-        this.wrapText(t, COL_W - 14);
+        wrapText(t, COL_W - 14);
         texts.push(t);
       }
       return texts;
     });
-  }
-
-  /** 超宽时按实测像素宽度折行(居中);溢出时优先在最后一个标点处断 */
-  private wrapText(t: Phaser.GameObjects.Text, maxW: number): void {
-    if (t.width <= maxW) {
-      t.setAlign("center");
-      return;
-    }
-    const BREAK_AFTER = "：:、，,;；";
-    const lines: string[] = [];
-    let cur = "";
-    for (const ch of Array.from(t.text)) {
-      const cand = cur + ch;
-      t.setText(cand);
-      if (t.width > maxW && cur) {
-        const p = Math.max(...Array.from(BREAK_AFTER).map((c) => cur.lastIndexOf(c)));
-        if (p > 0 && p < cur.length - 1) {
-          lines.push(cur.slice(0, p + 1));
-          cur = cur.slice(p + 1) + ch;
-        } else {
-          lines.push(cur);
-          cur = ch;
-        }
-      } else {
-        cur = cand;
-      }
-    }
-    if (cur) lines.push(cur);
-    t.setAlign("center");
-    t.setText(lines.join("\n"));
   }
 
   private drawCards(): void {
@@ -373,7 +344,7 @@ export class ShopScene extends Phaser.Scene {
     g.clear();
     // 顶部标题底板
     g.fillStyle(0x1a1a1a, 0.5);
-    g.fillRect(0, 0, 320, 26);
+    g.fillRect(0, 0, 320, 30);
     COL_CX.forEach((cx, i) => {
       const id = this.cards[i];
       const hov = this.hoverCard === i && !!id;
@@ -385,7 +356,7 @@ export class ShopScene extends Phaser.Scene {
       // 头像:武将小脸
       drawPortrait(g, def, cx, COL_Y + 13, 22);
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * 8 + 10);
+      const widths = cls.map((n) => n.length * 12 + 10);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
@@ -415,7 +386,7 @@ export class ShopScene extends Phaser.Scene {
 
   private drawButtons(): void {
     const g = this.g;
-    const labels = [`重掷 [${REROLL_COST}金]`, `升级商店 [${XP_COST}金]`, "出征 [Enter]"];
+    const labels = [`重掷 [${REROLL_COST}金]`, `升级商店[${XP_COST}金]`, "出征 [Enter]"];
     [0, 1, 2].forEach((i) => {
       const y = 160 + 27 * i;
       const hov = this.hoverBtn === i;
@@ -488,20 +459,22 @@ export class ShopScene extends Phaser.Scene {
       }
       this.rowTexts[i]
         .setPosition(x + 15, y + 2)
-        .setText(`${def.name}${m.level > 1 ? `·${m.level}` : ""}`)
+        .setText(def.name) // 星级就是等级,用右侧星豆表达,不重复写 ·3
         .setColor(i === 0 ? hex(C.yellow(0)) : hex(C.fg(0)));
+      // 星级豆排在名字右侧(名字 12px 高,格子放不下第二行)
+      const pipX = x + 15 + this.rowTexts[i].width + 4;
       if (!this.sellText || !this.sellText.active) {
         this.sellText = makeText(this, 0, 0, "", { color: hex(C.yellow(0)) }).setDepth(10);
       }
       if (this.hoverRow === i) {
         this.sellText
-          .setPosition(x + 15, y + 11)
+          .setPosition(x + 15, y + 2)
           .setText(`右键卖出 +${salePrice(m, def.tier)}金`)
           .setVisible(true);
       } else {
         for (let k = 0; k < m.level; k++) {
           g.fillStyle(C.yellow(0), 1);
-          g.fillRect(x + 15 + k * 6, y + 11, 4, 3);
+          g.fillRect(pipX + k * 6, y + 8, 4, 3);
         }
       }
     }
@@ -510,7 +483,9 @@ export class ShopScene extends Phaser.Scene {
 
   private drawTop(): void {
     if (!this.topTitle || !this.topTitle.active) {
-      this.topTitle = makeText(this, 8, 5, "", { color: hex(C.fg(0)) }).setDepth(10).setScale(2);
+      this.topTitle = makeText(this, 8, 5, "", { color: hex(C.fg(0)) })
+        .setDepth(10)
+        .setScale(2);
     }
     if (!this.topRight || !this.topRight.active) {
       this.topRight = makeText(this, 474, 5, "", { color: hex(C.fg(0)) })

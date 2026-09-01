@@ -25,7 +25,7 @@ import { BEHAVIORS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { drawPortrait } from "../game/portrait";
-import { makeText } from "../game/text";
+import { makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
@@ -226,7 +226,7 @@ export class ArenaScene extends Phaser.Scene {
     this.panelGfx.clear();
     this.drawSynergyChips();
     this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 30, 51, this.units.length * 13 + 6);
+    this.panelGfx.fillRect(0, 30, 68, this.units.length * 17 + 6);
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
@@ -239,17 +239,17 @@ export class ArenaScene extends Phaser.Scene {
     }
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const y = 42 + i * 13;
-      drawPortrait(this.panelGfx, u.def, 8, y + 5, 7, u.isLeader);
-      this.panelTexts[i].setPosition(13, y).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
+      const y = 42 + i * 17;
+      drawPortrait(this.panelGfx, u.def, 8, y + 8, 9, u.isLeader);
+      this.panelTexts[i].setPosition(14, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(13, y + 9, 36, 1);
+      this.panelGfx.fillRect(14, y + 14, 48, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(13, y + 9, 36 * Math.max(0, u.hp / u.maxHp), 1);
+      this.panelGfx.fillRect(14, y + 14, 48 * Math.max(0, u.hp / u.maxHp), 1);
       // cd 待机时会减到负数(出手即刻就绪),显示必须钳制在 0~1,否则行动条超长
       const cdRatio = Phaser.Math.Clamp(1 - u.cd * u.stats.attackSpeed, 0, 1);
       this.panelGfx.fillStyle(C.fg(0), 0.85);
-      this.panelGfx.fillRect(13, y + 11, 36 * cdRatio, 1);
+      this.panelGfx.fillRect(14, y + 16, 48 * cdRatio, 1);
     }
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
@@ -286,7 +286,7 @@ export class ArenaScene extends Phaser.Scene {
       this.panelGfx.fillStyle(c.color, 1);
       this.panelGfx.fillRect(x, 15, 4, 10);
       this.synTexts[chips.indexOf(c)].setPosition(x + 7, 14);
-      x += 11 + c.name.length * 8 + 14;
+      x += 11 + c.name.length * 12 + 14;
     }
   }
 
@@ -904,8 +904,9 @@ export class ArenaScene extends Phaser.Scene {
           .setOrigin(0.5)
           .setDepth(31),
       );
+      wrapText(this.choiceTexts[this.choiceTexts.length - 1], 92);
       this.choiceTexts.push(
-        makeText(this, cx, 162, String(i + 1), { color: hex(C.fgAlt(0)) })
+        makeText(this, cx, 168, String(i + 1), { color: hex(C.fgAlt(0)) })
           .setOrigin(0.5)
           .setDepth(31),
       );

@@ -14,7 +14,7 @@ export class BootScene extends Phaser.Scene {
     const sample =
       "三国RX武将黄巾兵头目渠帅金币波全灭关平华佗张飞赵云黄忠马超诸葛亮刘备阵亡接管蛇首按重开移动历史最远出征重掷升级商店已购入通关0123456789+WASD/·×";
     document.fonts
-      .load(`8px "${FONT_FAMILY}"`, sample)
+      .load(`12px "${FONT_FAMILY}"`, sample)
       .then(() => document.fonts.ready)
       .then(() => {
         session.run = webPlatform.loadRun() ?? freshRun();
