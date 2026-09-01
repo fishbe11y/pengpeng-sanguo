@@ -25,7 +25,7 @@ import { BEHAVIORS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { drawPortrait } from "../game/portrait";
-import { makeText, wrapText } from "../game/text";
+import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
@@ -286,7 +286,7 @@ export class ArenaScene extends Phaser.Scene {
       this.panelGfx.fillStyle(c.color, 1);
       this.panelGfx.fillRect(x, 15, 4, 10);
       this.synTexts[chips.indexOf(c)].setPosition(x + 7, 14);
-      x += 11 + c.name.length * 12 + 14;
+      x += 11 + c.name.length * FONT_SIZE + 14;
     }
   }
 

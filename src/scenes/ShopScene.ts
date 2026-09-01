@@ -21,7 +21,7 @@ import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
 import { drawPortrait } from "../game/portrait";
-import { makeText, wrapText } from "../game/text";
+import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
@@ -317,7 +317,7 @@ export class ShopScene extends Phaser.Scene {
           .setDepth(7),
       );
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * 12 + 10);
+      const widths = cls.map((n) => n.length * FONT_SIZE + 10);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
@@ -356,7 +356,7 @@ export class ShopScene extends Phaser.Scene {
       // 头像:武将小脸
       drawPortrait(g, def, cx, COL_Y + 13, 22);
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * 12 + 10);
+      const widths = cls.map((n) => n.length * FONT_SIZE + 10);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
