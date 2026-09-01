@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
+import { PASSIVES } from "../content/sanguo/passives";
 import { C, hex } from "../content/sanguo/palette";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
 import {
@@ -329,7 +330,7 @@ export class ShopScene extends Phaser.Scene {
         chipX += widths[k] + 5;
       });
       if (def.lv3Desc) {
-        const t = makeText(this, cx, y + 94, `3★ ${def.lv3Desc}`, { color: hex(C.blue(0)) })
+        const t = makeText(this, cx, y + 94, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
           .setDepth(7);
         wrapText(t, COL_W - 14);
@@ -429,7 +430,9 @@ export class ShopScene extends Phaser.Scene {
       }
       this.passiveText
         .setPosition(PARTY_X + 2, PARTY_Y + rows * CELL_H + 6)
-        .setText(`锦囊:${this.run.passives.map((p) => p.id).join("·")}`);
+        .setText(
+          `锦囊:${this.run.passives.map((p) => PASSIVES.find((d) => d.id === p.id)?.name ?? p.id).join("·")}`,
+        );
     } else if (this.passiveText) {
       this.passiveText.setText("");
     }
