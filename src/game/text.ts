@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import { hex } from "../content/sanguo/palette";
 
 export const FONT_FAMILY = "Fusion Pixel 8px Monospaced SC";
@@ -8,7 +8,10 @@ export interface TextOpts {
   size?: number;
 }
 
-/** 统一像素字体文本;resolution=1 + 整数坐标保证 8px 像素字的锐利 */
+/**
+ * 统一像素字体文本:resolution=1 + 整数坐标 + 最近邻过滤。
+ * 缺一不可:贴图默认线性过滤,setScale 放大后会出现灰边发糊。
+ */
 export function makeText(
   scene: Phaser.Scene,
   x: number,
@@ -16,11 +19,12 @@ export function makeText(
   content: string,
   opts: TextOpts = {},
 ): Phaser.GameObjects.Text {
-  return scene.add
-    .text(x, y, content, {
-      fontFamily: `"${FONT_FAMILY}"`,
-      fontSize: `${opts.size ?? 8}px`,
-      color: opts.color ?? hex(0xdadada),
-    })
-    .setResolution(1);
+  const t = scene.add.text(x, y, content, {
+    fontFamily: `"${FONT_FAMILY}"`,
+    fontSize: `${opts.size ?? 8}px`,
+    color: opts.color ?? hex(0xdadada),
+  });
+  t.setResolution(1);
+  t.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return t;
 }
