@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
-import { C, hex, shade } from "../content/sanguo/palette";
+import { C, hex } from "../content/sanguo/palette";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
 import {
   REROLL_COST,
@@ -16,6 +16,7 @@ import {
   salePrice,
 } from "../core/economy";
 import { PathHistory } from "../core/formation";
+import { drawPortrait } from "../game/portrait";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
@@ -305,9 +306,7 @@ export class ShopScene extends Phaser.Scene {
       const def = CHARACTER_BY_ID[id];
       const texts: Phaser.GameObjects.Text[] = [];
       texts.push(
-        makeText(this, cx, y + 2, String(def.tier), { color: hex(C.bg(0)) })
-          .setOrigin(0.5)
-          .setScale(2)
+        makeText(this, cx - COL_W / 2 + 5, COL_Y - 5, `${def.tier}金`, { color: hex(C.yellow(0)) })
           .setDepth(7),
       );
       texts.push(
@@ -353,10 +352,8 @@ export class ShopScene extends Phaser.Scene {
       g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, 124, 5);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
-      g.fillStyle(def.color, 1);
-      g.fillRoundedRect(cx - 12, COL_Y, 24, 24, 4);
-      g.lineStyle(1, shade(def.color, -3), 1);
-      g.strokeRoundedRect(cx - 12, COL_Y, 24, 24, 4);
+      // 头像:武将小脸
+      drawPortrait(g, def, cx, COL_Y + 13, 22);
       const cls = def.classes.map((c) => CLASSES[c].name);
       const widths = cls.map((n) => n.length * 8 + 10);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
@@ -452,12 +449,7 @@ export class ShopScene extends Phaser.Scene {
         g.fillStyle(C.black(2), 0.85);
         g.fillRect(x, y, CELL_W - 4, CELL_H - 3);
       }
-      g.fillStyle(def.color, 1);
-      g.fillRect(x + 3, y + 4, 8, 8);
-      if (i === 0) {
-        g.fillStyle(C.yellow(0), 1);
-        g.fillRect(x + 4, y + 1, 6, 2); // 蛇头金冠小标
-      }
+      drawPortrait(g, def, x + 8, y + 9, 11, i === 0);
       const rt = this.rowTexts[i];
       if (!rt || !rt.active) {
         this.rowTexts[i] = makeText(this, x + 15, y + 2, "", { color: hex(C.fg(0)) })
@@ -478,7 +470,7 @@ export class ShopScene extends Phaser.Scene {
           .setVisible(true);
       } else {
         for (let k = 0; k < m.level; k++) {
-          g.fillStyle(def.color, 1);
+          g.fillStyle(C.yellow(0), 1);
           g.fillRect(x + 15 + k * 6, y + 11, 4, 3);
         }
       }

@@ -24,6 +24,7 @@ import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { BEHAVIORS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
+import { drawPortrait } from "../game/portrait";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
@@ -239,12 +240,7 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       const y = 42 + i * 13;
-      this.panelGfx.fillStyle(u.def.color, 1);
-      this.panelGfx.fillRect(5, y + 1, 5, 5);
-      if (u.isLeader) {
-        this.panelGfx.fillStyle(C.fg(0), 1);
-        this.panelGfx.fillRect(1, y + 2, 2, 2); // 蛇头白点标记
-      }
+      drawPortrait(this.panelGfx, u.def, 8, y + 5, 7, u.isLeader);
       this.panelTexts[i].setPosition(13, y).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
       this.panelGfx.fillRect(13, y + 9, 36, 1);

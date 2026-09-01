@@ -75,3 +75,8 @@
 - `assets` 无占位管理:技能图标等美术资产仍为零,Stage 3 被动卡先用文字卡
 - 平衡未调:波次公式照抄原作(按 54 武将设计),8 武将下 L15+ 可能偏难,待实测
 - 敌方弹幕、Critter、诅咒系统未移植(Stage 3 视需要)
+
+### Phaser 3.90 字体渲染坑(踩坑记录)
+
+- `TextureSource.setFilter` 与 `WebGLRenderer.setTextureFilter` 的 0/1 语义**相反**:`FilterMode` 枚举 NEAREST=0/LINEAR=1,而 `setTextureFilter` 里 `(filter === 0) ? gl.LINEAR : gl.NEAREST`——给纹理 `setFilter(NEAREST)` 实际会设成 gl.LINEAR 把字糊掉。**结论:pixelArt 下不要手动 setFilter**,antialias:false 时每次纹理刷新都会自动设回 NEAREST(TextureSource.js `if (!game.config.antialias) setFilter(1)`)
+- 浏览器画布渲染文字永远开抗锯齿,像素字体会有半透明灰边;`makeText` 里对纹理 alpha 做阈值化(pixelate)解决,并包装 setText/setColor 在内容变化时重新阈值化
