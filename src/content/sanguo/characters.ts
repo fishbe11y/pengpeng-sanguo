@@ -1,5 +1,15 @@
-import type { CharacterDef, CharacterId } from "../../core/types";
-import { C } from "./palette";
+import type { CharacterDef, CharacterId, ClassId } from "../../core/types";
+import { CLASSES } from "./classes";
+import { mix, shade } from "./palette";
+
+/**
+ * 球体/头像色由职业决定:单职业用职业色,多职业取各职业色 50/50 混合
+ * 再压暗两档,与两个母职业的纯色都拉开区分度。
+ */
+function classColor(ids: ClassId[]): number {
+  const mixed = ids.map((id) => CLASSES[id].color).reduce((a, b) => mix(a, b));
+  return ids.length > 1 ? shade(mixed, -2) : mixed;
+}
 
 /**
  * 8 武将花名册。Stage 2 起,队伍完全由商店购买/合成组建:
@@ -11,7 +21,7 @@ export const ROSTER: CharacterDef[] = [
     name: "关平",
     classes: ["spear"],
     tier: 1,
-    color: C.red(0),
+    color: classColor(["spear"]),
     stats: { hp: 75, dmg: 10, attackSpeed: 0.7, range: 18, moveSpeed: 60 },
     behavior: "spearThrust",
     lv3: { rangeMult: 1.4 },
@@ -22,7 +32,7 @@ export const ROSTER: CharacterDef[] = [
     name: "华佗",
     classes: ["healer"],
     tier: 2,
-    color: C.yellow(0),
+    color: classColor(["healer"]),
     stats: { hp: 60, dmg: 8, attackSpeed: 0.5, range: 80, moveSpeed: 60 },
     behavior: "heal",
     lv3: { healMult: 2 },
@@ -33,7 +43,7 @@ export const ROSTER: CharacterDef[] = [
     name: "张飞",
     classes: ["spear", "cavalry"],
     tier: 3,
-    color: C.red(-1),
+    color: classColor(["spear", "cavalry"]),
     stats: { hp: 110, dmg: 13, attackSpeed: 0.6, range: 18, moveSpeed: 60 },
     behavior: "charge",
     lv3Desc: "冲撞溅射:震波对目标周围造成一半伤害",
@@ -43,7 +53,7 @@ export const ROSTER: CharacterDef[] = [
     name: "赵云",
     classes: ["cavalry", "archer"],
     tier: 3,
-    color: C.orange(-1),
+    color: classColor(["cavalry", "archer"]),
     stats: { hp: 95, dmg: 10, attackSpeed: 0.9, range: 75, moveSpeed: 60 },
     behavior: "arrow",
     lv3Desc: "额外射出两枚斜向箭",
@@ -53,7 +63,7 @@ export const ROSTER: CharacterDef[] = [
     name: "黄忠",
     classes: ["archer"],
     tier: 3,
-    color: C.green(0),
+    color: classColor(["archer"]),
     stats: { hp: 65, dmg: 12, attackSpeed: 0.85, range: 95, moveSpeed: 60 },
     behavior: "arrow",
     lv3: { aspdMult: 1.5 },
@@ -64,7 +74,7 @@ export const ROSTER: CharacterDef[] = [
     name: "马超",
     classes: ["cavalry"],
     tier: 2,
-    color: C.orange(0),
+    color: classColor(["cavalry"]),
     stats: { hp: 90, dmg: 11, attackSpeed: 0.8, range: 20, moveSpeed: 60 },
     behavior: "charge",
     lv3: { moveMult: 1.3, aspdMult: 1.25 },
@@ -75,7 +85,7 @@ export const ROSTER: CharacterDef[] = [
     name: "诸葛亮",
     classes: ["strategist"],
     tier: 4,
-    color: C.blue(0),
+    color: classColor(["strategist"]),
     stats: { hp: 55, dmg: 16, attackSpeed: 0.5, range: 85, moveSpeed: 60 },
     behavior: "fireball",
     lv3Desc: "火计范围 +60%",
@@ -85,7 +95,7 @@ export const ROSTER: CharacterDef[] = [
     name: "刘备",
     classes: ["cavalry", "healer"],
     tier: 2,
-    color: C.orange(-2),
+    color: classColor(["cavalry", "healer"]),
     stats: { hp: 85, dmg: 8, attackSpeed: 0.55, range: 80, moveSpeed: 60 },
     behavior: "heal",
     lv3: { healMult: 1.5 },

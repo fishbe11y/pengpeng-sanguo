@@ -44,3 +44,11 @@ export const C = {
 export function hex(n: number): string {
   return `#${n.toString(16).padStart(6, "0")}`;
 }
+
+/** 两个颜色的 50/50 RGB 混合(双职业球体色用) */
+export function mix(a: number, b: number): number {
+  const r = Math.round(((a >> 16) & 0xff) + ((b >> 16) & 0xff)) >> 1;
+  const g = Math.round(((a >> 8) & 0xff) + ((b >> 8) & 0xff)) >> 1;
+  const bl = Math.round((a & 0xff) + (b & 0xff)) >> 1;
+  return (r << 16) | (g << 8) | bl;
+}
