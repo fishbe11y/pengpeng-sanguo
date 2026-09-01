@@ -21,7 +21,8 @@ export class Enemy {
   /** 移动方向(场景每步写入),眼睛看向这里 */
   lookX = 0;
   lookY = 0;
-  private animT = Math.random() * 10;
+  // 蠕动/wander 相位(场景 wander 抖动也会读)
+  animT = Math.random() * 10;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(

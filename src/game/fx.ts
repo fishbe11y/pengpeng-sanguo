@@ -118,10 +118,11 @@ export class FxLayer {
     this.markers.push({ x, y, t });
   }
 
-  damageText(x: number, y: number, content: string, color = "#dadada"): void {
+  damageText(x: number, y: number, content: string, color = "#dadada", scale = 1): void {
     const t = makeText(this.scene, Math.round(x), Math.round(y), content, { color })
       .setOrigin(0.5, 1)
-      .setDepth(6);
+      .setDepth(6)
+      .setScale(scale);
     this.scene.tweens.add({
       targets: t,
       y: t.y - 7,

@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { CLASSES } from "../content/sanguo/classes";
 import { C, shade } from "../content/sanguo/palette";
 import { starMult } from "../core/economy";
+import { type Mods, baseMods } from "../core/mods";
 import { calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
 
@@ -37,6 +38,7 @@ export class Unit {
     x: number,
     y: number,
     level: Star = 1,
+    mods: Mods = baseMods(),
   ) {
     this.level = level;
     // 星级倍率作用在基础 hp/dmg 上,再过职业乘数链(对齐 objects.lua:227-229)
@@ -52,6 +54,11 @@ export class Unit {
       if (b.aspdMult) this.stats.attackSpeed *= b.aspdMult;
       if (b.moveMult) this.stats.moveSpeed *= b.moveMult;
     }
+    // 被动/羁绊修饰层
+    this.stats.hp *= mods.hpMult;
+    this.stats.dmg *= mods.dmgMult;
+    this.stats.attackSpeed *= mods.aspdMult;
+    this.stats.moveSpeed *= mods.moveMult;
     this.hp = this.stats.hp;
     this.x = x;
     this.y = y;

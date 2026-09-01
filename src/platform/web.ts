@@ -26,7 +26,11 @@ export const webPlatform: Platform = {
   loadRun(): RunState | null {
     try {
       const raw = localStorage.getItem(RUN_KEY);
-      return raw ? (JSON.parse(raw) as RunState) : null;
+      if (!raw) return null;
+      const run = JSON.parse(raw) as RunState;
+      // 旧档迁移:Stage 3 前的存档没有 passives 字段
+      if (!run.passives) run.passives = [];
+      return run;
     } catch {
       return null;
     }

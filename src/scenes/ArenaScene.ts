@@ -2,10 +2,18 @@ import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
 import { ENEMIES } from "../content/sanguo/enemies";
 import { C, hex } from "../content/sanguo/palette";
+import {
+  type PassiveDef,
+  computeMods,
+  drawPassives,
+  hasPassive,
+  synergyChips,
+} from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, goldGainedFor, isBossLevel, maxWavesFor } from "../content/sanguo/tables";
 import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
+import { type Mods, baseMods } from "../core/mods";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterDef, EnemyDef } from "../core/types";
@@ -24,6 +32,7 @@ const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独�
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
+const REGEN_PERIOD = 10;
 
 interface PendingSpawn {
   t: number;
@@ -35,6 +44,7 @@ interface PendingSpawn {
 /** 战斗场景,对应 SNKRX 的 arena.lua:关卡制(清空 max_waves 波过关进商店) */
 export class ArenaScene extends Phaser.Scene {
   private run!: RunState;
+  private mods: Mods = baseMods();
   private units: Unit[] = [];
   private enemies: Enemy[] = [];
   private projectiles: Projectile[] = [];
@@ -48,17 +58,26 @@ export class ArenaScene extends Phaser.Scene {
   private spawnQueue: PendingSpawn[] = [];
   private gameOver = false;
   private clearing = false;
+  private choosing = false;
+  private choices: PassiveDef[] = [];
   private acc = 0;
   private hitStop = 0;
   private slowAmount = 1;
   private slowT = 0;
   private wallCd = 0;
+  private regenT = 0;
+  private deaths = 0;
+  private empowerMult = 1;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
   private hudGold!: Phaser.GameObjects.Text;
   private panelGfx!: Phaser.GameObjects.Graphics;
   private panelTexts: Phaser.GameObjects.Text[] = [];
   private panelSig = "";
+  private synSig = "";
+  private synTexts: Phaser.GameObjects.Text[] = [];
+  private choiceGfx!: Phaser.GameObjects.Graphics;
+  private choiceTexts: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super("arena");
@@ -67,6 +86,7 @@ export class ArenaScene extends Phaser.Scene {
   create(): void {
     // session.run 由商店/启动流程写入
     this.run = session.run ?? freshRun();
+    this.mods = computeMods(this.run);
     // scene.restart 后全部状态复位
     this.units = [];
     this.enemies = [];
@@ -77,11 +97,16 @@ export class ArenaScene extends Phaser.Scene {
     this.betweenTimer = 2.2;
     this.gameOver = false;
     this.clearing = false;
+    this.choosing = false;
     this.acc = 0;
     this.hitStop = 0;
     this.slowAmount = 1;
     this.slowT = 0;
     this.wallCd = 0;
+    this.regenT = 0;
+    this.deaths = 0;
+    this.empowerMult = 1;
+    this.choiceTexts = [];
 
     this.drawBackground();
     this.fx = new FxLayer(this, 5);
@@ -89,15 +114,25 @@ export class ArenaScene extends Phaser.Scene {
       units: this.units,
       enemies: this.enemies,
       fx: this.fx,
+      mods: this.mods,
       spawnProjectile: (x, y, vx, vy, dmg, color, aoe) => {
         this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe }));
       },
       dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
     };
 
+    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (!this.choosing || !p.leftButtonDown()) return;
+      this.choices.forEach((_, i) => {
+        if (Math.abs(p.x - (75 + i * 110)) < 50 && p.y > 100 && p.y < 174) this.pickPassive(i);
+      });
+    });
     const kb = this.input.keyboard;
     if (kb) {
-      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R") as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R,ONE,TWO,THREE,FOUR") as Record<
+        string,
+        Phaser.Input.Keyboard.Key
+      >;
     }
 
     // 队伍由 run.party 组建(商店购买/合成的结果),顺序即蛇身顺序
@@ -115,10 +150,13 @@ export class ArenaScene extends Phaser.Scene {
     this.panelGfx = this.add.graphics().setDepth(9);
     this.panelTexts = [];
     this.panelSig = "";
+    this.synSig = "";
+    this.synTexts = [];
+    this.choiceGfx = this.add.graphics().setDepth(30).setVisible(false);
     // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
     for (let i = 0; i < 3; i++) {
       this.time.delayedCall(i * 700, () => {
-        if (this.gameOver || this.clearing) return;
+        if (this.gameOver || this.clearing || this.choosing) return;
         const t = makeText(this, 240, 120, String(3 - i), { color: hex(C.fg(0)) })
           .setOrigin(0.5)
           .setScale(3)
@@ -158,8 +196,29 @@ export class ArenaScene extends Phaser.Scene {
       this.step(FIXED);
       this.acc -= FIXED;
     }
-    // 左侧小队面板(竖排):职业色块 + 名字 + 星级 + 血条 + 冷却线
+    // 被动 4 选 1 覆盖层(暂停中)
+    if (this.choosing) {
+      const p = this.input.activePointer;
+      this.hoverChoice = -1;
+      this.choices.forEach((_, i) => {
+        if (Math.abs(p.x - (75 + i * 110)) < 50 && p.y > 100 && p.y < 174) this.hoverChoice = i;
+      });
+      const kb = this.keys;
+      if (kb) {
+        if (Phaser.Input.Keyboard.JustDown(this.keys.ONE)) this.pickPassive(0);
+        if (Phaser.Input.Keyboard.JustDown(this.keys.TWO)) this.pickPassive(1);
+        if (Phaser.Input.Keyboard.JustDown(this.keys.THREE)) this.pickPassive(2);
+        if (Phaser.Input.Keyboard.JustDown(this.keys.FOUR)) this.pickPassive(3);
+        if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.rerollPassives();
+      }
+      this.drawPassiveOverlay();
+      return;
+    }
+    // 左侧小队面板(竖排):羁绊 chips + 色块 + 名字 + 星级 + 血条 + 冷却线
     this.panelGfx.clear();
+    this.drawSynergyChips();
+    this.panelGfx.fillStyle(0x1a1a1a, 0.55);
+    this.panelGfx.fillRect(0, 30, 51, this.units.length * 13 + 6);
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
@@ -170,12 +229,9 @@ export class ArenaScene extends Phaser.Scene {
       );
       this.panelSig = sig;
     }
-    // 半透明底板:单位/敌人从面板下穿过时保持文字可读
-    this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 19, 51, this.units.length * 13 + 6);
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const y = 22 + i * 13;
+      const y = 42 + i * 13;
       this.panelGfx.fillStyle(u.def.color, 1);
       this.panelGfx.fillRect(5, y + 1, 5, 5);
       if (u.isLeader) {
@@ -200,10 +256,32 @@ export class ArenaScene extends Phaser.Scene {
     this.fx.draw();
   }
 
+  /** 羁绊 chips:面板上方一排,只在集合变化时重建文本 */
+  private drawSynergyChips(): void {
+    const chips = synergyChips(this.run);
+    const sig = chips.map((c) => c.name).join(",");
+    if (sig !== this.synSig) {
+      for (const t of this.synTexts) t.destroy();
+      this.synTexts = chips.map((c) => makeText(this, 0, 0, c.name, { color: hex(c.color) }).setDepth(10));
+      this.synSig = sig;
+    }
+    let x = 4;
+    for (const c of chips) {
+      this.panelGfx.fillStyle(c.color, 1);
+      this.panelGfx.fillRect(x, 15, 4, 10);
+      this.synTexts[chips.indexOf(c)].setPosition(x + 7, 14);
+      x += 11 + c.name.length * 8 + 14;
+    }
+  }
+
   private step(dt: number): void {
-    // 击杀顿帧:短暂冻结全场(特效照常走),对齐原作的打击顿挫
+    // 击杀顿帧 / 被动选择:短暂冻结全场(特效照常走)
     if (this.hitStop > 0) {
       this.hitStop -= dt;
+      this.fx.step(dt);
+      return;
+    }
+    if (this.choosing) {
       this.fx.step(dt);
       return;
     }
@@ -220,6 +298,16 @@ export class ArenaScene extends Phaser.Scene {
       if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
         u.cd = 1 / u.stats.attackSpeed;
         u.attackFlash = 0.12;
+      }
+    }
+    // 吐纳/悬壶:每 10s 按比例回血
+    this.regenT += dt;
+    if (this.regenT >= REGEN_PERIOD && this.mods.regenPct > 0) {
+      this.regenT -= REGEN_PERIOD;
+      for (const u of this.units) {
+        if (u.alive && u.hp < u.maxHp) {
+          u.hp = Math.min(u.maxHp, u.hp + u.maxHp * this.mods.regenPct);
+        }
       }
     }
     this.hash.clear();
@@ -304,8 +392,12 @@ export class ArenaScene extends Phaser.Scene {
         e.lookX = dx / l;
         e.lookY = dy / l;
         if (l > (e.radius + target.radius) * 0.8) {
-          e.x += ((dx / l) * e.def.moveSpeed + e.kx) * dt;
-          e.y += ((dy / l) * e.def.moveSpeed + e.ky) * dt;
+          // wander 抖动:追击途中叠加侧向正弦摆动(对齐原作 steering wander)
+          const wob = Math.sin(e.animT * 3) * 0.3;
+          const mx = dx / l + (-dy / l) * wob;
+          const my = dy / l + (dx / l) * wob;
+          e.x += (mx * e.def.moveSpeed + e.kx) * dt;
+          e.y += (my * e.def.moveSpeed + e.ky) * dt;
         } else {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
@@ -320,7 +412,7 @@ export class ArenaScene extends Phaser.Scene {
           if (target.ramCd <= 0) {
             target.ramCd = 0.5;
             target.attackFlash = 0.12;
-            this.damageEnemy(e, target.stats.dmg, -dx / l, -dy / l, 150);
+            this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
           }
         }
       }
@@ -453,15 +545,32 @@ export class ArenaScene extends Phaser.Scene {
     };
   }
 
+  /** 玩家来源伤害统一入口:暴击 / 遗志加成 / 汲血 */
   private damageEnemy(e: Enemy, dmg: number, dirX: number, dirY: number, force: number): void {
     if (!e.alive) return;
-    const amount = Math.max(1, Math.round(dmg));
+    let amount = dmg * this.empowerMult;
+    let crit = false;
+    if (this.mods.critChance > 0 && Math.random() < this.mods.critChance) {
+      crit = true;
+      amount *= this.mods.critMult;
+    }
+    amount = Math.max(1, Math.round(amount));
     e.hp -= amount;
     e.hitFlash = 0.1;
     e.showHpT = 2;
-    knock(e, dirX, dirY, force);
-    this.fx.damageText(e.x, e.y - e.def.radius - 4, String(amount));
-    this.fx.burst(e.x, e.y, e.def.color, 5, 50);
+    knock(e, dirX, dirY, force * this.mods.knockDealtMult);
+    this.fx.damageText(
+      e.x,
+      e.y - e.def.radius - 4,
+      crit ? `${amount}!` : String(amount),
+      crit ? hex(C.yellow(0)) : undefined,
+      crit ? 2 : 1,
+    );
+    this.fx.burst(e.x, e.y, e.def.color, crit ? 9 : 5, crit ? 70 : 50);
+    if (crit) {
+      this.cameras.main.shake(120, 0.006);
+      this.fx.hitCircle(e.x, e.y, 10, C.yellow(0));
+    }
     if (e.hp <= 0) {
       e.dead = true;
       const boss = e.def.id === "huangjinBoss";
@@ -471,16 +580,17 @@ export class ArenaScene extends Phaser.Scene {
       this.fx.deathRing(e.x, e.y, C.fg(0));
       this.fx.burst(e.x, e.y, e.def.color, boss ? 40 : elite ? 30 : 18, boss ? 130 : elite ? 110 : 85);
       this.cameras.main.shake(boss ? 180 : elite ? 130 : 70, boss ? 0.008 : elite ? 0.006 : 0.003);
+      if (this.mods.killHeal > 0) this.healLowest(this.mods.killHeal);
     }
   }
 
   private damageUnit(u: Unit, dmg: number, dirX: number, dirY: number): void {
     if (!u.alive) return;
-    const amount = Math.max(1, Math.round(dmg));
+    const amount = Math.max(1, Math.round(dmg * this.mods.incomingDmgMult));
     u.hp -= amount;
     u.hitFlash = 0.12;
     u.showHpT = 2;
-    knock(u, dirX, dirY, 40);
+    knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
     this.cameras.main.shake(60, 0.004);
     if (u.hp <= 0) {
@@ -489,6 +599,8 @@ export class ArenaScene extends Phaser.Scene {
       u.destroy();
       const idx = this.units.indexOf(u);
       if (idx >= 0) this.units.splice(idx, 1);
+      this.deaths += 1;
+      this.empowerMult = 1 + this.deaths * this.mods.deathEmpower;
       if (idx === 0 && this.units[0]) {
         this.units[0].isLeader = true;
         this.message(`${this.units[0].def.name} 接管蛇首`, hex(C.fgAlt(0)));
@@ -498,53 +610,187 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  private healLowest(amount: number): void {
+    let target: Unit | null = null;
+    let best = Number.POSITIVE_INFINITY;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const r = u.hp / u.maxHp;
+      if (r < best) {
+        best = r;
+        target = u;
+      }
+    }
+    if (target && target.hp < target.maxHp) {
+      target.hp = Math.min(target.maxHp, target.hp + amount);
+      this.fx.damageText(target.x, target.y - 10, `+${Math.round(amount)}`, "#8bbf40");
+    }
+  }
+
   /** 全局慢动作:amount 为冻结比例,dur 秒后线性恢复 */
   private slowMo(amount: number, dur: number): void {
     this.slowAmount = amount;
     this.slowT = dur;
   }
 
-  /** 过关:结算金币/利息/商店经验,转场回商店;25 关通关 NG+1 */
+  /** 过关:结算金币/利息/商店经验;每 3 关弹出被动 4 选 1;25 关通关 NG+1 */
   private levelClear(): void {
     this.clearing = true;
     this.message("arena clear!", hex(C.green(0)));
     const [lo, hi] = goldGainedFor(this.run.level);
-    const income = this.rng.int(lo, hi);
-    const interest = interestOf(this.run.gold);
+    const income = Math.round(this.rng.int(lo, hi) * this.mods.goldGainMult);
+    const interest = interestOf(this.run.gold, this.mods.interestCapBonus);
     this.run.gold += income + interest;
-    let xpMsg = "";
-    if (this.run.level % 2 === 0) {
-      addShopXp(this.run);
-      xpMsg = " · 商店经验 +1";
-    }
+    let xpGain = 1;
+    if (hasPassive(this.run, "junshi")) xpGain += 1;
+    if (this.run.level % 2 === 0) addShopXp(this.run, xpGain);
     this.updateHud();
-    this.message(`金币 +${income} · 利息 +${interest}${xpMsg}`, hex(C.yellow(0)), 40);
+    this.message(
+      `金币 +${income} · 利息 +${interest}${xpGain > 1 ? ` · 商店经验 +${xpGain}` : xpGain > 0 ? " · 商店经验 +1" : ""}`,
+      hex(C.yellow(0)),
+      40,
+    );
     const won = this.run.level >= LEVELS_PER_LOOP;
+    const pickAfter = this.run.level % 3 === 0 && this.run.passives.length < 8;
     this.time.delayedCall(2400, () => {
-      if (won) {
-        this.run.ngPlus += 1;
-        this.run.level = 1;
-        const ng = this.run.ngPlus;
-        const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
-          .setOrigin(0.5)
-          .setScale(3)
-          .setDepth(21);
-        this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 500 });
-        this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 150);
-        this.time.delayedCall(1900, () => {
-          webPlatform.saveRun(this.run);
-          circleTransition(this, 240, 135, () => this.scene.start("shop"));
-        });
+      if (pickAfter) {
+        this.openPassivePick();
       } else {
-        this.run.level += 1;
-        webPlatform.saveRun(this.run);
-        circleTransition(this, 240, 135, () => this.scene.start("shop"));
+        this.advanceAfterClear(won);
       }
     });
   }
 
+  private advanceAfterClear(won: boolean): void {
+    if (won) {
+      this.run.ngPlus += 1;
+      this.run.level = 1;
+      const ng = this.run.ngPlus;
+      const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
+        .setOrigin(0.5)
+        .setScale(3)
+        .setDepth(21);
+      this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 500 });
+      this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 150);
+      this.time.delayedCall(1900, () => {
+        webPlatform.saveRun(this.run);
+        circleTransition(this, 240, 135, () => this.scene.start("shop"));
+      });
+    } else {
+      this.run.level += 1;
+      webPlatform.saveRun(this.run);
+      circleTransition(this, 240, 135, () => this.scene.start("shop"));
+    }
+  }
+
+  /** 被动 4 选 1:暂停全场,点击或 1-4 选,R 重掷(5 金) */
+  private openPassivePick(): void {
+    this.choosing = true;
+    this.choices = drawPassives(this.run, 4, this.rng);
+    this.choiceGfx.setVisible(true);
+    this.rebuildChoiceUi();
+    const hint = makeText(this, 240, 240, "点击或按 1-4 选择 · R 重掷 [5金]", {
+      color: hex(C.fgAlt(0)),
+    })
+      .setOrigin(0.5)
+      .setDepth(31);
+    this.time.delayedCall(2400, () => hint.destroy());
+  }
+
+  private rebuildChoiceUi(): void {
+    for (const t of this.choiceTexts) t.destroy();
+    this.choiceTexts = [];
+    const title = makeText(this, 240, 60, "军 师 锦 囊", { color: hex(C.yellow(0)) })
+      .setOrigin(0.5)
+      .setScale(2)
+      .setDepth(31);
+    this.choiceTexts.push(title);
+    this.choices.forEach((p, i) => {
+      const cx = 75 + i * 110;
+      this.choiceTexts.push(
+        makeText(this, cx, 120, p.name, { color: hex(C.green(0)) })
+          .setOrigin(0.5)
+          .setDepth(31)
+          .setScale(2),
+      );
+      this.choiceTexts.push(
+        makeText(this, cx, 145, p.desc, { color: hex(C.fg(0)) })
+          .setOrigin(0.5)
+          .setDepth(31),
+      );
+      this.choiceTexts.push(
+        makeText(this, cx, 162, String(i + 1), { color: hex(C.fgAlt(0)) })
+          .setOrigin(0.5)
+          .setDepth(31),
+      );
+    });
+    this.choiceTexts.push(
+      makeText(this, 240, 196, `重掷 [5金]  (R)`, { color: hex(C.yellow(0)) })
+        .setOrigin(0.5)
+        .setDepth(31),
+    );
+  }
+
+  private pickPassive(i: number): void {
+    const p = this.choices[i];
+    if (!p) return;
+    this.run.passives.push({ id: p.id, level: 1 });
+    this.mods = computeMods(this.run); // 新被动立即生效
+    this.endChoice();
+    this.flashPassiveGot(p.name);
+  }
+
+  private endChoice(): void {
+    this.choosing = false;
+    this.choiceGfx.setVisible(false).clear();
+    for (const t of this.choiceTexts) t.destroy();
+    this.choiceTexts = [];
+  }
+
+  private rerollPassives(): void {
+    if (this.run.gold < 5) {
+      this.flashPassiveMsg("金币不足");
+      return;
+    }
+    this.run.gold -= 5;
+    this.choices = drawPassives(this.run, 4, this.rng);
+    this.rebuildChoiceUi();
+  }
+
+  private flashPassiveGot(name: string): void {
+    const t = makeText(this, 240, 120, `锦囊:${name}`, { color: hex(C.green(0)) })
+      .setOrigin(0.5)
+      .setDepth(31)
+      .setScale(2);
+    this.tweens.add({ targets: t, alpha: 0, delay: 800, duration: 400, onComplete: () => t.destroy() });
+    this.time.delayedCall(700, () => this.advanceAfterClear(this.run.level >= LEVELS_PER_LOOP));
+  }
+
+  private flashPassiveMsg(text: string): void {
+    const t = makeText(this, 240, 196, text, { color: hex(C.red(0)) })
+      .setOrigin(0.5)
+      .setDepth(31);
+    this.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 300, onComplete: () => t.destroy() });
+  }
+
+  private drawPassiveOverlay(): void {
+    this.choiceGfx.clear();
+    this.choiceGfx.fillStyle(0x1a1a1a, 0.82);
+    this.choiceGfx.fillRect(0, 0, 480, 270);
+    const hot = this.hoverChoice;
+    this.choices.forEach((p, i) => {
+      const cx = 75 + i * 110;
+      const hov = hot === i;
+      this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
+      this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
+      this.choiceGfx.strokeRoundedRect(cx - 50, 100, 100, 74, 5);
+    });
+  }
+
+  private hoverChoice = -1;
+
   private addUnit(def: CharacterDef, x: number, y: number, level: 1 | 2 | 3 = 1): void {
-    this.units.push(new Unit(this, def, x, y, level));
+    this.units.push(new Unit(this, def, x, y, level, this.mods));
   }
 
   private clampUnit(u: Unit): boolean {

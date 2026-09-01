@@ -26,6 +26,8 @@ export interface RunState {
   party: PartyMember[];
   shopLevel: number; // 1-5
   shopXp: number;
+  /** 已选被动(Stage 3);旧档迁移时补空 */
+  passives: { id: string; level: number }[];
 }
 
 export const MAX_UNITS_BASE = 7;
@@ -39,7 +41,7 @@ export function maxUnits(run: RunState): number {
 }
 
 export function freshRun(): RunState {
-  return { level: 1, ngPlus: 0, gold: 3, party: [], shopLevel: 1, shopXp: 0 };
+  return { level: 1, ngPlus: 0, gold: 3, party: [], shopLevel: 1, shopXp: 0, passives: [] };
 }
 
 /** 星级属性倍率:2^(星级-1)(objects.lua:227-229) */
@@ -94,9 +96,9 @@ export function salePrice(m: PartyMember, tier: number): number {
   return base * tier + m.s1 * tier + m.s2 * tier * 2;
 }
 
-/** 利息:每 5 金 1 利,上限 5(arena.lua:969) */
-export function interestOf(gold: number): number {
-  return Math.min(Math.floor(gold / 5), 5);
+/** 利息:每 5 金 1 利,上限 5 + 被动加成(arena.lua:969) */
+export function interestOf(gold: number, capBonus = 0): number {
+  return Math.min(Math.floor(gold / 5), 5 + capBonus);
 }
 
 /** 商店经验:满需求升 1 级,Lv5 封顶;原地修改 */

@@ -1,5 +1,6 @@
 import { C } from "../../content/sanguo/palette";
 import { circleOverlap } from "../../core/collision";
+import type { Mods } from "../../core/mods";
 import type { BehaviorId } from "../../core/types";
 import type { Enemy } from "../Enemy";
 import type { Unit } from "../Unit";
@@ -10,6 +11,7 @@ export interface CombatWorld {
   units: Unit[];
   enemies: Enemy[];
   fx: FxLayer;
+  mods: Mods;
   spawnProjectile(
     x: number,
     y: number,
@@ -110,14 +112,15 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     const t = nearestEnemy(world, self.x, self.y, self.stats.range);
     if (!t) return false;
     const d = dirTo(self.x, self.y, t.x, t.y);
+    const speed = 170 * world.mods.projSpeedMult;
     const shoot = (spread: number) => {
       const ca = Math.cos(spread);
       const sa = Math.sin(spread);
       world.spawnProjectile(
         self.x,
         self.y,
-        (d.x * ca - d.y * sa) * 170,
-        (d.x * sa + d.y * ca) * 170,
+        (d.x * ca - d.y * sa) * speed,
+        (d.x * sa + d.y * ca) * speed,
         self.stats.dmg,
         self.def.color,
       );
@@ -136,7 +139,8 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
     if (!t) return false;
     const d = dirTo(self.x, self.y, t.x, t.y);
     const aoe = self.level === 3 && self.def.id === "zhugeliang" ? 22 : 14;
-    world.spawnProjectile(self.x, self.y, d.x * 115, d.y * 115, self.stats.dmg * 1.2, C.orange(0), aoe);
+    const speed = 115 * world.mods.projSpeedMult;
+    world.spawnProjectile(self.x, self.y, d.x * speed, d.y * speed, self.stats.dmg * 1.2, C.orange(0), aoe);
     return true;
   },
 
@@ -153,7 +157,7 @@ export const BEHAVIORS: Record<BehaviorId, AttackBehavior> = {
       }
     }
     if (!target) return false;
-    const healM = self.def.lv3?.healMult ?? 1;
+    const healM = (self.def.lv3?.healMult ?? 1) * world.mods.healMult;
     const amount = Math.round(self.stats.dmg * 1.6 * healM);
     target.hp = Math.min(target.maxHp, target.hp + amount);
     world.fx.hitCircle(target.x, target.y, 9, C.green(0));
