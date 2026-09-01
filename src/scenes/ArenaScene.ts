@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
-import { ENEMIES } from "../content/sanguo/enemies";
+import { ELITES, ENEMIES } from "../content/sanguo/enemies";
 import { C, hex } from "../content/sanguo/palette";
 import {
   type PassiveDef,
@@ -18,6 +18,7 @@ import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterDef, EnemyDef } from "../core/types";
 import { Enemy } from "../game/Enemy";
+import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { BEHAVIORS } from "../game/behaviors";
@@ -48,6 +49,9 @@ export class ArenaScene extends Phaser.Scene {
   private units: Unit[] = [];
   private enemies: Enemy[] = [];
   private projectiles: Projectile[] = [];
+  private enemyProjectiles: EnemyProjectile[] = [];
+  private pull: { x: number; y: number; t: number } | null = null;
+  private pullGfx!: Phaser.GameObjects.Graphics;
   private readonly hash = new SpatialHash<Enemy>();
   private readonly path = new PathHistory();
   private readonly rng = new Rng();
@@ -91,6 +95,8 @@ export class ArenaScene extends Phaser.Scene {
     this.units = [];
     this.enemies = [];
     this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.pull = null;
     this.spawnQueue = [];
     this.path.clear();
     this.wave = 0;
@@ -153,6 +159,7 @@ export class ArenaScene extends Phaser.Scene {
     this.synSig = "";
     this.synTexts = [];
     this.choiceGfx = this.add.graphics().setDepth(30).setVisible(false);
+    this.pullGfx = this.add.graphics().setDepth(1);
     // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
     for (let i = 0; i < 3; i++) {
       this.time.delayedCall(i * 700, () => {
@@ -253,7 +260,20 @@ export class ArenaScene extends Phaser.Scene {
       if (e.alive) e.draw();
     }
     for (const p of this.projectiles) p.draw();
+    for (const p of this.enemyProjectiles) p.draw();
+    this.drawPull();
     this.fx.draw();
+  }
+
+  /** 引力渠帅的引力圈 */
+  private drawPull(): void {
+    this.pullGfx.clear();
+    if (!this.pull) return;
+    this.pullGfx.lineStyle(2, C.yellow(0), 0.75);
+    this.pullGfx.strokeCircle(this.pull.x, this.pull.y, 150);
+    const k = 1 - this.pull.t / 1.5;
+    this.pullGfx.lineStyle(1, C.yellow(0), 0.5);
+    this.pullGfx.strokeCircle(this.pull.x, this.pull.y, 20 + 120 * k);
   }
 
   /** 羁绊 chips:面板上方一排,只在集合变化时重建文本 */
@@ -316,6 +336,8 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.stepEnemies(dt);
     this.stepProjectiles(dt);
+    this.stepEnemyProjectiles(dt);
+    this.stepPull(dt);
     this.stepSpawns(dt);
     this.fx.step(dt);
     if (this.units.length === 0 && !this.gameOver) this.endGame();
@@ -403,16 +425,86 @@ export class ArenaScene extends Phaser.Scene {
           e.y += e.ky * dt;
         }
         if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius)) {
-          // 敌人攻击单位:0.8s 一跳
+          // 敌人攻击单位:0.8s 一跳(头槌冲锋中伤害 ×2)
           if (e.attackCd <= 0) {
             e.attackCd = 0.8;
-            this.damageUnit(target, e.def.dmg, dx / l, dy / l);
+            this.damageUnit(target, e.def.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
           }
           // 蛇身体术:独立 0.5s 冷却,撞击有可感知的反馈(对齐原作碰撞互伤 player.lua:1506-1517)
           if (target.ramCd <= 0) {
             target.ramCd = 0.5;
             target.attackFlash = 0.12;
             this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
+          }
+          // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
+          e.abilityT = Math.max(0, e.abilityT - dt);
+          e.chargeCd = Math.max(0, e.chargeCd - dt);
+          e.speedBuffT = Math.max(0, e.speedBuffT - dt);
+          e.windupT = Math.max(0, e.windupT - dt);
+          if (e.variant === "charger") {
+            // 头槌贼:充能 0.5s(变白瞪大)→ 0.55s 直线冲锋
+            if (e.windupT > 0) {
+              if (e.windupT - dt <= 0) {
+                e.chargeDx = dx / l;
+                e.chargeDy = dy / l;
+                e.chargeT = 0.55;
+                e.chargeCd = 4.5;
+              }
+            } else if (e.chargeT > 0) {
+              e.chargeT -= dt;
+              e.x += e.chargeDx * 230 * dt;
+              e.y += e.chargeDy * 230 * dt;
+            } else if (e.chargeCd <= 0 && l < 110) {
+              e.windupT = 0.5;
+            }
+          }
+          if (e.variant === "shooter" && e.abilityT <= 0) {
+            e.abilityT = 4;
+            for (let k = 0; k < 3; k++) {
+              const spread = (k - 1) * 0.18;
+              const ca = Math.cos(spread);
+              const sa = Math.sin(spread);
+              this.spawnEnemyProjectile(
+                e.x,
+                e.y,
+                (e.lookX * ca - e.lookY * sa) * 150,
+                (e.lookX * sa + e.lookY * ca) * 150,
+                e.def.dmg,
+              );
+            }
+          }
+          if (e.bossKind && e.abilityT <= 0) {
+            switch (e.bossKind) {
+              case "haste":
+                e.abilityT = 8;
+                for (const o of this.enemies) {
+                  if (o.alive && circleOverlap(e.x, e.y, 130, o.x, o.y, o.radius)) {
+                    o.speedBuffT = 3;
+                    this.fx.burst(o.x, o.y, C.green(0), 3, 40);
+                  }
+                }
+                this.fx.hitCircle(e.x, e.y, 130, C.green(0));
+                break;
+              case "bomber":
+                e.abilityT = 5;
+                for (let k = 0; k < 12; k++) {
+                  const a = (k / 12) * Math.PI * 2;
+                  this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 120, Math.sin(a) * 120, e.def.dmg);
+                }
+                this.fx.hitCircle(e.x, e.y, 30, C.orange(0));
+                break;
+              case "spawner":
+                e.abilityT = 4.5;
+                for (let k = 0; k < 2; k++) {
+                  this.spawnCritter(e.x + this.rng.float(-24, 24), e.y + this.rng.float(-24, 24));
+                }
+                this.fx.burst(e.x, e.y, C.purple(0), 8, 60);
+                break;
+              case "puller":
+                e.abilityT = 7;
+                this.pull = { x: target.x, y: target.y, t: 1.5 };
+                break;
+            }
           }
         }
       }
@@ -432,6 +524,20 @@ export class ArenaScene extends Phaser.Scene {
         }
       }
       stepKnock(e, dt);
+      // 被高速推飞的敌人撞上同类:互伤(对齐原作 enemies.lua:372-421)
+      const spd = Math.hypot(e.kx, e.ky);
+      if (spd > 130 && e.attackCd <= 0) {
+        for (const o of this.hash.query(e.x, e.y, e.radius)) {
+          if (o === e || !o.alive) continue;
+          const d = Math.hypot(e.x - o.x, e.y - o.y);
+          if (d < e.radius + o.radius) {
+            e.attackCd = 0.5;
+            this.damageEnemy(o, spd / 25, (o.x - e.x) / (d || 1), (o.y - e.y) / (d || 1), 60);
+            this.damageEnemy(e, spd / 50, (e.x - o.x) / (d || 1), (e.y - o.y) / (d || 1), 40);
+            break;
+          }
+        }
+      }
       // 同伴分离:查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨
       for (const o of this.hash.query(e.x, e.y, e.radius + 16)) {
         if (o === e || !o.alive) continue;
@@ -492,12 +598,76 @@ export class ArenaScene extends Phaser.Scene {
     this.projectiles = alive;
   }
 
+  private stepEnemyProjectiles(dt: number): void {
+    const alive: EnemyProjectile[] = [];
+    for (const p of this.enemyProjectiles) {
+      p.step(dt);
+      if (!p.dead) {
+        for (const u of this.units) {
+          if (!u.alive) continue;
+          const dx = u.x - p.x;
+          const dy = u.y - p.y;
+          if (circleOverlap(p.x, p.y, p.radius, u.x, u.y, u.radius)) {
+            const d = Math.hypot(dx, dy) || 1;
+            this.damageUnit(u, p.dmg, dx / d, dy / d);
+            p.dead = true;
+            break;
+          }
+        }
+      }
+      if (!p.dead && (p.x < MARGIN || p.x > 480 - MARGIN || p.y < MARGIN || p.y > 270 - MARGIN)) {
+        p.dead = true;
+      }
+      if (!p.dead) alive.push(p);
+      else p.destroy();
+    }
+    this.enemyProjectiles = alive;
+  }
+
+  /** 引力渠帅:引力圈持续拉扯范围内的武将 */
+  private stepPull(dt: number): void {
+    if (!this.pull) return;
+    this.pull.t -= dt;
+    if (this.pull.t <= 0) {
+      this.pull = null;
+      return;
+    }
+    for (const u of this.units) {
+      const dx = this.pull.x - u.x;
+      const dy = this.pull.y - u.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 150) {
+        u.x += (dx / d) * 85 * dt;
+        u.y += (dy / d) * 85 * dt;
+      }
+    }
+  }
+
+  private spawnEnemyProjectile(x: number, y: number, vx: number, vy: number, dmg: number): void {
+    this.enemyProjectiles.push(new EnemyProjectile(this, x, y, vx, vy, dmg, C.yellow2(0)));
+  }
+
+  private spawnCritter(x: number, y: number): void {
+    this.enemies.push(new Enemy(this, ENEMIES.critter, x, y));
+    this.fx.burst(x, y, C.white(-1), 4, 40);
+  }
+
   private stepSpawns(dt: number): void {
     for (const s of this.spawnQueue) s.t -= dt;
     while (this.spawnQueue.length > 0 && this.spawnQueue[0].t <= 0) {
       const s = this.spawnQueue.shift() as PendingSpawn;
       const hpScale = Math.min(3, 1 + 0.07 * (this.run.level - 1));
-      this.enemies.push(new Enemy(this, s.def, s.x, s.y, hpScale));
+      const enemy = new Enemy(this, s.def, s.x, s.y, hpScale);
+      if ("variant" in s.def) enemy.variant = (s.def as { variant?: string }).variant;
+      if (enemy.variant === "tank") enemy.knockResist = 0.6;
+      if (s.def.id === "huangjinBoss") {
+        // boss 行为按关卡切换:6 疾风 / 12 爆破 / 18 巢主 / 24 引力
+        enemy.bossKind =
+          ({ 6: "haste", 12: "bomber", 18: "spawner", 24: "puller" } as Record<number, string>)[
+            this.run.level
+          ] ?? "haste";
+      }
+      this.enemies.push(enemy);
       this.fx.burst(s.x, s.y, s.def.color, 6, 50);
     }
     if (this.enemies.length === 0 && this.spawnQueue.length === 0 && !this.clearing) {
@@ -523,8 +693,16 @@ export class ArenaScene extends Phaser.Scene {
     }
     const count = Math.min(8 + (this.wave - 1) * 2, 70);
     const leader = this.units[0];
+    // 精英变体:按关卡解锁,每波最多 3 只
+    const unlocked = ELITES.filter((d) => d.unlockLevel <= this.run.level);
+    const eliteChance = Math.min(0.04 + this.run.level * 0.012, 0.2);
+    let eliteCount = 0;
     for (let i = 0; i < count; i++) {
-      const def = ENEMIES.huangjin;
+      let def: EnemyDef = ENEMIES.huangjin;
+      if (eliteCount < 3 && unlocked.length > 0 && this.rng.bool(eliteChance)) {
+        def = this.rng.pick(unlocked);
+        eliteCount++;
+      }
       const pos = this.findSpawnPos(leader);
       const t = SPAWN_WARN + i * 0.08;
       this.spawnQueue.push({ t, def, x: pos.x, y: pos.y });
@@ -558,7 +736,7 @@ export class ArenaScene extends Phaser.Scene {
     e.hp -= amount;
     e.hitFlash = 0.1;
     e.showHpT = 2;
-    knock(e, dirX, dirY, force * this.mods.knockDealtMult);
+    knock(e, dirX, dirY, force * this.mods.knockDealtMult * (1 - e.knockResist));
     this.fx.damageText(
       e.x,
       e.y - e.def.radius - 4,
@@ -580,6 +758,18 @@ export class ArenaScene extends Phaser.Scene {
       this.fx.deathRing(e.x, e.y, C.fg(0));
       this.fx.burst(e.x, e.y, e.def.color, boss ? 40 : elite ? 30 : 18, boss ? 130 : elite ? 110 : 85);
       this.cameras.main.shake(boss ? 180 : elite ? 130 : 70, boss ? 0.008 : elite ? 0.006 : 0.003);
+      // 精英死亡留场效果:自爆弹幕环 / 巢母分裂
+      if (e.variant === "bomber") {
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 130, Math.sin(a) * 130, e.def.dmg);
+        }
+      }
+      if (e.variant === "spawner") {
+        for (let k = 0; k < 3; k++) {
+          this.spawnCritter(e.x + this.rng.float(-14, 14), e.y + this.rng.float(-14, 14));
+        }
+      }
       if (this.mods.killHeal > 0) this.healLowest(this.mods.killHeal);
     }
   }

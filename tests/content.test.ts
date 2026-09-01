@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ROSTER } from "../src/content/sanguo/characters";
 import { CLASSES } from "../src/content/sanguo/classes";
-import { ENEMIES } from "../src/content/sanguo/enemies";
+import { ELITES, ENEMIES } from "../src/content/sanguo/enemies";
 import { BEHAVIORS } from "../src/game/behaviors";
 
 describe("三国内容包", () => {
@@ -21,7 +21,8 @@ describe("三国内容包", () => {
   });
 
   it("敌人定义完整", () => {
-    expect(ENEMIES.huangjin.gold).toBeGreaterThan(0);
+    expect(ENEMIES.huangjin.gold).toBe(0); // 战斗内不掉金,经济靠过关结算
     expect(ENEMIES.huangjinElite.hp).toBeGreaterThan(ENEMIES.huangjin.hp);
+    expect(ELITES.length).toBe(6);
   });
 });

@@ -10,7 +10,17 @@ export type CharacterId =
   | "huatuo"
   | "liubei";
 
-export type EnemyId = "huangjin" | "huangjinElite" | "huangjinBoss";
+export type EnemyId =
+  | "huangjin"
+  | "huangjinElite"
+  | "huangjinBoss"
+  | "critter"
+  | "jifeng"
+  | "zibao"
+  | "sheshou"
+  | "touhui"
+  | "tiebi"
+  | "chaomu";
 
 export type BehaviorId = "spearThrust" | "charge" | "arrow" | "fireball" | "heal";
 

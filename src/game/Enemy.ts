@@ -5,6 +5,7 @@ import type { EnemyDef } from "../core/types";
 /**
  * 黄巾兵系敌人:灰白有机 blob(衬托彩色单位,对齐原作 Seeker 观感),
  * 呼吸蠕动 + 眼睛看向移动目标 + 落地阴影。
+ * 精英变体/boss 的行为参数挂在本类上,由场景驱动。
  */
 export class Enemy {
   x: number;
@@ -23,6 +24,17 @@ export class Enemy {
   lookY = 0;
   // 蠕动/wander 相位(场景 wander 抖动也会读)
   animT = Math.random() * 10;
+  /** 精英变体/行为参数(场景按变体驱动) */
+  variant?: string;
+  bossKind?: string;
+  knockResist = 0;
+  speedBuffT = 0;
+  chargeT = 0;
+  chargeCd = 2;
+  windupT = 0;
+  abilityT = 2;
+  chargeDx = 0;
+  chargeDy = 0;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(
@@ -47,19 +59,25 @@ export class Enemy {
     return !this.dead && this.hp > 0;
   }
 
+  /** 有效移速(疾风渠帅的加速 buff) */
+  get speed(): number {
+    return this.def.moveSpeed * (this.speedBuffT > 0 ? 1.6 : 1);
+  }
+
   draw(): void {
     this.animT += 1 / 60;
     const g = this.gfx;
     g.clear();
     const flash = this.hitFlash > 0;
+    const charging = this.windupT > 0 || this.chargeT > 0;
     const r = this.def.radius * (1 + 0.06 * Math.sin(this.animT * 6));
     // 双层软影子(接地感)
     g.fillStyle(0x000000, 0.14);
     g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 2, r * 2.1, 4);
     g.fillStyle(0x000000, 0.22);
     g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 1, r * 1.4, 3);
-    // blob 主体:主圆 + 两个错位圆,产生生物感
-    const body = flash ? C.fg(0) : this.def.color;
+    // blob 主体:充能/冲锋中画成白色(对齐原作 headbutter)
+    const body = flash || charging ? C.fg(0) : this.def.color;
     const lumpA = this.animT * 1.7;
     g.fillStyle(body, 1);
     g.fillCircle(this.x, this.y, r);
@@ -69,14 +87,22 @@ export class Enemy {
       this.y - Math.sin(lumpA * 0.9) * r * 0.5,
       r * 0.45,
     );
-    g.lineStyle(1, shade(this.def.color, -3), flash ? 0 : 1);
-    g.strokeCircle(this.x, this.y, r);
-    // 眼睛看向移动方向
+    if (!flash && !charging) {
+      g.lineStyle(1, shade(this.def.color, -3), 1);
+      g.strokeCircle(this.x, this.y, r);
+    }
+    // 眼睛看向移动方向(充能时瞪大)
     g.fillStyle(flash ? C.bg(0) : C.bg(2), 1);
     const ex = Math.round(this.x + this.lookX * 2);
     const ey = Math.round(this.y + this.lookY * 2);
-    g.fillRect(ex - 2, ey - 1, 1, 1);
-    g.fillRect(ex + 1, ey - 1, 1, 1);
+    const eyeH = charging ? 2 : 1;
+    g.fillRect(ex - 2, ey - eyeH, 1, eyeH + 1);
+    g.fillRect(ex + 2, ey - eyeH, 1, eyeH + 1);
+    // 疾风 buff:头顶绿色小三角
+    if (this.speedBuffT > 0) {
+      g.fillStyle(C.green(0), 1);
+      g.fillRect(Math.round(this.x) - 1, Math.round(this.y) - r - 5, 3, 2);
+    }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = this.def.radius * 2;
       g.fillStyle(C.black(2), 1);

@@ -53,6 +53,7 @@ export class ShopScene extends Phaser.Scene {
   private msgT!: Phaser.GameObjects.Text;
   private topTitle!: Phaser.GameObjects.Text;
   private topRight!: Phaser.GameObjects.Text;
+  private btnCache: Phaser.GameObjects.Text[] = [];
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
   // 背景游走的队伍预览(对齐原作商店里蛇到处爬的点睛细节)
@@ -74,6 +75,7 @@ export class ShopScene extends Phaser.Scene {
     this.hoverRow = -1;
     // 场景关闭时旧对象已被销毁,引用必须一并丢弃,否则重进商店会访问已销毁对象
     this.cardTexts = [];
+    this.btnCache = [];
     this.rowTexts = [];
     this.rowSig = "";
     this.preview = [];
@@ -401,9 +403,8 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  private btnCache: Phaser.GameObjects.Text[] = [];
   private btnLabel(i: number, text: string, color: string): void {
-    if (!this.btnCache[i]) {
+    if (!this.btnCache[i] || !this.btnCache[i].active) {
       this.btnCache[i] = makeText(this, 0, 0, text, { color }).setOrigin(0.5).setDepth(7).setScale(2);
     }
     this.btnCache[i]
@@ -425,7 +426,7 @@ export class ShopScene extends Phaser.Scene {
     g.fillRect(PARTY_X + 2, PARTY_Y - 3, 30, 1);
     // 锦囊(已选被动)一览
     if (this.run.passives.length > 0) {
-      if (!this.passiveText) {
+      if (!this.passiveText || !this.passiveText.active) {
         this.passiveText = makeText(this, PARTY_X + 2, 0, "", { color: hex(C.blue(0)) }).setDepth(10);
       }
       this.passiveText
@@ -457,10 +458,19 @@ export class ShopScene extends Phaser.Scene {
         g.fillStyle(C.yellow(0), 1);
         g.fillRect(x + 4, y + 1, 6, 2); // 蛇头金冠小标
       }
+      const rt = this.rowTexts[i];
+      if (!rt || !rt.active) {
+        this.rowTexts[i] = makeText(this, x + 15, y + 2, "", { color: hex(C.fg(0)) })
+          .setOrigin(0, 0)
+          .setDepth(10);
+      }
       this.rowTexts[i]
         .setPosition(x + 15, y + 2)
         .setText(`${def.name}${m.level > 1 ? `·${m.level}` : ""}`)
         .setColor(i === 0 ? hex(C.yellow(0)) : hex(C.fg(0)));
+      if (!this.sellText || !this.sellText.active) {
+        this.sellText = makeText(this, 0, 0, "", { color: hex(C.yellow(0)) }).setDepth(10);
+      }
       if (this.hoverRow === i) {
         this.sellText
           .setPosition(x + 15, y + 11)
@@ -477,6 +487,15 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawTop(): void {
+    if (!this.topTitle || !this.topTitle.active) {
+      this.topTitle = makeText(this, 8, 5, "", { color: hex(C.fg(0)) }).setDepth(10).setScale(2);
+    }
+    if (!this.topRight || !this.topRight.active) {
+      this.topRight = makeText(this, 474, 5, "", { color: hex(C.fg(0)) })
+        .setOrigin(1, 0)
+        .setDepth(10)
+        .setScale(2);
+    }
     this.topTitle.setText(`商店 - 金币 ${this.run.gold}`);
     this.topRight.setText(
       `第 ${this.run.level} 关/${LEVELS_PER_LOOP}` +
