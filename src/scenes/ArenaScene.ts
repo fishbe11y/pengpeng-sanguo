@@ -21,6 +21,7 @@ import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
+import { sfx } from "../game/audio";
 import { BEHAVIORS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
@@ -123,6 +124,7 @@ export class ArenaScene extends Phaser.Scene {
       fx: this.fx,
       mods: this.mods,
       spawnProjectile: (x, y, vx, vy, dmg, color, aoe) => {
+        sfx("shoot");
         this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe }));
       },
       dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
@@ -640,6 +642,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private spawnEnemyProjectile(x: number, y: number, vx: number, vy: number, dmg: number): void {
+    sfx("shoot");
     this.enemyProjectiles.push(new EnemyProjectile(this, x, y, vx, vy, dmg, C.yellow2(0)));
   }
 
@@ -686,6 +689,7 @@ export class ArenaScene extends Phaser.Scene {
       this.spawnQueue.push({ t: SPAWN_WARN, def: ENEMIES.huangjinBoss, x: 240, y: 104 });
       this.fx.spawnMarker(240, 104, SPAWN_WARN);
       this.message("黄巾渠帅 出阵", hex(C.red(0)), 54);
+      sfx("bossSpawn");
     }
     const count = Math.min(8 + (this.wave - 1) * 2, 70);
     const leader = this.units[0];
@@ -742,13 +746,17 @@ export class ArenaScene extends Phaser.Scene {
     );
     this.fx.burst(e.x, e.y, e.def.color, crit ? 9 : 5, crit ? 70 : 50);
     if (crit) {
+      sfx("hitCrit");
       this.cameras.main.shake(120, 0.006);
       this.fx.hitCircle(e.x, e.y, 10, C.yellow(0));
+    } else {
+      sfx("hit");
     }
     if (e.hp <= 0) {
       e.dead = true;
       const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";
+      sfx(boss ? "bossDie" : "death");
       this.hitStop = boss ? 0.12 : elite ? 0.09 : 0.045;
       if (boss || elite) this.slowMo(0.4, 0.6);
       this.fx.deathRing(e.x, e.y, C.fg(0));
@@ -778,8 +786,10 @@ export class ArenaScene extends Phaser.Scene {
     u.showHpT = 2;
     knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
+    sfx("hit");
     this.cameras.main.shake(60, 0.004);
     if (u.hp <= 0) {
+      sfx("death");
       this.slowMo(0.3, 0.9); // 玩家单位阵亡全场慢动作(对齐原作 slow(0.25,1))
       this.fx.burst(u.x, u.y, u.def.color, 16, 90);
       u.destroy();
@@ -809,6 +819,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     if (target && target.hp < target.maxHp) {
       target.hp = Math.min(target.maxHp, target.hp + amount);
+      sfx("heal");
       this.fx.damageText(target.x, target.y - 10, `+${Math.round(amount)}`, "#8bbf40");
     }
   }
@@ -831,6 +842,7 @@ export class ArenaScene extends Phaser.Scene {
     if (hasPassive(this.run, "junshi")) xpGain += 1;
     if (this.run.level % 2 === 0) addShopXp(this.run, xpGain);
     this.updateHud();
+    sfx("coin");
     this.message(
       `金币 +${income} · 利息 +${interest}${xpGain > 1 ? ` · 商店经验 +${xpGain}` : xpGain > 0 ? " · 商店经验 +1" : ""}`,
       hex(C.yellow(0)),
@@ -873,6 +885,7 @@ export class ArenaScene extends Phaser.Scene {
   private openPassivePick(): void {
     this.choosing = true;
     this.choices = drawPassives(this.run, 4, this.rng);
+    sfx("starup");
     this.choiceGfx.setVisible(true);
     this.rebuildChoiceUi();
     const hint = makeText(this, 240, 240, "点击或按 1-4 选择 · R 重掷 [5金]", {

@@ -21,6 +21,7 @@ import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
+import { sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
@@ -225,12 +226,16 @@ export class ShopScene extends Phaser.Scene {
     this.cards[i] = null;
     if (result.leveledUp) {
       this.flashMsg(`${def.name} 升星!属性翻倍`, hex(C.yellow(0)));
+      sfx("starup");
       this.rebuildPreview();
+    } else {
+      sfx("buy");
     }
     this.rebuildCardUi();
   }
 
   private clickBtn(i: number): void {
+    sfx("ui");
     if (i === 0) {
       if (this.run.gold < REROLL_COST) {
         this.flashMsg("金币不足");
@@ -272,6 +277,7 @@ export class ShopScene extends Phaser.Scene {
     const price = salePrice(m, CHARACTER_BY_ID[m.id].tier);
     this.run.party.splice(i, 1);
     this.run.gold += price;
+    sfx("sell");
     this.flashMsg(`卖出 ${CHARACTER_BY_ID[m.id].name} +${price}金`, hex(C.yellow(0)));
     this.rebuildPreview();
     this.rebuildCardUi();

@@ -6,6 +6,7 @@ import { PathHistory } from "../core/formation";
 import { session } from "../core/session";
 import { loadSettingsInto, saveSettings, settings } from "../core/settings";
 import { Unit } from "../game/Unit";
+import { applyVolumes, sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
@@ -105,6 +106,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private activate(i: number): void {
+    sfx("ui");
     this.items[i]?.action();
   }
 
@@ -119,6 +121,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private toggleSettings(): void {
+    sfx("ui");
     this.showSettings = !this.showSettings;
     this.rebuildMenuUi();
     this.drawScene();
@@ -137,6 +140,7 @@ export class MenuScene extends Phaser.Scene {
       if (y >= sy - 6 && y <= sy + 8) {
         settings[key] = Math.min(1, Math.max(0, (x - 190) / 120));
         saveSettings();
+        applyVolumes();
         this.rebuildMenuUi();
         return;
       }
@@ -150,6 +154,7 @@ export class MenuScene extends Phaser.Scene {
       if (y >= sy - 8 && y <= sy + 8) {
         settings[key] = !settings[key];
         saveSettings();
+        applyVolumes();
         this.rebuildMenuUi();
         return;
       }

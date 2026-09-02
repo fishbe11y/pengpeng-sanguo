@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { playBgm, unlockAudio } from "./game/audio";
 import { ArenaScene } from "./scenes/ArenaScene";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
@@ -37,3 +38,11 @@ window.addEventListener("resize", () => {
 
 // 验证/调试用途:无头环境下手动泵动主循环
 (window as unknown as Record<string, unknown>).__game = game;
+
+// 音频解锁:首次用户手势后才能启动 AudioContext(自动播放策略)
+const unlock = (): void => {
+  unlockAudio();
+  playBgm();
+};
+window.addEventListener("pointerdown", unlock);
+window.addEventListener("keydown", unlock);
