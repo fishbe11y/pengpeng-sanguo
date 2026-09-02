@@ -1,8 +1,8 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
-import { PASSIVES } from "../content/sanguo/passives";
 import { C, hex } from "../content/sanguo/palette";
+import { PASSIVES } from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
 import {
   REROLL_COST,
@@ -21,6 +21,7 @@ import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
+import { drawCheckerBackground } from "../game/background";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
@@ -83,7 +84,7 @@ export class ShopScene extends Phaser.Scene {
     this.preview = [];
     this.input.mouse?.disableContextMenu();
 
-    this.drawBackground();
+    drawCheckerBackground(this);
     this.g = this.add.graphics().setDepth(5);
     this.panelG = this.add.graphics().setDepth(6);
 
@@ -508,23 +509,5 @@ export class ShopScene extends Phaser.Scene {
     this.msgT.setText(text).setColor(color).setAlpha(1).setScale(2);
     this.tweens.killTweensOf(this.msgT);
     this.tweens.add({ targets: this.msgT, alpha: 0, delay: 900, duration: 400 });
-  }
-
-  private drawBackground(): void {
-    const g = this.add.graphics().setDepth(0);
-    g.fillStyle(0x232323, 1);
-    for (let i = 0; i < Math.ceil(480 / 22); i++) {
-      for (let j = 0; j < Math.ceil(270 / 22); j++) {
-        if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
-      }
-    }
-    g.fillStyle(0x2a2a2a, 1);
-    for (let x = 0; x < 480; x += 15) {
-      for (let y = 0; y < 270; y += 15) {
-        g.fillRect(x + 7, y + 7, 1, 1);
-      }
-    }
-    g.lineStyle(1, C.fgAlt(0), 0.4);
-    g.strokeRect(1, 1, 478, 268);
   }
 }

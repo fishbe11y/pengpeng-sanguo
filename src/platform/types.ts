@@ -4,6 +4,14 @@ export interface ProgressData {
   bestWave: number;
 }
 
+/** 玩家设置:主菜单可改,即时生效并持久化 */
+export interface SettingsData {
+  sfxVolume: number;
+  bgmVolume: number;
+  screenShake: boolean;
+  damageNumbers: boolean;
+}
+
 /**
  * 平台能力收口:Web(localStorage)/ 将来的 Electron+Steam(steamworks.js)
  * 各给一个实现,游戏代码只依赖本接口。
@@ -17,4 +25,6 @@ export interface Platform {
   loadRun(): RunState | null;
   saveRun(run: RunState): void;
   clearRun(): void;
+  loadSettings(): SettingsData | null;
+  saveSettings(data: SettingsData): void;
 }

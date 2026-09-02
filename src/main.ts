@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { ArenaScene } from "./scenes/ArenaScene";
 import { BootScene } from "./scenes/BootScene";
+import { MenuScene } from "./scenes/MenuScene";
 import { ShopScene } from "./scenes/ShopScene";
 
 const BASE_W = 480;
@@ -26,7 +27,7 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
     zoom: fitZoom(),
   },
-  scene: [BootScene, ShopScene, ArenaScene],
+  scene: [BootScene, MenuScene, ShopScene, ArenaScene],
 });
 
 window.addEventListener("resize", () => {

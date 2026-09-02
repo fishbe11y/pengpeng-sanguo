@@ -1,8 +1,9 @@
 import type { RunState } from "../core/economy";
-import type { Platform, ProgressData } from "./types";
+import type { Platform, ProgressData, SettingsData } from "./types";
 
 const KEY = "sanguo-rx:progress";
 const RUN_KEY = "sanguo-rx:run";
+const SETTINGS_KEY = "sanguo-rx:settings";
 
 export const webPlatform: Platform = {
   loadProgress(): ProgressData | null {
@@ -45,6 +46,21 @@ export const webPlatform: Platform = {
   clearRun(): void {
     try {
       localStorage.removeItem(RUN_KEY);
+    } catch {
+      // 同上
+    }
+  },
+  loadSettings(): SettingsData | null {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      return raw ? (JSON.parse(raw) as SettingsData) : null;
+    } catch {
+      return null;
+    }
+  },
+  saveSettings(data: SettingsData): void {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
     } catch {
       // 同上
     }
