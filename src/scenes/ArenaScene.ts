@@ -456,10 +456,10 @@ export class ArenaScene extends Phaser.Scene {
             e.attackCd = 0.8;
             this.damageUnit(target, e.def.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
           }
-          // 撞击判定:只有蛇头能输出。虚影吞下敌人 = 免伤一击;否则互换(头部芯伤)
+          // 撞击输出:只有蛇头。优先判定吞噬(免伤一击),未蓄力则互换芯伤;两者都自带弹开
+          let dealt = false;
           if (target.isLeader && target.ramCd <= 0) {
             if (canEngulf(this.phantom.r, e.radius)) {
-              target.ramCd = 0.3;
               const mult = phantomMult(this.phantom.r) * this.mods.ramDmgMult;
               const impactR = this.phantom.r;
               const wasBig = impactR > PHANTOM_BASE + 0.5;
@@ -470,11 +470,19 @@ export class ArenaScene extends Phaser.Scene {
               this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
               this.triggerRamEffect(target, e, -dx / l, -dy / l, impactR);
               this.rotatedThisStep = true;
+              target.ramCd = 0.4;
+              dealt = true;
             } else {
-              target.ramCd = 0.5;
               target.attackFlash = 0.12;
               this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
+              target.ramCd = 0.5;
+              dealt = true;
             }
+          }
+          // 弹开:蛇身(以及未输出场合)把敌人撞退——无伤害的击退冲量
+          if (!dealt && target.ramCd <= 0) {
+            target.ramCd = 0.5;
+            knock(e, -dx / l, -dy / l, 150 * this.mods.knockDealtMult * (1 - e.knockResist));
           }
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
           e.abilityT = Math.max(0, e.abilityT - dt);
