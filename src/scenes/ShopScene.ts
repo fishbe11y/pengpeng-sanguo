@@ -59,6 +59,10 @@ export class ShopScene extends Phaser.Scene {
   private topRight!: Phaser.GameObjects.Text;
   private btnCache: Phaser.GameObjects.Text[] = [];
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  // 拖拽排序:左键按住小队格子拖到目标格(轮换顺序 = 站位顺序)
+  private dragIndex = -1;
+  private dragX = 0;
+  private dragY = 0;
 
   // 背景游走的队伍预览(对齐原作商店里蛇到处爬的点睛细节)
   private preview: Unit[] = [];
@@ -114,7 +118,17 @@ export class ShopScene extends Phaser.Scene {
       this.keys = kb.addKeys("ONE,TWO,THREE,R,E,ENTER") as Record<string, Phaser.Input.Keyboard.Key>;
     }
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-      if (p.rightButtonDown() && this.hoverRow >= 0) this.sellRow(this.hoverRow);
+      if (p.rightButtonDown() && this.hoverRow >= 0) {
+        this.sellRow(this.hoverRow);
+      } else if (p.leftButtonDown() && this.hoverRow >= 0) {
+        // 左键按住小队格子 = 拖拽排序(轮换顺序 = 站位顺序)
+        this.dragIndex = this.hoverRow;
+      }
+    });
+    this.input.on("pointerup", () => {
+      if (this.dragIndex >= 0) {
+        this.finishPartyDrag();
+      }
     });
 
     this.topTitle = makeText(this, 8, 5, "", { color: hex(C.fg(0)) })
@@ -129,7 +143,7 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(10)
       .setScale(2);
-    makeText(this, 240, 260, "左键买卡(1/2/3) · R 重掷 · E 升级商店 · 右键卖武将 · Enter 出征", {
+    makeText(this, 240, 260, "左键买卡 · 拖拽小队排序(撞击轮换顺序) · 右键卖武将 · R 重掷 · Enter 出征", {
       color: hex(C.fgAlt(0)),
     })
       .setOrigin(0.5, 0.5)
@@ -151,6 +165,10 @@ export class ShopScene extends Phaser.Scene {
       const row = Math.floor((p.y - PARTY_Y) / CELL_H);
       const i = row * 4 + col;
       if (i >= 0 && i < this.run.party.length) this.hoverRow = i;
+    }
+    if (this.dragIndex >= 0) {
+      this.dragX = p.x;
+      this.dragY = p.y;
     }
     const kb = this.keys;
     if (kb) {
@@ -419,6 +437,19 @@ export class ShopScene extends Phaser.Scene {
       .setColor(color);
   }
 
+  /** 落格:把拖拽的武将移到指针所在格 */
+  private finishPartyDrag(): void {
+    const from = this.dragIndex;
+    this.dragIndex = -1;
+    const to = this.hoverRow;
+    if (from < 0 || from >= this.run.party.length || to < 0 || from === to) return;
+    const [m] = this.run.party.splice(from, 1);
+    this.run.party.splice(Math.min(to, this.run.party.length), 0, m);
+    sfx("ui");
+    this.rebuildPreview();
+    this.rebuildCardUi();
+  }
+
   private drawPanel(): void {
     const g = this.panelG;
     g.clear();
@@ -489,6 +520,15 @@ export class ShopScene extends Phaser.Scene {
       }
     }
     if (this.hoverRow < 0) this.sellText.setVisible(false);
+    // 拖拽中:源格变暗 + 幽灵跟随指针
+    if (this.dragIndex >= 0 && this.dragIndex < party.length) {
+      const col = this.dragIndex % 4;
+      const row = Math.floor(this.dragIndex / 4);
+      g.fillStyle(C.black(2), 0.6);
+      g.fillRect(PARTY_X + col * CELL_W, PARTY_Y + row * CELL_H, CELL_W - 4, CELL_H - 3);
+      const def = CHARACTER_BY_ID[party[this.dragIndex].id];
+      drawPortrait(g, def, this.dragX, this.dragY, 14);
+    }
   }
 
   private drawTop(): void {
