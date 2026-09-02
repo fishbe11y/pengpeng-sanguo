@@ -16,6 +16,7 @@ import { PathHistory } from "../core/formation";
 import { type Mods, baseMods } from "../core/mods";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
+import { settings } from "../core/settings";
 import type { CharacterDef, EnemyDef } from "../core/types";
 import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
@@ -371,7 +372,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.clampUnit(leader) && this.wallCd <= 0) {
       this.wallCd = 0.5;
       leader.hitFlash = 0.3;
-      this.cameras.main.shake(60, 0.003);
+      this.shakeFx(60, 0.003);
     }
     this.path.push({ x: leader.x, y: leader.y });
   }
@@ -747,7 +748,7 @@ export class ArenaScene extends Phaser.Scene {
     this.fx.burst(e.x, e.y, e.def.color, crit ? 9 : 5, crit ? 70 : 50);
     if (crit) {
       sfx("hitCrit");
-      this.cameras.main.shake(120, 0.006);
+      this.shakeFx(120, 0.006);
       this.fx.hitCircle(e.x, e.y, 10, C.yellow(0));
     } else {
       sfx("hit");
@@ -761,7 +762,13 @@ export class ArenaScene extends Phaser.Scene {
       if (boss || elite) this.slowMo(0.4, 0.6);
       this.fx.deathRing(e.x, e.y, C.fg(0));
       this.fx.burst(e.x, e.y, e.def.color, boss ? 40 : elite ? 30 : 18, boss ? 130 : elite ? 110 : 85);
-      this.cameras.main.shake(boss ? 180 : elite ? 130 : 70, boss ? 0.008 : elite ? 0.006 : 0.003);
+      this.shakeFx(boss ? 250 : elite ? 130 : 70, boss ? 0.01 : elite ? 0.006 : 0.003);
+      if (boss) {
+        // boss 死亡演出:白闪 + 居中大字 + 深慢动作
+        this.cameras.main.flash(180, 250, 245, 220);
+        this.popup("渠帅授首", hex(C.red(0)), 110, 3);
+        this.slowMo(0.35, 0.9);
+      }
       // 精英死亡留场效果:自爆弹幕环 / 巢母分裂
       if (e.variant === "bomber") {
         for (let k = 0; k < 8; k++) {
@@ -787,7 +794,7 @@ export class ArenaScene extends Phaser.Scene {
     knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
     sfx("hit");
-    this.cameras.main.shake(60, 0.004);
+    this.shakeFx(60, 0.004);
     if (u.hp <= 0) {
       sfx("death");
       this.slowMo(0.3, 0.9); // 玩家单位阵亡全场慢动作(对齐原作 slow(0.25,1))
@@ -830,10 +837,27 @@ export class ArenaScene extends Phaser.Scene {
     this.slowT = dur;
   }
 
-  /** 过关:结算金币/利息/商店经验;每 3 关弹出被动 4 选 1;25 关通关 NG+1 */
+  /** 震屏统一入口,设置里可关 */
+  private shakeFx(duration: number, intensity: number): void {
+    if (settings.screenShake) this.cameras.main.shake(duration, intensity);
+  }
+
+  /** 居中大字弹出(结算/演出用):轻微放大后渐隐 */
+  private popup(text: string, color: string, y: number, scale: number): void {
+    const t = makeText(this, 240, y, text, { color }).setOrigin(0.5).setDepth(21).setScale(scale);
+    this.tweens.add({
+      targets: t,
+      scale: scale * 1.12,
+      duration: 120,
+      yoyo: true,
+      ease: "Quad.Out",
+    });
+    this.tweens.add({ targets: t, alpha: 0, delay: 1100, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  /** 过关结算:三段错峰弹字(克复 → 金币 → 商店经验),之后接被动/转场 */
   private levelClear(): void {
     this.clearing = true;
-    this.message("arena clear!", hex(C.green(0)));
     const [lo, hi] = goldGainedFor(this.run.level);
     const income = Math.round(this.rng.int(lo, hi) * this.mods.goldGainMult);
     const interest = interestOf(this.run.gold, this.mods.interestCapBonus);
@@ -843,11 +867,17 @@ export class ArenaScene extends Phaser.Scene {
     if (this.run.level % 2 === 0) addShopXp(this.run, xpGain);
     this.updateHud();
     sfx("coin");
-    this.message(
-      `金币 +${income} · 利息 +${interest}${xpGain > 1 ? ` · 商店经验 +${xpGain}` : xpGain > 0 ? " · 商店经验 +1" : ""}`,
-      hex(C.yellow(0)),
-      40,
-    );
+    this.popup(`第 ${this.run.level} 关 克复`, hex(C.yellow(0)), 112, 2);
+    this.time.delayedCall(650, () => {
+      sfx("coin");
+      this.popup(`金币 +${income}${interest > 0 ? ` · 利息 +${interest}` : ""}`, hex(C.yellow(0)), 146, 1);
+    });
+    this.time.delayedCall(1300, () => {
+      if (xpGain > 0) {
+        sfx("ui");
+        this.popup(`商店经验 +${xpGain}`, hex(C.blue(0)), 170, 1);
+      }
+    });
     const won = this.run.level >= LEVELS_PER_LOOP;
     const pickAfter = this.run.level % 3 === 0 && this.run.passives.length < 8;
     this.time.delayedCall(2400, () => {

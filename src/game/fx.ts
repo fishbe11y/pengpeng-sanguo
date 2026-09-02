@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
+import { settings } from "../core/settings";
 import { makeText } from "./text";
 
 interface CircleFx {
@@ -119,6 +120,8 @@ export class FxLayer {
   }
 
   damageText(x: number, y: number, content: string, color = "#dadada", scale = 1): void {
+    // 伤害/治疗飘字统一闸门:设置里可关(不受控的非战斗文本不走这里)
+    if (!settings.damageNumbers) return;
     const t = makeText(this.scene, Math.round(x), Math.round(y), content, { color })
       .setOrigin(0.5, 1)
       .setDepth(6)
