@@ -119,6 +119,9 @@ export function computeMods(run: RunState): Mods {
     const def = PASSIVES.find((d) => d.id === p.id);
     if (def) def.apply(m);
   }
+  // 刘备光环:全队撞击伤害 +15%(3★ +30%)
+  const lb = run.party.find((m) => m.id === "liubei");
+  if (lb) m.ramDmgMult *= lb.level >= 3 ? 1.3 : 1.15;
   return m;
 }
 

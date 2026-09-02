@@ -35,6 +35,9 @@ export class Enemy {
   abilityT = 2;
   chargeDx = 0;
   chargeDy = 0;
+  /** 撞墙标记(张飞震波/马超强推):期间撞墙吃 wallSlamDmg */
+  wallSlamT = 0;
+  wallSlamDmg = 0;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(

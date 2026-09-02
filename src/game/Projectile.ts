@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
+import type { Enemy } from "./Enemy";
 
 export interface ProjectileOpts {
   x: number;
@@ -10,6 +11,8 @@ export interface ProjectileOpts {
   color: number;
   /** 有值时命中触发范围伤害 */
   aoe?: number;
+  /** 穿透:命中后可继续命中后续敌人的次数 */
+  pierce?: number;
   ttl?: number;
 }
 
@@ -17,6 +20,9 @@ export class Projectile {
   x: number;
   y: number;
   dead = false;
+  /** 剩余穿透次数 */
+  pierceLeft = 0;
+  private readonly hitSet = new Set<Enemy>();
   private life = 0;
   private readonly ttl: number;
   private readonly gfx: Phaser.GameObjects.Graphics;
@@ -28,7 +34,17 @@ export class Projectile {
     this.x = opts.x;
     this.y = opts.y;
     this.ttl = opts.ttl ?? 2.2;
+    this.pierceLeft = opts.pierce ?? 0;
     this.gfx = scene.add.graphics().setDepth(4);
+  }
+
+  /** 穿透去重:该敌人本次飞行是否已吃过伤害 */
+  alreadyHit(e: Enemy): boolean {
+    return this.hitSet.has(e);
+  }
+
+  markHit(e: Enemy): void {
+    this.hitSet.add(e);
   }
 
   get radius(): number {

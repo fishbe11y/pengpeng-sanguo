@@ -8,7 +8,7 @@ describe("三国内容包", () => {
   it("所有武将的职业/撞击特效引用有效且数值为正", () => {
     for (const c of ROSTER) {
       for (const cls of c.classes) expect(CLASSES[cls]).toBeDefined();
-      expect(RAM_EFFECTS[c.behavior]).toBeTypeOf("function");
+      expect(RAM_EFFECTS[c.id]).toBeTypeOf("function");
       expect(c.stats.hp).toBeGreaterThan(0);
       expect(c.stats.dmg).toBeGreaterThan(0);
       expect(c.stats.attackSpeed).toBeGreaterThan(0);

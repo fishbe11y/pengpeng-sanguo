@@ -132,9 +132,9 @@ export class ArenaScene extends Phaser.Scene {
       enemies: this.enemies,
       fx: this.fx,
       mods: this.mods,
-      spawnProjectile: (x, y, vx, vy, dmg, color, aoe) => {
+      spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce) => {
         sfx("shoot");
-        this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe }));
+        this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe, pierce }));
       },
       dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
     };
@@ -591,8 +591,17 @@ export class ArenaScene extends Phaser.Scene {
           e.y += dy * push;
         }
       }
-      e.x = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
-      e.y = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
+      // 撞墙标记:被震波/强推的敌人撞墙吃 3 倍(Juggernaut 原型)
+      e.wallSlamT = Math.max(0, e.wallSlamT - dt);
+      const cx = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
+      const cy = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
+      if (e.wallSlamT > 0 && (cx !== e.x || cy !== e.y)) {
+        e.wallSlamT = 0;
+        this.damageEnemy(e, e.wallSlamDmg * 3, 0, 0, 0);
+        this.fx.hitCircle(cx, cy, 10, C.orange(0));
+      }
+      e.x = cx;
+      e.y = cy;
     }
     // 原地移除已死亡标记的敌人(死亡特效已在 damageEnemy 里结算)。
     // 注意必须原地 splice 而不是重新赋值:world.enemies 持有同一数组引用。
@@ -621,8 +630,16 @@ export class ArenaScene extends Phaser.Scene {
               }
               this.fx.hitCircle(p.x, p.y, p.aoe, C.orange(0));
               this.fx.burst(p.x, p.y, C.orange(0), 10, 80);
-            } else {
-              this.damageEnemy(e, p.dmg, p.vx, p.vy, 60);
+              p.dead = true;
+              break;
+            }
+            // 穿透弹:每个敌人一次飞行只吃一次,穿透次数耗尽才消失
+            if (p.alreadyHit(e)) continue;
+            p.markHit(e);
+            this.damageEnemy(e, p.dmg, p.vx, p.vy, 60);
+            if (p.pierceLeft > 0) {
+              p.pierceLeft--;
+              continue;
             }
             p.dead = true;
             break;
@@ -865,9 +882,9 @@ export class ArenaScene extends Phaser.Scene {
     sfx("ui");
   }
 
-  /** 蛇头武将的撞击特效(Stage 5c 逐个实现;虚影伤害已在吞噬判定中结算) */
+  /** 蛇头武将的撞击特效(虚影伤害已在吞噬判定中结算) */
   private triggerRamEffect(head: Unit, e: Enemy, dirX: number, dirY: number, impactR: number): void {
-    RAM_EFFECTS[head.def.behavior](head, this.world, {
+    RAM_EFFECTS[head.def.id](head, this.world, {
       dirX,
       dirY,
       impactX: e.x,

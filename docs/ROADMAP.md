@@ -47,7 +47,25 @@
 - [x] 震屏/伤害数字开关(4 处 shake 收口 `shakeFx`;飘字统一在 `FxLayer.damageText` 闸门)
 - 验收:无声版与有声版对比,打击感明显分层(音色试听调优由用户完成)
 
-## 🕐 Stage 5 — Steam 上架(下一站)
+## ✅ Stage 5 — 撞击核心战斗重做(设计转向)
+
+> 设计讨论与决策记录见 `docs/design-ram.md`,原版机制参考见 `docs/snkrx-heroes.md`。
+> 背景:近战攻击被撞击数值倒挂掩盖(撞击 0.5s vs 攻击 1.43s 同伤害),
+> 且八向移动 + 追最近目标两个既有决定天然利好撞击;贪吃蛇身份要求"移动即攻击"。
+
+- [x] 虚影系统:蛇头等大起步,持续移动 0.6s 后增长(增速=attackSpeed 映射),
+  上限=range 映射;撞击重置;后退缩小;纯函数 `core/ram.ts` + 7 项测试
+- [x] 撞击判定:虚影 ≥ 敌人体型 → 免伤吞噬(伤害×虚影倍率);否则蛇头接触互换;
+  蛇身纯防御(只挨打不输出)
+- [x] 轮换蛇头:每次吞噬后队首移到队尾,皇冠/面板/跟随槽位自动随动;
+  队伍顺序 = 撞击连招顺序
+- [x] 商店拖拽排序小队(与右键卖出并存)
+- [x] 8 武将撞击特效:关平贯穿/张飞震波+撞墙3倍/马超强推+撞墙/赵云箭雨/
+  诸葛亮爆裂/黄忠穿透标枪/华佗治疗脉冲/刘备全队光环(computeMods)
+- [x] Projectile 支持穿透(pierce);lv3 文案全面改写为撞击语义
+- 验收:等大怪连撞、大怪迂回蓄力、轮换节奏可感知;试听试玩由用户完成
+
+## 🕐 Stage 6 — Steam 上架(下一站)
 
 - [ ] Electron + [steamworks.js](https://github.com/ceifa/steamworks.js) 壳(`platform/steam.ts` 实现 Platform 接口)
 - [ ] 成就(Steamworks 后台建表 + `unlockAchievement` 接线)、云存档(Auto-Cloud)、Rich Presence

@@ -22,17 +22,15 @@ export type EnemyId =
   | "tiebi"
   | "chaomu";
 
-export type BehaviorId = "spearThrust" | "charge" | "arrow" | "fireball" | "heal";
-
 /** 武将星级 1-3 */
 export type Star = 1 | 2 | 3;
 
 export interface StatBlock {
   hp: number;
   dmg: number;
-  /** 攻击次数/秒 */
+  /** 撞击语义:虚影增长速度系数(原攻速) */
   attackSpeed: number;
-  /** 索敌/攻击半径 px */
+  /** 撞击语义:虚影上限尺寸系数(原索敌半径) */
   range: number;
   /** px/秒 */
   moveSpeed: number;
@@ -60,11 +58,10 @@ export interface CharacterDef {
   name: string;
   classes: ClassId[];
   tier: 1 | 2 | 3 | 4;
-  /** 单位本体颜色(主职业色) */
+  /** 单位本体颜色(由职业色生成,双职业取混合) */
   color: number;
   stats: StatBlock;
-  behavior: BehaviorId;
-  /** 3★ 专属数值加成;战斗特效类(溅射/多箭等)在 behaviors 内按 id 分支 */
+  /** 3★ 专属数值加成;撞击特效类按 id 在 behaviors 内分支 */
   lv3?: Lv3Bonus;
   /** 3★ 特效文案(商店展示用) */
   lv3Desc?: string;
