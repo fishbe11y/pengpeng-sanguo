@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ROSTER } from "../src/content/sanguo/characters";
 import { CLASSES } from "../src/content/sanguo/classes";
 import { ELITES, ENEMIES } from "../src/content/sanguo/enemies";
-import { BEHAVIORS } from "../src/game/behaviors";
+import { RAM_EFFECTS } from "../src/game/behaviors";
 
 describe("三国内容包", () => {
-  it("所有武将的职业/行为引用有效且数值为正", () => {
+  it("所有武将的职业/撞击特效引用有效且数值为正", () => {
     for (const c of ROSTER) {
       for (const cls of c.classes) expect(CLASSES[cls]).toBeDefined();
-      expect(BEHAVIORS[c.behavior]).toBeTypeOf("function");
+      expect(RAM_EFFECTS[c.behavior]).toBeTypeOf("function");
       expect(c.stats.hp).toBeGreaterThan(0);
       expect(c.stats.dmg).toBeGreaterThan(0);
       expect(c.stats.attackSpeed).toBeGreaterThan(0);

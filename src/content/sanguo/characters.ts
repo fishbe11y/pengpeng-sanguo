@@ -25,7 +25,7 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 75, dmg: 10, attackSpeed: 0.7, range: 18, moveSpeed: 60 },
     behavior: "spearThrust",
     lv3: { rangeMult: 1.4 },
-    lv3Desc: "突刺范围 +40%",
+    lv3Desc: "虚影上限 +40%",
   },
   {
     id: "huatuo",
@@ -36,7 +36,7 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 60, dmg: 8, attackSpeed: 0.5, range: 80, moveSpeed: 60 },
     behavior: "heal",
     lv3: { healMult: 2 },
-    lv3Desc: "治疗量 ×2",
+    lv3Desc: "治疗脉冲 ×2",
   },
   {
     id: "zhangfei",
@@ -46,7 +46,8 @@ export const ROSTER: CharacterDef[] = [
     color: classColor(["spear", "cavalry"]),
     stats: { hp: 110, dmg: 13, attackSpeed: 0.6, range: 18, moveSpeed: 60 },
     behavior: "charge",
-    lv3Desc: "冲撞溅射:震波对目标周围造成一半伤害",
+    lv3: { rangeMult: 1.5 },
+    lv3Desc: "震波范围 +50%",
   },
   {
     id: "zhaoyun",
@@ -56,7 +57,7 @@ export const ROSTER: CharacterDef[] = [
     color: classColor(["cavalry", "archer"]),
     stats: { hp: 95, dmg: 10, attackSpeed: 0.9, range: 75, moveSpeed: 60 },
     behavior: "arrow",
-    lv3Desc: "额外射出两枚斜向箭",
+    lv3Desc: "撞击箭雨 10 枚",
   },
   {
     id: "huangzhong",
@@ -67,7 +68,7 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 65, dmg: 12, attackSpeed: 0.85, range: 95, moveSpeed: 60 },
     behavior: "arrow",
     lv3: { aspdMult: 1.5 },
-    lv3Desc: "攻速 +50%",
+    lv3Desc: "蓄力速度 +50%",
   },
   {
     id: "machao",
@@ -78,7 +79,7 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 90, dmg: 11, attackSpeed: 0.8, range: 20, moveSpeed: 60 },
     behavior: "charge",
     lv3: { moveMult: 1.3, aspdMult: 1.25 },
-    lv3Desc: "移速 +30%,攻速 +25%",
+    lv3Desc: "移速 +30%,蓄力 +25%",
   },
   {
     id: "zhugeliang",
@@ -88,7 +89,8 @@ export const ROSTER: CharacterDef[] = [
     color: classColor(["strategist"]),
     stats: { hp: 55, dmg: 16, attackSpeed: 0.5, range: 85, moveSpeed: 60 },
     behavior: "fireball",
-    lv3Desc: "火计范围 +60%",
+    lv3: { rangeMult: 1.6 },
+    lv3Desc: "虚影上限 +60%",
   },
   {
     id: "liubei",
@@ -98,8 +100,7 @@ export const ROSTER: CharacterDef[] = [
     color: classColor(["cavalry", "healer"]),
     stats: { hp: 85, dmg: 8, attackSpeed: 0.55, range: 80, moveSpeed: 60 },
     behavior: "heal",
-    lv3: { healMult: 1.5 },
-    lv3Desc: "治疗量 +50%",
+    lv3Desc: "光环:全队撞击伤害 +30%",
   },
 ];
 

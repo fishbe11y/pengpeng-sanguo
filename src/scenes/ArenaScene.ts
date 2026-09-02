@@ -14,6 +14,7 @@ import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision"
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { type Mods, baseMods } from "../core/mods";
+import { PHANTOM_BASE, canEngulf, newPhantom, phantomCap, phantomMult, updatePhantom } from "../core/ram";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import { settings } from "../core/settings";
@@ -23,7 +24,7 @@ import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { sfx } from "../game/audio";
-import { BEHAVIORS } from "../game/behaviors";
+import { RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { drawPortrait } from "../game/portrait";
@@ -75,6 +76,10 @@ export class ArenaScene extends Phaser.Scene {
   private regenT = 0;
   private deaths = 0;
   private empowerMult = 1;
+  /** 虚影:蛇头的攻击判定圈,随移动蓄力 */
+  private phantom = newPhantom();
+  private rotatedThisStep = false;
+  private phantomGfx!: Phaser.GameObjects.Graphics;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
   private hudGold!: Phaser.GameObjects.Text;
@@ -115,10 +120,13 @@ export class ArenaScene extends Phaser.Scene {
     this.regenT = 0;
     this.deaths = 0;
     this.empowerMult = 1;
+    this.phantom = newPhantom();
+    this.rotatedThisStep = false;
     this.choiceTexts = [];
 
     this.drawBackground();
     this.fx = new FxLayer(this, 5);
+    this.phantomGfx = this.add.graphics().setDepth(2);
     this.world = {
       units: this.units,
       enemies: this.enemies,
@@ -249,11 +257,19 @@ export class ArenaScene extends Phaser.Scene {
       this.panelGfx.fillRect(14, y + 14, 48, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
       this.panelGfx.fillRect(14, y + 14, 48 * Math.max(0, u.hp / u.maxHp), 1);
-      // cd 待机时会减到负数(出手即刻就绪),显示必须钳制在 0~1,否则行动条超长
-      const cdRatio = Phaser.Math.Clamp(1 - u.cd * u.stats.attackSpeed, 0, 1);
-      this.panelGfx.fillStyle(C.fg(0), 0.85);
-      this.panelGfx.fillRect(14, y + 16, 48 * cdRatio, 1);
+      // 蛇头行显示虚影蓄力条(当前/上限)
+      if (u.isLeader) {
+        const cap = phantomCap(u.stats.range);
+        const ratio = Phaser.Math.Clamp(
+          (this.phantom.r - PHANTOM_BASE) / Math.max(1, cap - PHANTOM_BASE),
+          0,
+          1,
+        );
+        this.panelGfx.fillStyle(C.yellow(0), 0.9);
+        this.panelGfx.fillRect(14, y + 16, 48 * ratio, 1);
+      }
     }
+    this.drawPhantom();
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
       if (e.alive) e.draw();
@@ -313,11 +329,6 @@ export class ArenaScene extends Phaser.Scene {
       u.attackFlash = Math.max(0, u.attackFlash - dt);
       u.showHpT = Math.max(0, u.showHpT - dt);
       u.ramCd = Math.max(0, u.ramCd - dt);
-      u.cd -= dt;
-      if (u.cd <= 0 && BEHAVIORS[u.def.behavior](u, this.world)) {
-        u.cd = 1 / u.stats.attackSpeed;
-        u.attackFlash = 0.12;
-      }
     }
     // 吐纳/悬壶:每 10s 按比例回血
     this.regenT += dt;
@@ -334,6 +345,11 @@ export class ArenaScene extends Phaser.Scene {
       if (e.alive) this.hash.insert(e.x, e.y, e);
     }
     this.stepEnemies(dt);
+    // 本帧若有吞噬,轮换蛇头(多次吞噬也只轮一位)
+    if (this.rotatedThisStep) {
+      this.rotatedThisStep = false;
+      this.rotateHead();
+    }
     this.stepProjectiles(dt);
     this.stepEnemyProjectiles(dt);
     this.stepPull(dt);
@@ -365,8 +381,11 @@ export class ArenaScene extends Phaser.Scene {
       iy /= il;
     }
     const sp = leader.stats.moveSpeed;
-    leader.x += (ix * sp + leader.kx) * dt;
-    leader.y += (iy * sp + leader.ky) * dt;
+    const vx = ix * sp + leader.kx;
+    const vy = iy * sp + leader.ky;
+    const speed = Math.hypot(vx, vy);
+    leader.x += vx * dt;
+    leader.y += vy * dt;
     stepKnock(leader, dt);
     // 撞墙反馈:闪白 + 轻震(对齐原作,带 0.5s 节流)
     if (this.clampUnit(leader) && this.wallCd <= 0) {
@@ -375,6 +394,14 @@ export class ArenaScene extends Phaser.Scene {
       this.shakeFx(60, 0.003);
     }
     this.path.push({ x: leader.x, y: leader.y });
+    // 虚影蓄力:移动即攻击(被击退/后退会缩小虚影)
+    updatePhantom(
+      this.phantom,
+      dt,
+      { moving: speed > 20, vx, vy, speed },
+      leader.stats.attackSpeed,
+      leader.stats.range,
+    );
   }
 
   private stepFollowers(dt: number): void {
@@ -424,16 +451,30 @@ export class ArenaScene extends Phaser.Scene {
           e.y += e.ky * dt;
         }
         if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius)) {
-          // 敌人攻击单位:0.8s 一跳(头槌冲锋中伤害 ×2)
+          // 敌方攻击:0.8s 一跳(头槌冲锋中伤害 ×2),蛇头/蛇身都吃
           if (e.attackCd <= 0) {
             e.attackCd = 0.8;
             this.damageUnit(target, e.def.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
           }
-          // 蛇身体术:独立 0.5s 冷却,撞击有可感知的反馈(对齐原作碰撞互伤 player.lua:1506-1517)
-          if (target.ramCd <= 0) {
-            target.ramCd = 0.5;
-            target.attackFlash = 0.12;
-            this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
+          // 撞击判定:只有蛇头能输出。虚影吞下敌人 = 免伤一击;否则互换(头部芯伤)
+          if (target.isLeader && target.ramCd <= 0) {
+            if (canEngulf(this.phantom.r, e.radius)) {
+              target.ramCd = 0.3;
+              const mult = phantomMult(this.phantom.r) * this.mods.ramDmgMult;
+              const impactR = this.phantom.r;
+              const wasBig = impactR > PHANTOM_BASE + 0.5;
+              this.phantom.r = PHANTOM_BASE;
+              this.phantom.moveT = 0;
+              this.damageEnemy(e, target.stats.dmg * mult, -dx / l, -dy / l, 150 * mult);
+              sfx(wasBig ? "hitCrit" : "hit");
+              this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
+              this.triggerRamEffect(target, e, -dx / l, -dy / l, impactR);
+              this.rotatedThisStep = true;
+            } else {
+              target.ramCd = 0.5;
+              target.attackFlash = 0.12;
+              this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
+            }
           }
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
           e.abilityT = Math.max(0, e.abilityT - dt);
@@ -811,6 +852,41 @@ export class ArenaScene extends Phaser.Scene {
         this.message(`${u.def.name} 阵亡`, hex(C.red(0)));
       }
     }
+  }
+
+  /** 轮换蛇头:吞噬后队首移到队尾,下一位顶上(面板/跟随槽位自动随数组顺序更新) */
+  private rotateHead(): void {
+    if (this.units.length < 2) return;
+    const head = this.units.shift() as Unit;
+    head.isLeader = false;
+    this.units.push(head);
+    this.units[0].isLeader = true;
+    this.panelSig = ""; // 强制面板按新顺序重建
+    sfx("ui");
+  }
+
+  /** 蛇头武将的撞击特效(Stage 5c 逐个实现;虚影伤害已在吞噬判定中结算) */
+  private triggerRamEffect(head: Unit, e: Enemy, dirX: number, dirY: number, impactR: number): void {
+    RAM_EFFECTS[head.def.behavior](head, this.world, {
+      dirX,
+      dirY,
+      impactX: e.x,
+      impactY: e.y,
+      phantomR: impactR,
+    });
+  }
+
+  /** 虚影渲染:蛇头周围的半透明判定圈,只在蓄力后可见 */
+  private drawPhantom(): void {
+    const g = this.phantomGfx;
+    g.clear();
+    const head = this.units[0];
+    if (!head || this.gameOver || this.choosing) return;
+    if (this.phantom.r <= PHANTOM_BASE + 0.5) return;
+    g.fillStyle(head.def.color, 0.15);
+    g.fillCircle(head.x, head.y, this.phantom.r);
+    g.lineStyle(1, head.def.color, 0.55);
+    g.strokeCircle(head.x, head.y, this.phantom.r);
   }
 
   private healLowest(amount: number): void {

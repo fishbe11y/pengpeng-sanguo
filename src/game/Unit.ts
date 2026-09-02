@@ -22,7 +22,6 @@ export class Unit {
   hp: number;
   kx = 0;
   ky = 0;
-  cd: number;
   hitFlash = 0;
   attackFlash = 0;
   /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
@@ -62,7 +61,6 @@ export class Unit {
     this.hp = this.stats.hp;
     this.x = x;
     this.y = y;
-    this.cd = 1 / this.stats.attackSpeed;
     this.gfx = scene.add.graphics().setDepth(3);
   }
 
