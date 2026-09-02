@@ -12,22 +12,24 @@ import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
-const ITEM_H = 26;
+// 排版:标题区 22..84;菜单面板 92..186(居中 180 宽);底部留操作提示与记录
+const MENU = { x: 150, y: 92, w: 180, itemH: 28 };
+const SETTINGS = { x: 110, y: 88, w: 260, h: 156, sliderX: 190, sliderW: 120 };
 
 /** 主菜单:标题 + 继续/新开/设置;设置含音量滑条与震屏/伤害数字开关 */
 export class MenuScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
   private items: { label: string; action: () => void }[] = [];
-  private hover = -1;
+  private hover = 0;
   private showSettings = false;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private menuTexts: Phaser.GameObjects.Text[] = [];
   private settingsTexts: Phaser.GameObjects.Text[] = [];
 
-  // 背景游走的武将蛇(与商店一致的点睛细节)
+  // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
   private preview: Unit[] = [];
   private previewPath = new PathHistory();
-  private previewTarget = { x: 240, y: 190 };
+  private previewTarget = { x: 240, y: 225 };
   private previewTimer = 0;
 
   constructor() {
@@ -40,30 +42,38 @@ export class MenuScene extends Phaser.Scene {
     drawCheckerBackground(this);
     this.buildPreview();
 
-    makeText(this, 240, 62, "三 国 RX", { color: hex(C.fg(0)) })
-      .setOrigin(0.5)
+    // 标题区
+    makeText(this, 240, 24, "三国 RX", { color: hex(C.fg(0)) })
+      .setOrigin(0.5, 0)
       .setScale(4)
       .setDepth(5);
-    makeText(this, 240, 88, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
-      .setOrigin(0.5)
+    makeText(this, 240, 70, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
+      .setOrigin(0.5, 0)
       .setDepth(5);
+    const best = webPlatform.loadProgress()?.bestWave ?? 0;
+    if (best > 0) {
+      makeText(this, 474, 6, `最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
+        .setOrigin(1, 0)
+        .setDepth(5)
+        .setAlpha(0.8);
+    }
 
     this.rebuildItems();
     this.rebuildMenuUi();
-    this.drawScene();
 
-    const best = webPlatform.loadProgress()?.bestWave ?? 0;
-    makeText(this, 240, 258, best > 0 ? `历史最远 第 ${best} 关` : "", {
-      color: hex(C.fgAlt(0)),
-    })
+    // 底部操作提示
+    makeText(this, 240, 262, "↑↓ 选择 · Enter 确认 · 鼠标点击", { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5)
       .setDepth(5)
-      .setAlpha(0.7);
+      .setAlpha(0.55);
 
-    // 菜单与设置面板共用指针移动判定,设置面板展开时菜单不响应
+    // 菜单与设置面板共用指针判定,设置展开时菜单不响应
     this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-      this.hover = this.showSettings ? -1 : this.itemAt(p.x, p.y);
-      this.drawScene();
+      const h = this.showSettings ? -1 : this.itemAt(p.x, p.y);
+      if (h !== this.hover) {
+        this.hover = h;
+        this.rebuildMenuUi();
+      }
     });
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (this.showSettings) {
@@ -72,7 +82,6 @@ export class MenuScene extends Phaser.Scene {
         const i = this.itemAt(p.x, p.y);
         if (i >= 0) this.activate(i);
       }
-      this.drawScene();
     });
     this.keys = this.input.keyboard!.addKeys("UP,W,DOWN,S,ENTER,SPACE,ESC") as Record<
       string,
@@ -93,12 +102,13 @@ export class MenuScene extends Phaser.Scene {
     }
     this.items.push({ label: "新 的 征 程", action: () => this.enterShop(true) });
     this.items.push({ label: "设 置", action: () => this.toggleSettings() });
+    this.hover = Math.min(this.hover, this.items.length - 1);
   }
 
   private itemAt(x: number, y: number): number {
-    const startY = 120;
     for (let i = 0; i < this.items.length; i++) {
-      if (x >= 140 && x <= 340 && y >= startY + i * ITEM_H && y < startY + i * ITEM_H + ITEM_H - 4) {
+      const iy = MENU.y + 8 + i * MENU.itemH;
+      if (x >= MENU.x && x <= MENU.x + MENU.w && y >= iy && y < iy + MENU.itemH - 4) {
         return i;
       }
     }
@@ -124,21 +134,20 @@ export class MenuScene extends Phaser.Scene {
     sfx("ui");
     this.showSettings = !this.showSettings;
     this.rebuildMenuUi();
-    this.drawScene();
   }
 
-  /** 设置面板交互:两条音量滑条 + 两个开关;点 ESC/设置项返回 */
+  /** 设置面板交互:两条音量滑条 + 两个开关;ESC/返回关闭 */
   private handleSettingsClick(x: number, y: number): void {
-    const panelY = 108;
-    if (x < 130 || x > 350) return;
-    // 音量滑条:label 左,条 x 190..310
+    const top = SETTINGS.y + 8;
+    if (x < SETTINGS.x || x > SETTINGS.x + SETTINGS.w) return;
+    // 音量滑条行
     for (const [row, key] of [
       [0, "sfxVolume"],
       [1, "bgmVolume"],
     ] as const) {
-      const sy = panelY + 14 + row * 22;
-      if (y >= sy - 6 && y <= sy + 8) {
-        settings[key] = Math.min(1, Math.max(0, (x - 190) / 120));
+      const sy = top + row * 26;
+      if (y >= sy - 7 && y <= sy + 9) {
+        settings[key] = Math.min(1, Math.max(0, (x - SETTINGS.sliderX) / SETTINGS.sliderW));
         saveSettings();
         applyVolumes();
         this.rebuildMenuUi();
@@ -150,8 +159,8 @@ export class MenuScene extends Phaser.Scene {
       [2, "screenShake"],
       [3, "damageNumbers"],
     ] as const) {
-      const sy = panelY + 14 + row * 22;
-      if (y >= sy - 8 && y <= sy + 8) {
+      const sy = top + row * 26;
+      if (y >= sy - 8 && y <= sy + 10) {
         settings[key] = !settings[key];
         saveSettings();
         applyVolumes();
@@ -159,9 +168,9 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
     }
-    if (y > panelY + 14 + 4 * 22 && y < panelY + 14 + 4 * 22 + 20) {
+    const backY = top + 4 * 26 + 6;
+    if (y >= backY && y < backY + 20) {
       this.toggleSettings();
-      return;
     }
   }
 
@@ -171,44 +180,48 @@ export class MenuScene extends Phaser.Scene {
     this.menuTexts = [];
     this.settingsTexts = [];
     if (!this.showSettings) {
-      const startY = 120;
+      for (const u of this.preview) u.depth = 2;
       this.items.forEach((item, i) => {
-        const y = startY + i * ITEM_H;
+        const y = MENU.y + 8 + i * MENU.itemH;
         this.menuTexts.push(
-          makeText(this, 240, y + 6, item.label, {
+          makeText(this, MENU.x + 26, y + 7, item.label, {
             color: hex(i === this.hover ? C.yellow(0) : C.fg(0)),
           })
-            .setOrigin(0.5)
+            .setOrigin(0, 0)
             .setDepth(6),
         );
       });
-      for (const u of this.preview) u.depth = 2;
     } else {
       for (const u of this.preview) u.depth = 0; // 设置展开时蛇压到面板底下
-    }
-    if (this.showSettings) {
-      const panelY = 108;
-      const rows: { label: string; get: () => string }[] = [
-        { label: "音效", get: () => `${Math.round(settings.sfxVolume * 100)}` },
-        { label: "音乐", get: () => `${Math.round(settings.bgmVolume * 100)}` },
-        { label: "震屏", get: () => (settings.screenShake ? "开" : "关") },
-        { label: "伤害数字", get: () => (settings.damageNumbers ? "开" : "关") },
+      const top = SETTINGS.y + 8;
+      const rows: { label: string; value: () => string; color: number }[] = [
+        { label: "音效", value: () => `${Math.round(settings.sfxVolume * 100)}`, color: C.fgAlt(0) },
+        { label: "音乐", value: () => `${Math.round(settings.bgmVolume * 100)}`, color: C.fgAlt(0) },
+        {
+          label: "震屏",
+          value: () => (settings.screenShake ? "开" : "关"),
+          color: settings.screenShake ? C.green(0) : C.red(0),
+        },
+        {
+          label: "伤害数字",
+          value: () => (settings.damageNumbers ? "开" : "关"),
+          color: settings.damageNumbers ? C.green(0) : C.red(0),
+        },
       ];
       rows.forEach((row, i) => {
-        const y = panelY + 14 + i * 22;
-        this.settingsTexts.push(makeText(this, 140, y, row.label, { color: hex(C.fg(0)) }).setDepth(6));
-        if (i < 2) {
-          // 音量数值显示在条右端
-          this.settingsTexts.push(makeText(this, 316, y, row.get(), { color: hex(C.fgAlt(0)) }).setDepth(6));
-        } else {
-          this.settingsTexts.push(
-            makeText(this, 316, y, row.get(), { color: hex(settingsRowColor(i)) }).setDepth(6),
-          );
-        }
+        const y = top + i * 26;
+        this.settingsTexts.push(
+          makeText(this, SETTINGS.x + 16, y, row.label, { color: hex(C.fg(0)) }).setDepth(6),
+        );
+        this.settingsTexts.push(
+          makeText(this, SETTINGS.sliderX + SETTINGS.sliderW + 8, y, row.value(), {
+            color: hex(row.color),
+          }).setDepth(6),
+        );
       });
       this.settingsTexts.push(
-        makeText(this, 240, panelY + 14 + 4 * 22 + 4, "返 回", { color: hex(C.fgAlt(0)) })
-          .setOrigin(0.5)
+        makeText(this, 240, top + 4 * 26 + 6, "返 回", { color: hex(C.fgAlt(0)) })
+          .setOrigin(0.5, 0)
           .setDepth(6),
       );
     }
@@ -216,9 +229,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildPreview(): void {
-    this.preview = Object.values(CHARACTER_BY_ID).map((def, i) => new Unit(this, def, 240 - i * 14, 190, 1));
+    this.preview = Object.values(CHARACTER_BY_ID).map((def, i) => new Unit(this, def, 240 - i * 14, 225, 1));
     for (const u of this.preview) u.depth = 2;
-    this.previewPath.push({ x: 240, y: 190 });
+    this.previewPath.push({ x: 240, y: 225 });
   }
 
   private updatePreview(dt: number): void {
@@ -229,7 +242,8 @@ export class MenuScene extends Phaser.Scene {
     const dy = this.previewTarget.y - leader.y;
     const d = Math.hypot(dx, dy);
     if (d < 12 || this.previewTimer <= 0) {
-      this.previewTarget = { x: 60 + Math.random() * 360, y: 130 + Math.random() * 110 };
+      // 只在底部条带走,不穿标题与面板
+      this.previewTarget = { x: 50 + Math.random() * 380, y: 200 + Math.random() * 55 };
       this.previewTimer = 2 + Math.random() * 3;
     } else {
       leader.x += (dx / d) * 42 * dt;
@@ -262,7 +276,7 @@ export class MenuScene extends Phaser.Scene {
         Phaser.Input.Keyboard.JustDown(this.keys.ENTER) ||
         Phaser.Input.Keyboard.JustDown(this.keys.SPACE)
       ) {
-        if (this.hover >= 0) this.activate(this.hover);
+        this.activate(this.hover);
       }
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) {
       this.toggleSettings();
@@ -273,36 +287,36 @@ export class MenuScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     if (this.showSettings) {
-      const panelY = 108;
-      g.fillStyle(0x1a1a1a, 0.9);
-      g.fillRoundedRect(120, panelY, 240, 132, 5);
+      g.fillStyle(0x1a1a1a, 0.92);
+      g.fillRoundedRect(SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, 5);
       g.lineStyle(1, C.fgAlt(0), 0.5);
-      g.strokeRoundedRect(120, panelY, 240, 132, 5);
-      // 音量滑条:x 190..310,两行
+      g.strokeRoundedRect(SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, 5);
+      const top = SETTINGS.y + 8;
       for (let i = 0; i < 2; i++) {
-        const y = panelY + 14 + i * 22;
+        const y = top + i * 26;
         g.fillStyle(C.black(2), 1);
-        g.fillRect(190, y + 3, 120, 5);
+        g.fillRect(SETTINGS.sliderX, y + 3, SETTINGS.sliderW, 6);
         const v = i === 0 ? settings.sfxVolume : settings.bgmVolume;
         g.fillStyle(C.green(2), 1);
-        g.fillRect(190, y + 3, 120 * v, 5);
+        g.fillRect(SETTINGS.sliderX, y + 3, SETTINGS.sliderW * v, 6);
       }
+      // 分隔线:开关区与返回之间
+      g.lineStyle(1, C.fgAlt(0), 0.25);
+      g.lineBetween(SETTINGS.x + 14, top + 4 * 26 - 2, SETTINGS.x + SETTINGS.w - 14, top + 4 * 26 - 2);
       return;
     }
-    // 菜单项高亮框
-    const startY = 120;
-    this.items.forEach((_, i) => {
-      if (i !== this.hover) return;
-      const y = startY + i * ITEM_H;
-      g.fillStyle(0x1a1a1a, 0.85);
-      g.fillRect(140, y, 200, ITEM_H - 4);
-      g.lineStyle(1, C.yellow(0), 0.8);
-      g.strokeRect(140, y, 200, ITEM_H - 4);
-    });
+    // 菜单面板
+    const h = this.items.length * MENU.itemH + 8;
+    g.fillStyle(0x1a1a1a, 0.92);
+    g.fillRoundedRect(MENU.x, MENU.y, MENU.w, h, 5);
+    g.lineStyle(1, C.fgAlt(0), 0.5);
+    g.strokeRoundedRect(MENU.x, MENU.y, MENU.w, h, 5);
+    // 选中项:左侧黄色指针三角
+    if (this.hover >= 0 && this.hover < this.items.length) {
+      const iy = MENU.y + 8 + this.hover * MENU.itemH;
+      const cy = iy + MENU.itemH / 2 - 2;
+      g.fillStyle(C.yellow(0), 1);
+      g.fillTriangle(MENU.x + 10, cy - 3, MENU.x + 10, cy + 3, MENU.x + 16, cy);
+    }
   }
-}
-
-function settingsRowColor(i: number): number {
-  if (i === 2) return settings.screenShake ? C.green(0) : C.red(0);
-  return settings.damageNumbers ? C.green(0) : C.red(0);
 }
