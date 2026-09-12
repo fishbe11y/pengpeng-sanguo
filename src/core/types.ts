@@ -33,7 +33,20 @@ export type CharacterId =
   | "jushou"
   | "xushu"
   | "mizhu"
-  | "mifuren";
+  | "mifuren"
+  | "zhouyu"
+  | "jiaxu"
+  | "tadun"
+  | "yuji"
+  | "zuoci"
+  | "chengyu"
+  | "xunyu"
+  | "guanyu"
+  | "huanggai"
+  | "wuguotai"
+  | "zhangxiu"
+  | "zhenmi"
+  | "dianwei";
 
 export type EnemyId =
   | "huangjin"

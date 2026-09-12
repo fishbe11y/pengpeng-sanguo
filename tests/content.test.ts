@@ -17,7 +17,7 @@ describe("三国内容包", () => {
   });
 
   it("开局阵容为前 3 名,且全部武将可被招募", () => {
-    expect(ROSTER.length).toBe(33); // 批量二一(v2.3):原版 54 将,已平移 33
+    expect(ROSTER.length).toBe(46); // 批量二二(v2.4):原版 54 将,已平移 46
     expect(ROSTER[0].name).toBe("关平");
   });
 

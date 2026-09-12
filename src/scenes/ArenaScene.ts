@@ -72,6 +72,8 @@ export class ArenaScene extends Phaser.Scene {
   private pull: { x: number; y: number; t: number } | null = null;
   /** 延时爆点队列(黄月英炸弹/陆逊火山/司马懿内爆,world.delayedBlast) */
   private blasts: { t: number; x: number; y: number; r: number; dmg: number }[] = [];
+  /** 持续毒圈队列(于吉/左慈,world.dotArea):每 0.4s 对圈内敌人结算 */
+  private dots: { x: number; y: number; r: number; dps: number; t: number; tickT: number }[] = [];
   private pullGfx!: Phaser.GameObjects.Graphics;
   private readonly hash = new SpatialHash<Enemy>();
   private readonly path = new PathHistory();
@@ -144,6 +146,7 @@ export class ArenaScene extends Phaser.Scene {
     this.enemyProjectiles = [];
     this.pull = null;
     this.blasts = [];
+    this.dots = [];
     this.spawnQueue = [];
     this.path.clear();
     this.betweenTimer = 2.2;
@@ -190,7 +193,7 @@ export class ArenaScene extends Phaser.Scene {
       enemies: this.enemies,
       fx: this.fx,
       mods: this.mods,
-      spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce, homing) => {
+      spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce, homing, spin) => {
         sfx("shoot");
         // 强弩:弹幕伤害全局倍率(所有世界弹统一入口)
         this.projectiles.push(
@@ -204,6 +207,7 @@ export class ArenaScene extends Phaser.Scene {
             aoe,
             pierce,
             homing,
+            spin,
           }),
         );
       },
@@ -211,6 +215,14 @@ export class ArenaScene extends Phaser.Scene {
       // 延时爆点(黄月英/陆逊/司马懿):到点对圆内敌人结算,方向由圆心外推
       delayedBlast: (x, y, r, dmg, delay) => {
         this.blasts.push({ t: delay, x, y, r, dmg });
+      },
+      // 持续毒圈(于吉/左慈):圈内敌人周期掉血
+      dotArea: (x, y, r, dps, duration) => {
+        this.dots.push({ x, y, r, dps, t: duration, tickT: 0.4 });
+      },
+      // 永久增伤叠层(典韦自损流)
+      empower: (delta) => {
+        this.empowerMult += delta;
       },
       pullAt: (x, y, t) => {
         this.pull = { x, y, t };
@@ -497,6 +509,7 @@ export class ArenaScene extends Phaser.Scene {
     this.stepProjectiles(dt);
     this.stepEnemyProjectiles(dt);
     this.stepBlasts(dt);
+    this.stepDotAreas(dt);
     this.stepPull(dt);
     this.stepSpawns(dt);
     this.fx.step(dt);
@@ -948,8 +961,8 @@ export class ArenaScene extends Phaser.Scene {
     const nx = p.vx / spd + ((target.x - p.x) / Math.sqrt(best) - p.vx / spd) * f;
     const ny = p.vy / spd + ((target.y - p.y) / Math.sqrt(best) - p.vy / spd) * f;
     const nl = Math.hypot(nx, ny) || 1;
-    p.opts.vx = (nx / nl) * spd;
-    p.opts.vy = (ny / nl) * spd;
+    p.vx = (nx / nl) * spd;
+    p.vy = (ny / nl) * spd;
   }
 
   /** 延时爆点:到点对圆内敌人结算,方向由爆心外推 */
@@ -969,6 +982,24 @@ export class ArenaScene extends Phaser.Scene {
       this.fx.burst(b.x, b.y, C.orange(0), 12, 90);
       this.shakeFx(70, 0.004);
     }
+  }
+
+  /** 持续毒圈(于吉/左慈):每 0.4s 一跳,圈内敌人吃 dps×tick */
+  private stepDotAreas(dt: number): void {
+    for (const d of this.dots) {
+      d.t -= dt;
+      d.tickT -= dt;
+      if (d.tickT > 0) continue;
+      d.tickT = 0.4;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if (circleOverlap(d.x, d.y, d.r, e.x, e.y, e.radius)) {
+          this.damageEnemy(e, d.dps * 0.4, 0, 0, 0, { silent: true });
+        }
+      }
+      this.fx.hitCircle(d.x, d.y, d.r, C.purple(0));
+    }
+    this.dots = this.dots.filter((d) => d.t > 0);
   }
 
   private stepEnemyProjectiles(dt: number): void {
@@ -1201,18 +1232,32 @@ export class ArenaScene extends Phaser.Scene {
       // 吃吃吃(v2.1):吃 = 收入,每只 1 金(占位值,平衡期再调)
       this.eaten += 1;
       this.run.gold += 1;
-      // 诅咒死亡(张梁):被诅咒的敌人死亡时爆出 4 枚弹
+      // 诅咒死亡(张梁=爆弹 / 贾诩=虚空爆 / 蹋顿=放虫兵)
       if (e.curseT > 0 && e.curseDmg > 0) {
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2;
-          this.world.spawnProjectile(
-            e.x,
-            e.y,
-            Math.cos(a) * 160,
-            Math.sin(a) * 160,
-            e.curseDmg * 0.6,
-            C.purple(0),
-          );
+        if (e.curseKind === "void") {
+          for (const o of this.enemies) {
+            if (o.alive && circleOverlap(e.x, e.y, 40, o.x, o.y, o.radius)) {
+              this.damageEnemy(o, e.curseDmg * 1.5, 0, 0, 60);
+            }
+          }
+          this.fx.hitCircle(e.x, e.y, 40, C.purple(0));
+          this.fx.burst(e.x, e.y, C.purple(0), 14, 90);
+        } else if (e.curseKind === "critter") {
+          for (let k = 0; k < 2; k++) {
+            this.constructs.push(new Construct(this, "critter", e.x, e.y, e.curseDmg * 0.5, 12));
+          }
+        } else {
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2;
+            this.world.spawnProjectile(
+              e.x,
+              e.y,
+              Math.cos(a) * 160,
+              Math.sin(a) * 160,
+              e.curseDmg * 0.6,
+              C.purple(0),
+            );
+          }
         }
       }
       // 潘凤(Corruptor):击杀敌人时放出虫兵(3★ 2 只)
@@ -1224,6 +1269,14 @@ export class ArenaScene extends Phaser.Scene {
             this.constructs.push(new Construct(this, "critter", e.x, e.y, pu.stats.dmg * 0.5, 12));
           }
         }
+      }
+      // 张绣(Thief):击杀掉金(3★ +2 金)
+      const zx = this.run.party.find((m) => m.id === "zhangxiu");
+      if (zx) {
+        const gold = zx.level >= 3 ? 2 : 1;
+        this.run.gold += gold;
+        this.fx.damageText(e.x, e.y - e.def.radius - 20, `+${gold}金`, hex(C.yellow(0)), 1);
+        this.updateHud();
       }
       const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";

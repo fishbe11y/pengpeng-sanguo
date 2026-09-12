@@ -22,10 +22,15 @@ export interface CombatWorld {
     aoe?: number,
     pierce?: number,
     homing?: boolean,
+    spin?: number,
   ): void;
   dealDamage(target: Enemy, dmg: number, dirX: number, dirY: number, force: number): void;
   /** 延时爆点:delay 秒后在 (x,y) 炸开 r 半径(黄月英炸弹/陆逊火山/司马懿内爆) */
   delayedBlast(x: number, y: number, r: number, dmg: number, delay: number): void;
+  /** 持续毒圈:duration 秒内每 0.4s 对圈内敌人结算 dps×tick(于吉/左慈) */
+  dotArea(x: number, y: number, r: number, dps: number, duration: number): void;
+  /** 全队撞击伤害永久叠层(典韦:自损换增伤) */
+  empower(delta: number): void;
   /** 引力场:t 秒内把周围敌人吸向 (x,y)(司马懿/徐庶,复用 boss puller 机制) */
   pullAt(x: number, y: number, t: number): void;
   /** 部署炮台(姜维;天工道具同款构造体) */
@@ -467,6 +472,141 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
   xushu: () => {},
   // 糜夫人(Priest):无撞击特效 —— 定期治疗/神佑走 HERO_PERIODICS
   mifuren: () => {},
+
+  // ---- 批量二二(v2.4):毒圈/诅咒分支/螺旋弹/自损/经济系 ----
+
+  // 周瑜(Spellblade):螺旋三连穿透火刀(3★ 5 枚)
+  zhouyu: (self, world, ctx) => {
+    const n = self.level === 3 ? 5 : 3;
+    const speed = 150 * world.mods.projSpeedMult;
+    for (let k = 0; k < n; k++) {
+      const a = Math.atan2(ctx.dirY, ctx.dirX) + (k - (n - 1) / 2) * 0.5;
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        self.stats.dmg * 0.9,
+        C.orange(0),
+        undefined,
+        2,
+        undefined,
+        3.2,
+      );
+    }
+  },
+
+  // 贾诩(Bane):诅咒周围敌人,毒爆死亡 —— 毒圈内 AoE ×1.5(3★ ×2)
+  jiaxu: (self, world, ctx) => {
+    for (const e of nearestEnemies(world, ctx.impactX, ctx.impactY, 4)) {
+      e.curseT = Math.max(e.curseT, 6);
+      e.curseDmg = self.stats.dmg * (self.level === 3 ? 2 : 1.5);
+      e.curseKind = "void";
+    }
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, 40, C.purple(0));
+  },
+
+  // 蹋顿(Infestor):诅咒敌人,死亡放出虫兵(3★ 3 只)
+  tadun: (self, world, ctx) => {
+    for (const e of nearestEnemies(world, ctx.impactX, ctx.impactY, self.level === 3 ? 4 : 2)) {
+      e.curseT = Math.max(e.curseT, 6);
+      e.curseDmg = self.stats.dmg;
+      e.curseKind = "critter";
+    }
+  },
+
+  // 于吉(Witch):撞击点持续毒圈 ×1.0/s(3★ 6 秒)
+  yuji: (self, world, ctx) => {
+    world.dotArea(ctx.impactX, ctx.impactY, 30, self.stats.dmg, self.level === 3 ? 6 : 4);
+  },
+
+  // 左慈(Plague Doctor):定期在随机敌人脚下放毒圈 —— 走 HERO_PERIODICS
+  zuoci: () => {},
+
+  // 程昱(Psychic):随机 3 处爆裂 ×1.0(3★ 4 处)
+  chengyu: (self, world, ctx) => {
+    const n = self.level === 3 ? 4 : 3;
+    const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
+    for (let k = 0; k < n && pool.length > 0; k++) {
+      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      aoeAt(world, t.x, t.y, 22, self.stats.dmg);
+    }
+  },
+
+  // 荀彧(Artificer):定期造炮台 —— 走 HERO_PERIODICS
+  xunyu: () => {},
+
+  // 关羽(Highlander):撞击伤害 ×2(3★ ×2.5)+ 撞击点横扫 AoE
+  guanyu: (self, world, ctx) => {
+    aoeAt(world, ctx.impactX, ctx.impactY, ctx.phantomR + 8, self.stats.dmg * 0.5, ctx.dirX, ctx.dirY, 150);
+    world.fx.slash(
+      self.x,
+      self.y,
+      self.x + ctx.dirX * (ctx.phantomR * 2),
+      self.y + ctx.dirY * (ctx.phantomR * 2),
+      C.yellow(0),
+    );
+  },
+
+  // 黄盖(Blade):向视野内每个敌人各射一枚(3★ 伤害 ×1.5)
+  huanggai: (self, world, ctx) => {
+    const mult = self.level === 3 ? 1.5 : 1;
+    const targets = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
+    const speed = 180 * world.mods.projSpeedMult;
+    for (const t of targets) {
+      const a = Math.atan2(t.y - self.y, t.x - self.x);
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        self.stats.dmg * 0.8 * mult,
+        self.def.color,
+      );
+    }
+  },
+
+  // 吴国太(Fairy):撞击治疗全队 0.8×dmg(3★ 1.2×)
+  wuguotai: (self, world, ctx) => {
+    const amount = Math.round(self.stats.dmg * (self.level === 3 ? 1.2 : 0.8) * world.mods.healMult);
+    for (const u of world.units) {
+      if (!u.alive || u.hp >= u.maxHp) continue;
+      u.hp = Math.min(u.maxHp, u.hp + amount);
+      world.fx.hitCircle(u.x, u.y, 8, C.green(0));
+      world.fx.damageText(u.x, u.y - 10, `+${amount}`, "#8bbf40");
+    }
+  },
+
+  // 张绣(Thief):追踪飞刀 5 连 + 击杀掉金(死亡钩子,3★ +2 金)
+  zhangxiu: (self, world, ctx) => {
+    const targets = nearestEnemies(world, ctx.impactX, ctx.impactY, 5);
+    const speed = 180 * world.mods.projSpeedMult;
+    for (const t of targets) {
+      const a = Math.atan2(t.y - self.y, t.x - self.x);
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        self.stats.dmg * 0.6,
+        self.def.color,
+        undefined,
+        undefined,
+        true,
+      );
+    }
+  },
+
+  // 典韦(Flagellant):每次交换自损 4% 上限生命,换全队永久撞伤 +5%(3★ +10%)
+  dianwei: (self, world, ctx) => {
+    const cost = Math.max(1, Math.round(self.maxHp * 0.04));
+    if (self.hp > cost) self.hp -= cost;
+    world.empower(self.level === 3 ? 0.1 : 0.05);
+    world.fx.damageText(self.x, self.y - 10, `-${cost}`, "#e05050", 1);
+  },
+
+  // 甄宓(Merchant):无撞击特效 —— 利息上限光环走 AURAS
+  zhenmi: () => {},
 };
 
 /**
@@ -517,6 +657,23 @@ export const HERO_PERIODICS: Partial<Record<CharacterId, PeriodicDef>> = {
     fire: (self, world, lv) => {
       world.healLowestUnit(self.maxHp * (lv >= 3 ? 0.2 : 0.15));
       if (lv >= 3) world.blessLowestUnit();
+    },
+  },
+  // 左慈(Plague Doctor):定期在随机敌人脚下放毒圈
+  zuoci: {
+    interval: (lv) => (lv >= 3 ? 4 : 5),
+    fire: (self, world) => {
+      const pool = world.enemies.filter((e) => e.alive);
+      if (pool.length === 0) return;
+      const t = pool[Math.floor(Math.random() * pool.length)];
+      world.dotArea(t.x, t.y, 30, self.stats.dmg, 4);
+    },
+  },
+  // 荀彧(Artificer):定期造炮台(原版 Automaton)
+  xunyu: {
+    interval: (lv) => (lv >= 3 ? 4.5 : 6),
+    fire: (self, world) => {
+      world.deployTurret(self.x, self.y, self.stats.dmg * 0.8, 10);
     },
   },
 };

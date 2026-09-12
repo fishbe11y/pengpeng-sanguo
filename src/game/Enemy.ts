@@ -32,9 +32,10 @@ export class Enemy {
   silenceT = 0;
   /** 减速(庞统):移速减半 */
   slowT = 0;
-  /** 诅咒(张梁):死亡时爆出弹幕,curseDmg 为施加者伤害 */
+  /** 诅咒(张梁/贾诩/蹋顿):死亡时按 curseKind 爆发,curseDmg 为施加者伤害 */
   curseT = 0;
   curseDmg = 0;
+  curseKind?: "bomb" | "void" | "critter";
   speedBuffT = 0;
   chargeT = 0;
   chargeCd = 2;

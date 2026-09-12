@@ -331,6 +331,126 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
     lv3Desc: "3★ 附带神佑",
   },
+
+  // ---- 批量二二(v2.4):毒圈/诅咒分支/螺旋弹/自损/经济光环 ----
+  {
+    id: "zhouyu",
+    name: "周瑜",
+    classes: ["strategist"],
+    tier: 4,
+    color: shade(classColor(["strategist"]), -7),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    lv3Desc: "螺旋火刀 5 枚",
+  },
+  {
+    id: "jiaxu",
+    name: "贾诩",
+    classes: ["strategist"],
+    tier: 3,
+    color: mix(classColor(["strategist"]), CLASSES.cavalry.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "毒爆伤害 ×2",
+  },
+  {
+    id: "tadun",
+    name: "蹋顿",
+    classes: ["cavalry"],
+    tier: 3,
+    color: mix(classColor(["cavalry"]), CLASSES.spear.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    lv3Desc: "诅咒死亡放 3 虫兵",
+  },
+  {
+    id: "yuji",
+    name: "于吉",
+    classes: ["healer"],
+    tier: 2,
+    color: mix(classColor(["healer"]), CLASSES.strategist.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "毒圈 6 秒",
+  },
+  {
+    id: "zuoci",
+    name: "左慈",
+    classes: ["strategist"],
+    tier: 3,
+    color: mix(classColor(["strategist"]), CLASSES.healer.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "毒圈每 4 秒",
+  },
+  {
+    id: "chengyu",
+    name: "程昱",
+    classes: ["strategist"],
+    tier: 2,
+    color: shade(classColor(["strategist"]), -8),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "爆裂 3 处",
+  },
+  {
+    id: "xunyu",
+    name: "荀彧",
+    classes: ["strategist"],
+    tier: 3,
+    color: mix(classColor(["strategist"]), CLASSES.archer.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "炮台每 4.5 秒",
+  },
+  {
+    id: "guanyu",
+    name: "关羽",
+    classes: ["spear"],
+    tier: 4,
+    color: shade(classColor(["spear"]), -3),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    ramMult: 2,
+    lv3Desc: "撞击伤害 ×2.5",
+  },
+  {
+    id: "huanggai",
+    name: "黄盖",
+    classes: ["spear"],
+    tier: 4,
+    color: shade(classColor(["spear"]), -4),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    lv3Desc: "齐射伤害 ×1.5",
+  },
+  {
+    id: "wuguotai",
+    name: "吴国太",
+    classes: ["healer"],
+    tier: 4,
+    color: shade(classColor(["healer"]), -3),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "全队治疗 ×1.2",
+  },
+  {
+    id: "zhangxiu",
+    name: "张绣",
+    classes: ["cavalry"],
+    tier: 3,
+    color: shade(classColor(["cavalry"]), -5),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "击杀 +2 金",
+  },
+  {
+    id: "zhenmi",
+    name: "甄宓",
+    classes: ["healer"],
+    tier: 3,
+    color: shade(classColor(["healer"]), -4),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "利息上限 +20",
+  },
+  {
+    id: "dianwei",
+    name: "典韦",
+    classes: ["spear"],
+    tier: 3,
+    color: shade(classColor(["spear"]), -5),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    lv3Desc: "每次叠层 +10%",
+  },
 ];
 
 /**
@@ -346,6 +466,10 @@ export const AURAS: Partial<Record<CharacterId, (m: Mods, level: Star) => void>>
   },
   diaochan: (m, lv) => {
     m.healOnHurtPct += lv >= 3 ? 0.5 : 0.25;
+  },
+  // 甄宓(Merchant):纯经济光环 —— 利息上限提升
+  zhenmi: (m, lv) => {
+    m.interestCapBonus += lv >= 3 ? 20 : 10;
   },
 };
 
