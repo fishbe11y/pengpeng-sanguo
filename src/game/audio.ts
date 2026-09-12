@@ -9,6 +9,7 @@ import { settings } from "../core/settings";
 export type SfxId =
   | "hit"
   | "hitCrit"
+  | "bounce"
   | "shoot"
   | "coin"
   | "starup"
@@ -102,6 +103,10 @@ const RECIPES: Record<SfxId, () => void> = {
   hitCrit: () => {
     noise(0.14, 0.5, 2400);
     tone(700, 110, 0.16, "sawtooth", 0.35);
+  },
+  bounce: () => {
+    noise(0.05, 0.2, 600);
+    tone(160, 60, 0.07, "square", 0.22);
   },
   shoot: () => {
     tone(900, 240, 0.08, "square", 0.16);

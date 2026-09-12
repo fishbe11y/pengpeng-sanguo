@@ -53,6 +53,9 @@ const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(�
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
 const REGEN_PERIOD = 10;
+/** 蛇身弹开力度倍率:接触弹开在 KNOCK_BASE 上加强(占位,平衡期再调);
+ *  只作用于蛇身接触分支,蛇头交换手感不变。1.8 → 黄巾兵弹开约 37→67px */
+const BODY_KNOCK_MULT = 1.8;
 
 interface PendingSpawn {
   t: number;
@@ -712,8 +715,17 @@ export class ArenaScene extends Phaser.Scene {
                 e,
                 -dx / l,
                 -dy / l,
-                knockForce(KNOCK_BASE, e.radius, this.mods.knockDealtMult, e.knockResist),
+                knockForce(
+                  KNOCK_BASE * BODY_KNOCK_MULT,
+                  e.radius,
+                  this.mods.knockDealtMult,
+                  e.knockResist,
+                ),
               );
+              // 弹开反馈:白闪 + 碎屑 + 闷响,让"弹"在混战里可读(不造成伤害)
+              e.hitFlash = 0.12;
+              this.fx.burst(e.x, e.y, e.def.color, 4, 40);
+              sfx("bounce");
             }
           }
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
