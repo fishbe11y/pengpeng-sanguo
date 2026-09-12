@@ -14,6 +14,19 @@ function fitZoom(): number {
   return Math.max(1, Math.floor(Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H)));
 }
 
+// Scale.NONE 下 Phaser 的 setZoom/refresh 不会重排画布样式(实测 zoom 卡在启动值、
+// autoCenter 偏移也不随窗口更新,窗口变小后画布被推出视口产生滚动条)。
+// 缩放与居中全部自己接管:整数倍 + 视口内居中,配合 html/body overflow:hidden 兜底。
+function applyScale(): void {
+  const z = fitZoom();
+  const c = game.canvas;
+  if (!c) return;
+  c.style.width = `${BASE_W * z}px`;
+  c.style.height = `${BASE_H * z}px`;
+  c.style.marginLeft = `${Math.max(0, Math.floor((window.innerWidth - BASE_W * z) / 2))}px`;
+  c.style.marginTop = `${Math.max(0, Math.floor((window.innerHeight - BASE_H * z) / 2))}px`;
+}
+
 // 内部逻辑分辨率 480×270 + 整数像素渲染:SNKRX 的核心风格参数之一
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -25,16 +38,14 @@ const game = new Phaser.Game({
   roundPixels: true,
   scale: {
     mode: Phaser.Scale.NONE,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoCenter: Phaser.Scale.NO_CENTER,
     zoom: fitZoom(),
   },
   scene: [BootScene, MenuScene, ShopScene, ArenaScene],
 });
 
-window.addEventListener("resize", () => {
-  game.scale.setZoom(fitZoom());
-  game.scale.refresh();
-});
+game.events.once("ready", applyScale);
+window.addEventListener("resize", applyScale);
 
 // 验证/调试用途:无头环境下手动泵动主循环
 (window as unknown as Record<string, unknown>).__game = game;
