@@ -12,10 +12,6 @@ export interface PartyMember {
   id: CharacterId;
   /** 星级 1-3;属性倍率 2^(星级-1) */
   level: Star;
-  /** 未合成的 1★ 副本数(凑满 2 个与本体合成 2★) */
-  s1: number;
-  /** 未合成的 2★ 副本数 */
-  s2: number;
 }
 
 export interface RunState {
@@ -58,8 +54,8 @@ export function drawCardId(roster: CharacterDef[], odds: number[], rng: Rng): Ch
 
 export type BuyFailReason = "max" | "units";
 
-/** 购买:新单位受上限限制;同名走合成,不受上限(buy_screen.lua:273-322)。
- *  合成:3 个 1★ = 2★,3 个 2★ = 3★;3★ 满级再买不消费。原地修改 party。 */
+/** 购买:新单位受上限限制;同名重复购买直接升级、不受上限(原版规则,
+ *  buy_screen.lua 买同名即 +1 级:1→2→3 共 3 次 tier 消费;3★ 满级再买不消费)。原地修改 party。 */
 export function applyBuy(
   party: PartyMember[],
   id: CharacterId,
@@ -68,32 +64,18 @@ export function applyBuy(
   const existing = party.find((m) => m.id === id);
   if (!existing) {
     if (party.length >= limit) return { ok: false, reason: "units" };
-    party.push({ id, level: 1, s1: 0, s2: 0 });
+    party.push({ id, level: 1 });
     return { ok: true };
   }
   if (existing.level === 3) return { ok: false, reason: "max" };
-  if (existing.level === 1) {
-    existing.s1 += 1;
-    if (existing.s1 >= 2) {
-      existing.level = 2;
-      existing.s1 -= 2;
-      return { ok: true, leveledUp: true };
-    }
-    return { ok: true };
-  }
-  existing.s2 += 1;
-  if (existing.s2 >= 2) {
-    existing.level = 3;
-    existing.s2 -= 2;
-    return { ok: true, leveledUp: true };
-  }
-  return { ok: true };
+  existing.level = (existing.level + 1) as Star;
+  return { ok: true, leveledUp: true };
 }
 
-/** 卖价:1★=tier、2★=2×tier、3★=6×tier,未合成副本折价(buy_screen.lua:1285-1294) */
+/** 卖价:1★=tier、2★=2×tier、3★=6×tier(buy_screen.lua:1285-1294) */
 export function salePrice(m: PartyMember, tier: number): number {
   const base = m.level === 3 ? 6 : m.level === 2 ? 2 : 1;
-  return base * tier + m.s1 * tier + m.s2 * tier * 2;
+  return base * tier;
 }
 
 /** 利息:每 5 金 1 利,上限 5 + 被动加成(arena.lua:969) */

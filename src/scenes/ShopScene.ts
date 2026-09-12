@@ -401,11 +401,6 @@ export class ShopScene extends Phaser.Scene {
           g.fillRect(dx, dy, 6, 6);
           dx += 8;
         }
-        for (let k = 0; k < owned.s1; k++) {
-          g.lineStyle(1, def.color, 0.9);
-          g.strokeRect(dx, dy, 6, 6);
-          dx += 8;
-        }
       }
     });
   }
@@ -474,7 +469,7 @@ export class ShopScene extends Phaser.Scene {
     } else if (this.passiveText) {
       this.passiveText.setText("");
     }
-    const sig = party.map((m) => `${m.id}:${m.level}:${m.s1}:${m.s2}`).join(",");
+    const sig = party.map((m) => `${m.id}:${m.level}`).join(",");
     if (sig !== this.rowSig) {
       for (const t of this.rowTexts) t.destroy();
       this.rowTexts = party.map(() => makeText(this, 0, 0, "", { color: hex(C.fg(0)) }).setDepth(10));
