@@ -24,7 +24,16 @@ export type CharacterId =
   | "taishici"
   | "liru"
   | "luxun"
-  | "lvbu";
+  | "lvbu"
+  | "mulu"
+  | "shamoke"
+  | "panfeng"
+  | "zhangbao"
+  | "zhangliang"
+  | "jushou"
+  | "xushu"
+  | "mizhu"
+  | "mifuren";
 
 export type EnemyId =
   | "huangjin"

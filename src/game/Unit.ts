@@ -28,6 +28,8 @@ export class Unit {
   showHpT = 0;
   /** 蛇身体术冷却:碰到敌人时造成碰撞伤害的节流 */
   ramCd = 0;
+  /** 神佑(糜夫人 3★):下一次致死伤害免死并回满 */
+  blessing = false;
   isLeader = false;
   private readonly gfx: Phaser.GameObjects.Graphics;
 

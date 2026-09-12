@@ -26,10 +26,16 @@ export interface CombatWorld {
   dealDamage(target: Enemy, dmg: number, dirX: number, dirY: number, force: number): void;
   /** 延时爆点:delay 秒后在 (x,y) 炸开 r 半径(黄月英炸弹/陆逊火山/司马懿内爆) */
   delayedBlast(x: number, y: number, r: number, dmg: number, delay: number): void;
-  /** 引力场:t 秒内把周围敌人吸向 (x,y)(司马懿,复用 boss puller 机制) */
+  /** 引力场:t 秒内把周围敌人吸向 (x,y)(司马懿/徐庶,复用 boss puller 机制) */
   pullAt(x: number, y: number, t: number): void;
   /** 部署炮台(姜维;天工道具同款构造体) */
   deployTurret(x: number, y: number, dmg: number, lifetime: number): void;
+  /** 放出我方虫兵:冲向最近敌人接触造成单发伤害后消散(木鹿/沙摩柯/潘凤) */
+  deployCritter(x: number, y: number, dmg: number, lifetime: number): void;
+  /** 治疗当前血量最低的武将(糜夫人) */
+  healLowestUnit(amount: number): void;
+  /** 给血量最低的武将施加"神佑":下一次致死伤害免死满血(糜夫人 3★) */
+  blessLowestUnit(): void;
 }
 
 /** 一次蛇头交换的上下文:交换本体(伤害/受击/击退)已在判定中结算,特效只做"附加效果" */
@@ -44,6 +50,10 @@ export interface RamContext {
   phantomR: number;
   /** 交换倍率:吞噬 = 1,亏损交换 = ratio;特效伤害/治疗统一乘(v2) */
   mult: number;
+  /** 本次交换是否打出英雄专属暴击(沙摩柯:暴击召唤) */
+  crit?: boolean;
+  /** 小队当前金币(糜竺:金币=伤害) */
+  gold?: number;
 }
 
 export type RamEffect = (self: Unit, world: CombatWorld, ctx: RamContext) => void;
@@ -401,4 +411,112 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 吕布(Assassin):无撞击特效 —— 撞击暴击走 def.ramCrit 交换结算
   lvbu: () => {},
+
+  // ---- 批量二一(v2.3):召唤/诅咒/经济系 ----
+
+  // 沙摩柯(Beastmaster):撞击暴击时放出 2 虫兵(3★ 3 只)
+  shamoke: (self, world, ctx) => {
+    if (!ctx.crit) return;
+    const n = self.level === 3 ? 3 : 2;
+    for (let k = 0; k < n; k++) {
+      world.deployCritter(self.x, self.y, self.stats.dmg * 0.5, 12);
+    }
+  },
+
+  // 张宝(Arcanist):慢速穿透法球(命中后继续穿行 3 名敌人,3★ 5 名)
+  zhangbao: (self, world, ctx) => {
+    const speed = 90 * world.mods.projSpeedMult;
+    world.spawnProjectile(
+      self.x,
+      self.y,
+      ctx.dirX * speed,
+      ctx.dirY * speed,
+      self.stats.dmg * 1.1,
+      self.def.color,
+      undefined,
+      self.level === 3 ? 5 : 3,
+    );
+  },
+
+  // 张梁(Jester):诅咒周围 3 敌(3★ 5),被诅咒者死亡时爆出 4 枚弹
+  zhangliang: (self, world, ctx) => {
+    const n = self.level === 3 ? 5 : 3;
+    for (const e of nearestEnemies(world, ctx.impactX, ctx.impactY, n)) {
+      e.curseT = Math.max(e.curseT, 6);
+      e.curseDmg = self.stats.dmg;
+    }
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, 34, C.purple(0));
+  },
+
+  // 糜竺(Gambler):撞击对随机敌人造成 持有金币×0.3 伤害(3★ ×0.5)
+  mizhu: (self, world, ctx) => {
+    const t = nearestEnemies(world, ctx.impactX, ctx.impactY, 1)[0];
+    if (!t || !ctx.gold) return;
+    const dmg = Math.round(ctx.gold * (self.level === 3 ? 0.5 : 0.3));
+    world.dealDamage(t, Math.max(1, dmg), ctx.dirX, ctx.dirY, 80);
+    world.fx.damageText(t.x, t.y - 20, String(Math.max(1, dmg)), "#ffd94a", 2);
+  },
+
+  // 木鹿大王(Host):无撞击特效 —— 定期放虫兵走 HERO_PERIODICS
+  mulu: () => {},
+  // 潘凤(Corruptor):无撞击特效 —— 击杀召唤挂 damageEnemy 死亡钩子
+  panfeng: () => {},
+  // 沮授(Cryomancer):无撞击特效 —— 周身冰缓走 HERO_PERIODICS
+  jushou: () => {},
+  // 徐庶(Psykino):无撞击特效 —— 定期引力场走 HERO_PERIODICS
+  xushu: () => {},
+  // 糜夫人(Priest):无撞击特效 —— 定期治疗/神佑走 HERO_PERIODICS
+  mifuren: () => {},
+};
+
+/**
+ * 英雄周期动作(不依赖撞击,按各自冷却自动触发):
+ * 木鹿大王(Host 每 2s 生成 Critter)/ 沮授(Cryomancer 周身冰缓)/
+ * 徐庶(Psykino 定期引力聚怪)/ 糜夫人(Priest 定期治疗+神佑)。
+ */
+export interface PeriodicDef {
+  interval: (level: 1 | 2 | 3) => number;
+  fire: (self: Unit, world: CombatWorld, level: 1 | 2 | 3) => void;
+}
+
+export const HERO_PERIODICS: Partial<Record<CharacterId, PeriodicDef>> = {
+  // 木鹿大王(Host):定期放出虫兵(原版每 2s 一只)
+  mulu: {
+    interval: (lv) => (lv >= 3 ? 2 : 2.5),
+    fire: (self, world) => {
+      world.deployCritter(self.x, self.y, self.stats.dmg * 0.5, 12);
+    },
+  },
+  // 沮授(Cryomancer):周身冰缓——附近敌人持续减速
+  jushou: {
+    interval: () => 1,
+    fire: (self, world, lv) => {
+      const r = lv >= 3 ? 55 : 40;
+      for (const e of world.enemies) {
+        if (e.alive && circleOverlap(self.x, self.y, r, e.x, e.y, e.radius)) {
+          e.slowT = Math.max(e.slowT, 1.2);
+        }
+      }
+      world.fx.hitCircle(self.x, self.y, r, C.blue(0));
+    },
+  },
+  // 徐庶(Psykino):定期在敌群质心放引力场(无伤害,聚怪给撞击创造机会)
+  xushu: {
+    interval: (lv) => (lv >= 3 ? 3.5 : 5),
+    fire: (self, world) => {
+      const alive = world.enemies.filter((e) => e.alive);
+      if (alive.length === 0) return;
+      const cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+      const cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+      world.pullAt(cx, cy, 1.2);
+    },
+  },
+  // 糜夫人(Priest):定期治疗最低血武将,3★ 附带神佑(免死满血一次)
+  mifuren: {
+    interval: () => 6,
+    fire: (self, world, lv) => {
+      world.healLowestUnit(self.maxHp * (lv >= 3 ? 0.2 : 0.15));
+      if (lv >= 3) world.blessLowestUnit();
+    },
+  },
 };

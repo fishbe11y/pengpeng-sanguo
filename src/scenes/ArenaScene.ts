@@ -39,7 +39,7 @@ import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { sfx } from "../game/audio";
-import { RAM_EFFECTS } from "../game/behaviors";
+import { HERO_PERIODICS, RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { drawPortrait } from "../game/portrait";
@@ -104,6 +104,8 @@ export class ArenaScene extends Phaser.Scene {
   private hardenT = 0;
   private lastStandApplied = false;
   private punishT = 5;
+  /** 英雄周期动作冷却表(按武将 id) */
+  private periodicT: Record<string, number> = {};
   private lastHeading = 0;
   private turnEmit = 0;
   private strategistCount = 0;
@@ -165,6 +167,7 @@ export class ArenaScene extends Phaser.Scene {
     this.hardenT = 0;
     this.lastStandApplied = false;
     this.punishT = 5;
+    this.periodicT = {};
     this.lastHeading = 0;
     this.turnEmit = 0;
     this.orbAngle = 0;
@@ -215,6 +218,11 @@ export class ArenaScene extends Phaser.Scene {
       deployTurret: (x, y, dmg, lifetime) => {
         this.constructs.push(new Construct(this, "turret", x, y, dmg, lifetime));
       },
+      deployCritter: (x, y, dmg, lifetime) => {
+        this.constructs.push(new Construct(this, "critter", x, y, dmg, lifetime));
+      },
+      healLowestUnit: (amount) => this.healLowest(amount),
+      blessLowestUnit: () => this.blessLowestUnit(),
     };
 
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
@@ -470,6 +478,8 @@ export class ArenaScene extends Phaser.Scene {
       this.punishT = 5;
       this.divinePunishment();
     }
+    // 英雄周期动作(木鹿/沮授/徐庶/糜夫人)
+    this.stepHeroPeriodics(dt);
     this.hash.clear();
     for (const e of this.enemies) {
       if (e.alive) this.hash.insert(e.x, e.y, e);
@@ -595,6 +605,7 @@ export class ArenaScene extends Phaser.Scene {
       e.stunT = Math.max(0, e.stunT - dt);
       e.silenceT = Math.max(0, e.silenceT - dt);
       e.slowT = Math.max(0, e.slowT - dt);
+      e.curseT = Math.max(0, e.curseT - dt);
       if (e.stunT > 0) {
         e.x += e.kx * dt;
         e.y += e.ky * dt;
@@ -1190,6 +1201,30 @@ export class ArenaScene extends Phaser.Scene {
       // 吃吃吃(v2.1):吃 = 收入,每只 1 金(占位值,平衡期再调)
       this.eaten += 1;
       this.run.gold += 1;
+      // 诅咒死亡(张梁):被诅咒的敌人死亡时爆出 4 枚弹
+      if (e.curseT > 0 && e.curseDmg > 0) {
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2;
+          this.world.spawnProjectile(
+            e.x,
+            e.y,
+            Math.cos(a) * 160,
+            Math.sin(a) * 160,
+            e.curseDmg * 0.6,
+            C.purple(0),
+          );
+        }
+      }
+      // 潘凤(Corruptor):击杀敌人时放出虫兵(3★ 2 只)
+      const pf = this.run.party.find((m) => m.id === "panfeng");
+      if (pf) {
+        const pu = this.units.find((x) => x.def.id === "panfeng");
+        if (pu && pu.alive) {
+          for (let k = 0; k < (pf.level >= 3 ? 2 : 1); k++) {
+            this.constructs.push(new Construct(this, "critter", e.x, e.y, pu.stats.dmg * 0.5, 12));
+          }
+        }
+      }
       const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";
       if (!opts?.silent) sfx(boss ? "bossDie" : "death");
@@ -1262,6 +1297,40 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 天罚道具:每 5s 对全体敌人造成 10×谋士数 伤害(原版 player.lua:940-961) */
+  /** 英雄周期动作(木鹿/沮授/徐庶/糜夫人):按各自冷却自动触发,不依赖撞击 */
+  private stepHeroPeriodics(dt: number): void {
+    for (const m of this.run.party) {
+      const def = HERO_PERIODICS[m.id as keyof typeof HERO_PERIODICS];
+      if (!def) continue;
+      const owner = this.units.find((u) => u.def.id === m.id);
+      if (!owner || !owner.alive) continue;
+      const key = m.id;
+      this.periodicT[key] = (this.periodicT[key] ?? def.interval(m.level as 1 | 2 | 3)) - dt;
+      if (this.periodicT[key] <= 0) {
+        this.periodicT[key] = def.interval(m.level as 1 | 2 | 3);
+        def.fire(owner, this.world, m.level as 1 | 2 | 3);
+      }
+    }
+  }
+
+  /** 神佑(糜夫人 3★):给血量比例最低的武将挂免死标记 */
+  private blessLowestUnit(): void {
+    let target: Unit | null = null;
+    let best = Number.POSITIVE_INFINITY;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      const r = u.hp / u.maxHp;
+      if (r < best) {
+        best = r;
+        target = u;
+      }
+    }
+    if (target) {
+      target.blessing = true;
+      this.fx.hitCircle(target.x, target.y, 10, C.yellow(0));
+    }
+  }
+
   private divinePunishment(): void {
     if (!hasPassive(this.run, "divine_punishment") || this.strategistCount === 0) return;
     const targets = this.enemies.filter((e) => e.alive);
@@ -1278,6 +1347,15 @@ export class ArenaScene extends Phaser.Scene {
     // 硬化:武将阵亡后 3 秒减伤窗口(原版 +150% defense 的减伤折算)
     const harden = this.hardenT > 0 ? 0.4 : 1;
     const amount = Math.max(1, Math.round(dmg * this.mods.incomingDmgMult * harden));
+    // 神佑(糜夫人 3★):下一次致死伤害免死并回满
+    if (u.blessing && amount >= u.hp) {
+      u.blessing = false;
+      u.hp = u.maxHp;
+      u.hitFlash = 0.12;
+      this.fx.damageText(u.x, u.y - 12, "神佑!", hex(C.yellow(0)), 2);
+      sfx("heal");
+      return;
+    }
     u.hp -= amount;
     u.hitFlash = 0.12;
     u.showHpT = 2;
@@ -1419,7 +1497,7 @@ export class ArenaScene extends Phaser.Scene {
     // 每次碰撞都轮换(v2.1 试玩反馈):可以不断连撞;不走位硬撞大怪 = 队伍轮着承伤
     this.rotatedThisStep = true;
     // 撞击特效:每次交换都触发,亏损 ×ratio(华佗治疗同规则,见设计稿"统一底层")
-    this.triggerRamEffect(head, e, hitX, hitY, impactR, ex.win ? 1 : ex.ratio);
+    this.triggerRamEffect(head, e, hitX, hitY, impactR, ex.win ? 1 : ex.ratio, heroCrit);
     // 死士:吞噬撞击放出自爆体,从撞击点冲向下一个目标
     if (ex.win && this.mods.bombCountPerRam > 0) {
       for (let k = 0; k < this.mods.bombCountPerRam; k++) {
@@ -1439,6 +1517,7 @@ export class ArenaScene extends Phaser.Scene {
     dirY: number,
     impactR: number,
     mult = 1,
+    crit = false,
   ): void {
     RAM_EFFECTS[head.def.id](head, this.world, {
       dirX,
@@ -1447,6 +1526,8 @@ export class ArenaScene extends Phaser.Scene {
       impactY: e.y,
       phantomR: impactR,
       mult,
+      crit,
+      gold: this.run.gold,
     });
   }
 
