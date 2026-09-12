@@ -79,7 +79,9 @@
 **系统层(小而值得):**
 5. 战斗内暂停菜单(原版 ESC:继续 / 回主菜单);手柄在菜单/商店的导航
 6. ~~商店卡锁定~~ ✅ 已完成(原版 locked_state:免费锁整排 3 张,跨轮次保留——攒钱买高价卡的窗口;重掷不保留、照常全换,锁定标记仍在 → 新卡成为新锁定对象。RunState 加 shopLocked/lockedCards,商店 L 键/按钮切换,回商店走 create 恢复分支)
-7. 敌方弹幕误伤敌人 50%(enemies.lua:1097)——挤压战局的小调味
+7. ~~敌方弹幕误伤敌人 50%~~ ✅ 已完成(原版 enemies.lua:1097 `source=='shooter'` 限定:
+   仅射手精英的弹幕命中其他敌人造成 50% 伤害并消失,静默无击退;boss 弹幕/精英死亡环不误伤。
+   EnemyProjectile 加 source 标记,stepEnemyProjectiles 走 SpatialHash 判定)
 8. def 减伤属性(原版职业乘数含 def,减伤公式 100/(100+def));我们用 incomingDmgMult 近似,职业表里 def 被省略
 9. ~~碰撞 v3:边沿触发 + 球-球弹性基础规则~~ ✅ 已完成(2026-09-13 拍板,设计稿 design-contact-v3.md:
    接触结算从 attackCd 0.8s/ramCd 0.5s 定时节拍改为"没贴→贴上"边沿触发,弹不开的大个靠

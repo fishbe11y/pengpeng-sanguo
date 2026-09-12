@@ -768,6 +768,7 @@ export class ArenaScene extends Phaser.Scene {
                 (e.lookX * ca - e.lookY * sa) * 150,
                 (e.lookX * sa + e.lookY * ca) * 150,
                 e.dmg,
+                e,
               );
             }
           }
@@ -1093,6 +1094,21 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       }
+      // 射手弹幕误伤敌人 50%(原版 enemies.lua:1097,source=='shooter' 限定;
+      // boss/死亡环弹幕不误伤)。弹消失,伤害静默、不击退(原版 other:hit 无 knock)
+      if (!p.dead && p.source) {
+        for (const o of this.hash.query(p.x, p.y, p.radius + 20)) {
+          if (!o.alive || o === p.source) continue;
+          if (circleOverlap(p.x, p.y, p.radius, o.x, o.y, o.radius)) {
+            const dx = o.x - p.x;
+            const dy = o.y - p.y;
+            const d = Math.hypot(dx, dy) || 1;
+            this.damageEnemy(o, p.dmg / 2, dx / d, dy / d, 0, { silent: true });
+            p.dead = true;
+            break;
+          }
+        }
+      }
       if (!p.dead && (p.x < MARGIN || p.x > 480 - MARGIN || p.y < MARGIN || p.y > 270 - MARGIN)) {
         p.dead = true;
       }
@@ -1121,9 +1137,16 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private spawnEnemyProjectile(x: number, y: number, vx: number, vy: number, dmg: number): void {
+  private spawnEnemyProjectile(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    dmg: number,
+    source?: Enemy,
+  ): void {
     sfx("shoot");
-    this.enemyProjectiles.push(new EnemyProjectile(this, x, y, vx, vy, dmg, C.yellow2(0)));
+    this.enemyProjectiles.push(new EnemyProjectile(this, x, y, vx, vy, dmg, C.yellow2(0), source));
   }
 
   /** randomizer 终局 boss:每 6s 随机 爆炸/召唤/力场/加速(原版 enemies.lua:116-140,爆炸改指向玩家) */

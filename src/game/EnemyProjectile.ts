@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
+import type { Enemy } from "./Enemy";
 
 /** 敌方弹幕:直线飞行,碰到武将造成伤害并消失 */
 export class EnemyProjectile {
@@ -20,6 +21,8 @@ export class EnemyProjectile {
     readonly vy: number,
     dmg: number,
     private readonly color: number,
+    /** 弹源敌人:仅射手精英的弹幕命中其他敌人时造成 50% 误伤(原版 enemies.lua:1097) */
+    readonly source?: Enemy,
   ) {
     this.x = x;
     this.y = y;
