@@ -23,7 +23,7 @@ import { type Mods, baseMods } from "../core/mods";
 import { PHANTOM_BASE, canEngulf, newPhantom, phantomCap, phantomMult, updatePhantom } from "../core/ram";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
-import { settings } from "../core/settings";
+import { saveSettings, settings } from "../core/settings";
 import type { CharacterDef, EnemyDef } from "../core/types";
 import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
@@ -85,6 +85,9 @@ export class ArenaScene extends Phaser.Scene {
   /** 虚影:蛇头的攻击判定圈,随移动蓄力 */
   private phantom = newPhantom();
   private rotatedThisStep = false;
+  private paused = false;
+  private pauseGfx!: Phaser.GameObjects.Graphics;
+  private pauseTexts: Phaser.GameObjects.Text[] = [];
   private phantomGfx!: Phaser.GameObjects.Graphics;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private hudWave!: Phaser.GameObjects.Text;
@@ -128,6 +131,8 @@ export class ArenaScene extends Phaser.Scene {
     this.empowerMult = 1;
     this.phantom = newPhantom();
     this.rotatedThisStep = false;
+    this.paused = false;
+    this.pauseTexts = [];
     this.choiceTexts = [];
 
     this.drawBackground();
@@ -146,6 +151,10 @@ export class ArenaScene extends Phaser.Scene {
     };
 
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (this.paused) {
+        this.handlePauseClick(p.x, p.y);
+        return;
+      }
       if (!this.choosing || !p.leftButtonDown()) return;
       this.choices.forEach((_, i) => {
         if (Math.abs(p.x - (75 + i * 110)) < 50 && p.y > 100 && p.y < 174) this.pickPassive(i);
@@ -153,7 +162,7 @@ export class ArenaScene extends Phaser.Scene {
     });
     const kb = this.input.keyboard;
     if (kb) {
-      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R,ONE,TWO,THREE,FOUR") as Record<
+      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R,ONE,TWO,THREE,FOUR,ESC,P") as Record<
         string,
         Phaser.Input.Keyboard.Key
       >;
@@ -177,6 +186,7 @@ export class ArenaScene extends Phaser.Scene {
     this.synSig = "";
     this.synTexts = [];
     this.choiceGfx = this.add.graphics().setDepth(30).setVisible(false);
+    this.pauseGfx = this.add.graphics().setDepth(30);
     this.pullGfx = this.add.graphics().setDepth(1);
     // 开场 3-2-1 倒计时,结束后才刷第一波(对齐原作每关开场)
     for (let i = 0; i < 3; i++) {
@@ -189,7 +199,7 @@ export class ArenaScene extends Phaser.Scene {
         this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
       });
     }
-    makeText(this, 474, 264, "WASD/方向键/左摇杆 移动", { color: hex(C.fgAlt(0)) })
+    makeText(this, 474, 264, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)) })
       .setOrigin(1, 1)
       .setDepth(10)
       .setAlpha(0.55);
@@ -199,6 +209,16 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    // 暂停开关:选牌/结算/全灭时不允许
+    if (
+      !this.choosing &&
+      !this.gameOver &&
+      !this.clearing &&
+      (Phaser.Input.Keyboard.JustDown(this.keys.ESC) || Phaser.Input.Keyboard.JustDown(this.keys.P))
+    ) {
+      this.togglePause();
+    }
+    this.drawPause();
     if (this.gameOver) {
       // 全灭后 R:清档重开,回到商店(对应原作死亡回主菜单重开)
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
@@ -322,6 +342,7 @@ export class ArenaScene extends Phaser.Scene {
       this.fx.step(dt);
       return;
     }
+    if (this.paused) return; // 暂停:全场冻结
     if (this.choosing) {
       this.fx.step(dt);
       return;
@@ -908,6 +929,98 @@ export class ArenaScene extends Phaser.Scene {
       impactY: e.y,
       phantomR: impactR,
     });
+  }
+
+  /** 暂停浮层(原版 ESC 暂停,main.lua:1844-1862):继续 / 快捷开关 / 回主菜单 */
+  private togglePause(): void {
+    sfx("ui");
+    this.paused = !this.paused;
+    this.rebuildPause();
+  }
+
+  private rebuildPause(): void {
+    for (const t of this.pauseTexts) t.destroy();
+    this.pauseTexts = [];
+    this.drawPause();
+    if (!this.paused) return;
+    this.pauseTexts.push(
+      makeText(this, 240, 100, "已 暂 停", { color: hex(C.fg(0)) })
+        .setOrigin(0.5)
+        .setScale(2)
+        .setDepth(31),
+    );
+    const rows: { label: string; value: string; color: number; y: number }[] = [
+      {
+        label: "震屏",
+        value: settings.screenShake ? "开" : "关",
+        color: settings.screenShake ? C.green(0) : C.red(0),
+        y: 140,
+      },
+      {
+        label: "伤害数字",
+        value: settings.damageNumbers ? "开" : "关",
+        color: settings.damageNumbers ? C.green(0) : C.red(0),
+        y: 160,
+      },
+    ];
+    for (const row of rows) {
+      this.pauseTexts.push(makeText(this, 130, row.y, row.label, { color: hex(C.fg(0)) }).setDepth(31));
+      this.pauseTexts.push(
+        makeText(this, 330, row.y, row.value, { color: hex(row.color) })
+          .setOrigin(1, 0)
+          .setDepth(31),
+      );
+    }
+    this.pauseTexts.push(
+      makeText(this, 240, 190, "继 续 [ESC]", { color: hex(C.yellow(0)) })
+        .setOrigin(0.5)
+        .setDepth(31),
+    );
+    this.pauseTexts.push(
+      makeText(this, 240, 210, "回主菜单", { color: hex(C.fgAlt(0)) })
+        .setOrigin(0.5)
+        .setDepth(31),
+    );
+  }
+
+  private drawPause(): void {
+    const g = this.pauseGfx;
+    g.clear();
+    if (!this.paused) return;
+    g.fillStyle(0x1a1a1a, 0.85);
+    g.fillRect(0, 0, 480, 270);
+    g.lineStyle(1, C.fgAlt(0), 0.5);
+    g.strokeRect(110, 84, 260, 150);
+    // 两个快捷开关的可点区域下划线
+    g.lineStyle(1, C.fgAlt(0), 0.3);
+    g.lineBetween(130, 152, 330, 152);
+    g.lineBetween(130, 172, 330, 172);
+  }
+
+  private handlePauseClick(x: number, y: number): void {
+    const inPanel = x >= 110 && x <= 370;
+    if (inPanel && y >= 134 && y <= 152) {
+      settings.screenShake = !settings.screenShake;
+      saveSettings();
+      sfx("ui");
+      this.rebuildPause();
+      return;
+    }
+    if (inPanel && y >= 154 && y <= 172) {
+      settings.damageNumbers = !settings.damageNumbers;
+      saveSettings();
+      sfx("ui");
+      this.rebuildPause();
+      return;
+    }
+    if (x >= 180 && x <= 300 && y >= 202 && y <= 226) {
+      this.paused = false;
+      this.pauseGfx.clear();
+      for (const t of this.pauseTexts) t.destroy();
+      this.pauseTexts = [];
+      webPlatform.saveRun(this.run);
+      circleTransition(this, 240, 135, () => this.scene.start("menu"));
+    }
   }
 
   /** 虚影渲染:蛇头周围的半透明判定圈,只在蓄力后可见 */
