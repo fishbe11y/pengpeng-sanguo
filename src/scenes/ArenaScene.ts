@@ -56,6 +56,10 @@ const REGEN_PERIOD = 10;
 /** 蛇身弹开力度倍率:接触弹开在 KNOCK_BASE 上加强(占位,平衡期再调);
  *  只作用于蛇身接触分支,蛇头交换手感不变。1.8 → 黄巾兵弹开约 37→67px */
 const BODY_KNOCK_MULT = 1.8;
+/** v3 接触模型:持续接触(弹不开的大个/boss 贴着不走)多久再武装结算一次 */
+const CONTACT_REARM = 1;
+/** v3 球-球弹性:敌-敌法线动量交换的恢复系数(1 = 完全弹性;占位,太散可调低) */
+const BALL_ELASTIC = 0.8;
 
 interface PendingSpawn {
   t: number;
@@ -695,22 +699,24 @@ export class ArenaScene extends Phaser.Scene {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
         }
-        if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius)) {
-          if (target.isLeader) {
-            // 蛇头(v2):受击由交换公式承担,不吃平伤 tick;
-            // ramCd 未好时 attackCd 保持待发,冷却一结束立即结算
-            if (e.attackCd <= 0 && target.ramCd <= 0) {
-              e.attackCd = 0.8;
-              this.resolveHeadExchange(target, e, -dx / l, -dy / l);
-            }
-          } else {
-            // 蛇身:0.8s 平伤一跳(头槌冲锋中 ×2)+ 节流弹开,不造成伤害
-            if (e.attackCd <= 0) {
-              e.attackCd = 0.8;
+        const contact = circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius);
+        if (contact) {
+          // v3 接触模型(docs/design-contact-v3.md):边沿触发 + 持续接触 1s 再武装。
+          // 弹得动的小怪被弹离后边沿自动重置(一触一结,无定时间隔);
+          // 弹不动的 boss/精英靠再武装保持磨血节奏。attackCd 不再参与接触结算。
+          e.contactT += dt;
+          const settle = !e.touching || e.contactT >= CONTACT_REARM;
+          if (settle) {
+            if (target.isLeader) {
+              // 蛇头:受击由交换公式承担;ramCd 收招期保持待发,一结束立即结算
+              if (target.ramCd <= 0) {
+                e.contactT = 0;
+                this.resolveHeadExchange(target, e, -dx / l, -dy / l);
+              }
+            } else {
+              // 蛇身:一触一结 = 平伤一跳(头槌冲锋中 ×2)+ 弹开,不反击伤害
+              e.contactT = 0;
               this.damageUnit(target, e.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
-            }
-            if (target.ramCd <= 0) {
-              target.ramCd = 0.5;
               knock(
                 e,
                 -dx / l,
@@ -722,7 +728,7 @@ export class ArenaScene extends Phaser.Scene {
                   e.knockResist,
                 ),
               );
-              // 弹开反馈:白闪 + 碎屑 + 闷响,让"弹"在混战里可读(不造成伤害)
+              // 弹开反馈:白闪 + 碎屑 + 闷响,让"弹"在混战里可读
               e.hitFlash = 0.12;
               this.fx.burst(e.x, e.y, e.def.color, 4, 40);
               sfx("bounce");
@@ -799,6 +805,9 @@ export class ArenaScene extends Phaser.Scene {
             }
           }
         }
+        // 边沿状态收尾:脱离接触即重置,下帧重新武装
+        e.touching = contact;
+        if (!contact) e.contactT = 0;
       }
       // 蛇身推挤:任何一节蛇身贴着敌人都会把它顶开,蛇能"犁"开人群
       // (原作为 box2d 持续碰撞,玩家碰敌人即互相推)
@@ -830,7 +839,8 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       }
-      // 同伴分离:查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨
+      // 同伴分离 + 弹性动量交换(v3:碰撞是所有小球的基础规则,敌群不堆积)。
+      // 查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨
       for (const o of this.hash.query(e.x, e.y, e.radius + 16)) {
         if (o === e || !o.alive) continue;
         const dx = e.x - o.x;
@@ -841,6 +851,20 @@ export class ArenaScene extends Phaser.Scene {
           const push = ((min - d) / d) * 0.35;
           e.x += dx * push;
           e.y += dy * push;
+          // 法线动量交换:互相接近才结算(质量 ∝ 半径²,恢复系数 BALL_ELASTIC)。
+          // 弹开的球撞进敌群会连锁撞开;追击移速不参与交换(引导模型),由分离防重叠
+          const nx = dx / d;
+          const ny = dy / d;
+          const vn = (e.kx - o.kx) * nx + (e.ky - o.ky) * ny;
+          if (vn < 0) {
+            const me = e.radius * e.radius;
+            const mo = o.radius * o.radius;
+            const j = (-(1 + BALL_ELASTIC) * vn) / (1 / me + 1 / mo);
+            e.kx += (nx * j) / me;
+            e.ky += (ny * j) / me;
+            o.kx -= (nx * j) / mo;
+            o.ky -= (ny * j) / mo;
+          }
         }
       }
       // 撞墙后果:wallSlam 标记(张飞/马超)吃 3 倍;道具系对高速被推的敌人生效
