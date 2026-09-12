@@ -49,6 +49,15 @@ export function maxWavesFor(level: number): number {
   return MAX_WAVES[(level - 1) % LEVELS_PER_LOOP];
 }
 
+/**
+ * 时限制每关时长(秒):v2.1"吃吃吃"轮次(Brotato 式连续刷怪)的占位数值。
+ * base = 30 + 6/关(cap 90),boss 关 ×1.5;平衡期再调。
+ */
+export function roundTimeFor(level: number): number {
+  const base = Math.min(30 + (level - 1) * 6, 90);
+  return isBossLevel(level) ? Math.round(base * 1.5) : base;
+}
+
 export function goldGainedFor(level: number): [number, number] {
   return GOLD_GAINED[(level - 1) % LEVELS_PER_LOOP];
 }

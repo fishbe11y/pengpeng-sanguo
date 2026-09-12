@@ -65,8 +65,10 @@ export class Enemy {
     this.gfx = scene.add.graphics().setDepth(2);
   }
 
+  /** 碰撞半径:boss 会呼吸(±9%,周期约 3s)——判定随之涨缩,玩家需按时机切入 */
   get radius(): number {
-    return this.def.radius;
+    if (this.def.id !== "huangjinBoss") return this.def.radius;
+    return this.def.radius * (1 + 0.09 * Math.sin(this.animT * 2.1));
   }
 
   get alive(): boolean {
@@ -84,7 +86,7 @@ export class Enemy {
     g.clear();
     const flash = this.hitFlash > 0;
     const charging = this.windupT > 0 || this.chargeT > 0;
-    const r = this.def.radius * (1 + 0.06 * Math.sin(this.animT * 6));
+    const r = this.radius * (1 + 0.03 * Math.sin(this.animT * 6));
     // 双层软影子(接地感)
     g.fillStyle(0x000000, 0.14);
     g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 2, r * 2.1, 4);

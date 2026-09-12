@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROSTER } from "../src/content/sanguo/characters";
 import { CLASSES } from "../src/content/sanguo/classes";
 import { ELITES, ENEMIES } from "../src/content/sanguo/enemies";
-import { statScale } from "../src/content/sanguo/tables";
+import { statScale, roundTimeFor } from "../src/content/sanguo/tables";
 import { RAM_EFFECTS } from "../src/game/behaviors";
 
 describe("三国内容包", () => {
@@ -32,8 +32,15 @@ describe("三国内容包", () => {
   });
 
   it("敌人定义完整", () => {
-    expect(ENEMIES.huangjin.gold).toBe(0); // 战斗内不掉金,经济靠过关结算
+    expect(ENEMIES.huangjin.gold).toBe(0); // 掉落物字段未启用;吃怪收入走 ArenaScene 每杀 +1(v2.1)
     expect(ENEMIES.huangjinElite.hp).toBeGreaterThan(ENEMIES.huangjin.hp);
     expect(ELITES.length).toBe(6);
+  });
+
+  it("时限轮次(v2.1):30s + 6s/关,cap 90,boss 关 ×1.5", () => {
+    expect(roundTimeFor(1)).toBe(30);
+    expect(roundTimeFor(6)).toBe(90); // (30+30)×1.5,boss 关
+    expect(roundTimeFor(12)).toBe(135); // base 90(cap)×1.5,boss 关
+    expect(roundTimeFor(13)).toBe(90); // 非 boss 封顶
   });
 });

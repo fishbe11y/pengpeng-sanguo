@@ -13,7 +13,7 @@ import {
   LEVELS_PER_LOOP,
   goldGainedFor,
   isBossLevel,
-  maxWavesFor,
+  roundTimeFor,
   statScale,
 } from "../content/sanguo/tables";
 import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
@@ -75,8 +75,12 @@ export class ArenaScene extends Phaser.Scene {
   private readonly rng = new Rng();
   private fx!: FxLayer;
   private world!: CombatWorld;
-  private wave = 0;
-  private betweenTimer = 2.2; // 首波等待 3-2-1 倒计时
+  private betweenTimer = 2.2; // 开局 3-2-1 倒计时(期间不计时不刷怪)
+  /** v2.1 吃吃吃轮次:本关时限 / 剩余 / 刷怪计时 / 已吃数 */
+  private roundTotal = 30;
+  private roundT = 30;
+  private spawnT = 0;
+  private eaten = 0;
   private spawnQueue: PendingSpawn[] = [];
   private gameOver = false;
   private clearing = false;
@@ -136,8 +140,11 @@ export class ArenaScene extends Phaser.Scene {
     this.pull = null;
     this.spawnQueue = [];
     this.path.clear();
-    this.wave = 0;
     this.betweenTimer = 2.2;
+    this.roundTotal = roundTimeFor(this.run.level);
+    this.roundT = this.roundTotal;
+    this.spawnT = 0;
+    this.eaten = 0;
     this.gameOver = false;
     this.clearing = false;
     this.choosing = false;
@@ -240,6 +247,14 @@ export class ArenaScene extends Phaser.Scene {
       .setDepth(10)
       .setAlpha(0.55);
     this.message(`第 ${this.run.level} 关${isBossLevel(this.run.level) ? " · 头目" : ""}`, hex(C.fg(0)));
+    if (isBossLevel(this.run.level)) {
+      // boss 关:开场刷放大头目(呼吸碰撞盒,按时机切入),时限内小怪持续供应
+      const t0 = this.betweenTimer + SPAWN_WARN;
+      this.spawnQueue.push({ t: t0, def: ENEMIES.huangjinBoss, x: 240, y: 104 });
+      this.fx.spawnMarker(240, 104, t0);
+      this.message("黄巾渠帅 出阵", hex(C.red(0)), 54);
+      sfx("bossSpawn");
+    }
     this.updateHud();
     circleReveal(this, 240, 135);
   }
@@ -487,6 +502,14 @@ export class ArenaScene extends Phaser.Scene {
       this.wallCd = 0.5;
       leader.hitFlash = 0.3;
       this.shakeFx(60, 0.003);
+      // 台球擦杆(v2.1):带蓄力撞墙 = 浪费一杆,吃自身攻击伤害 + 清零 + 轮换;
+      // 等大(未蓄)滑墙是撤退手段,不罚
+      if (this.phantom.r > PHANTOM_BASE + 0.5) {
+        this.phantom.r = PHANTOM_BASE;
+        this.damageUnit(leader, leader.stats.dmg, 0, 0);
+        this.rotatedThisStep = true;
+        sfx("hit");
+      }
     }
     this.path.push({ x: leader.x, y: leader.y });
     // 回旋道具:蛇头转向时按速率发射刺弹(原版 ouroboros_technique_r)
@@ -514,11 +537,12 @@ export class ArenaScene extends Phaser.Scene {
     } else {
       this.turnEmit = 0;
     }
-    // 虚影蓄力:移动即蓄、方向无关,碰撞清零(v2)
+    // 虚影蓄力:移动即蓄、方向无关,碰撞清零(v2);
+    // 击退漂移不算蓄力(v2.1:与击退解耦,"受击蓄力"留作技能位)
     updatePhantom(
       this.phantom,
       dt,
-      { moving: speed > 20, speed },
+      { moving: il > 0 && speed > 20, speed },
       leader.stats.attackSpeed,
       leader.stats.range,
     );
@@ -994,46 +1018,56 @@ export class ArenaScene extends Phaser.Scene {
       this.enemies.push(enemy);
       this.fx.burst(s.x, s.y, s.def.color, 6, 50);
     }
-    if (this.enemies.length === 0 && this.spawnQueue.length === 0 && !this.clearing) {
-      const maxWaves = maxWavesFor(this.run.level);
-      if (this.wave >= maxWaves) {
-        this.levelClear();
-        return;
-      }
+    if (this.clearing) return;
+    if (this.betweenTimer > 0) {
       this.betweenTimer -= dt;
-      if (this.betweenTimer <= 0) this.startWave();
+      return;
     }
+    // v2.1 吃吃吃:时限倒数 + 连续刷怪(不设波次,看时限内能吃多少)
+    this.roundT -= dt;
+    this.updateHud();
+    if (this.roundT <= 0) {
+      this.endRound();
+      return;
+    }
+    this.spawnT -= dt;
+    if (this.spawnT > 0) return;
+    if (this.enemies.filter((e) => e.alive).length >= 70) {
+      this.spawnT = 0.5; // 场面封顶(原作同款上限),稍后再刷
+      return;
+    }
+    this.spawnT = this.spawnInterval();
+    this.spawnOne();
   }
 
-  private startWave(): void {
-    this.wave++;
-    this.updateHud();
-    this.message(`第 ${this.wave} 波`, hex(C.fg(0)));
-    // boss 关(每 6 关):首波在场地中央刷放大头目(完整 boss 行为见 Stage 3)
-    if (this.wave === 1 && isBossLevel(this.run.level)) {
-      this.spawnQueue.push({ t: SPAWN_WARN, def: ENEMIES.huangjinBoss, x: 240, y: 104 });
-      this.fx.spawnMarker(240, 104, SPAWN_WARN);
-      this.message("黄巾渠帅 出阵", hex(C.red(0)), 54);
-      sfx("bossSpawn");
-    }
-    const count = Math.min(8 + (this.wave - 1) * 2, 70);
-    const leader = this.units[0];
-    // 精英变体:按关卡解锁,每波最多 3 只
+  /** 刷怪间隔:随轮次进度从 1.4s 加速到 0.45s;boss 关压力减半 */
+  private spawnInterval(): number {
+    const p = 1 - this.roundT / this.roundTotal;
+    const t = 1.4 - 0.95 * p;
+    return isBossLevel(this.run.level) ? t * 2 : t;
+  }
+
+  /** 连续刷一只;精英只在轮次后半段混入(v2.1:慢慢开始刷稍大的精英怪) */
+  private spawnOne(): void {
+    const p = 1 - this.roundT / this.roundTotal;
     const unlocked = ELITES.filter((d) => d.unlockLevel <= this.run.level);
-    const eliteChance = Math.min(0.04 + this.run.level * 0.012, 0.2);
-    let eliteCount = 0;
-    for (let i = 0; i < count; i++) {
-      let def: EnemyDef = ENEMIES.huangjin;
-      if (eliteCount < 3 && unlocked.length > 0 && this.rng.bool(eliteChance)) {
-        def = this.rng.pick(unlocked);
-        eliteCount++;
-      }
-      const pos = this.findSpawnPos(leader);
-      const t = SPAWN_WARN + i * 0.08;
-      this.spawnQueue.push({ t, def, x: pos.x, y: pos.y });
-      this.fx.spawnMarker(pos.x, pos.y, t);
+    const eliteChance = p < 0.5 ? 0 : Math.min(0.04 + this.run.level * 0.012, 0.2);
+    let def: EnemyDef = ENEMIES.huangjin;
+    if (unlocked.length > 0 && this.rng.bool(eliteChance)) def = this.rng.pick(unlocked);
+    const pos = this.findSpawnPos(this.units[0]);
+    this.spawnQueue.push({ t: SPAWN_WARN, def, x: pos.x, y: pos.y });
+    this.fx.spawnMarker(pos.x, pos.y, SPAWN_WARN);
+  }
+
+  /** 时限到:余敌溃散(不计击杀不落金),进结算 */
+  private endRound(): void {
+    this.spawnQueue = [];
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      e.dead = true;
+      this.fx.burst(e.x, e.y, e.def.color, 5, 40);
     }
-    this.betweenTimer = 1;
+    this.levelClear();
   }
 
   private findSpawnPos(leader: Unit | undefined): { x: number; y: number } {
@@ -1099,6 +1133,9 @@ export class ArenaScene extends Phaser.Scene {
     }
     if (e.hp <= 0) {
       e.dead = true;
+      // 吃吃吃(v2.1):吃 = 收入,每只 1 金(占位值,平衡期再调)
+      this.eaten += 1;
+      this.run.gold += 1;
       const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";
       if (!opts?.silent) sfx(boss ? "bossDie" : "death");
@@ -1274,8 +1311,8 @@ export class ArenaScene extends Phaser.Scene {
   /**
    * v2 连续交换(design-collision-v2.md §1):蛇头接触敌人的一次完整判定。
    * (hitX, hitY) = 蛇头指向敌人的单位向量(击退方向)。
-   * 赢(ratio≥1):免伤 + 全额倍率 + 轮换;输:按缺口比例受击/造成/击退,不轮换。
-   * 输赢都清零虚影 —— 碰撞即重蓄,不存在蹭怪。
+   * 赢(ratio≥1):免伤 + 全额倍率;输:按缺口比例受击/造成/击退。
+   * 输赢都清零虚影并轮换蛇头(v2.1)—— 碰撞即重蓄,不存在蹭怪。
    */
   private resolveHeadExchange(head: Unit, e: Enemy, hitX: number, hitY: number): void {
     const ex = resolveExchange(this.phantom.r, e.radius, e.dmg, e.chargeT > 0);
@@ -1298,7 +1335,6 @@ export class ArenaScene extends Phaser.Scene {
     if (ex.win) {
       sfx(wasBig ? "hitCrit" : "hit");
       this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
-      this.rotatedThisStep = true;
       head.ramCd = 0.4;
     } else {
       head.attackFlash = 0.12;
@@ -1306,6 +1342,8 @@ export class ArenaScene extends Phaser.Scene {
       this.shakeFx(30, 0.002);
       head.ramCd = 0.5;
     }
+    // 每次碰撞都轮换(v2.1 试玩反馈):可以不断连撞;不走位硬撞大怪 = 队伍轮着承伤
+    this.rotatedThisStep = true;
     // 撞击特效:每次交换都触发,亏损 ×ratio(华佗治疗同规则,见设计稿"统一底层")
     this.triggerRamEffect(head, e, hitX, hitY, impactR, ex.win ? 1 : ex.ratio);
     // 死士:吞噬撞击放出自爆体,从撞击点冲向下一个目标
@@ -1675,8 +1713,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private updateHud(): void {
-    const mw = maxWavesFor(this.run.level);
-    this.hudWave.setText(`第 ${this.run.level}关 ${this.wave}/${mw}波`);
+    const secs = Math.max(0, Math.ceil(this.roundT));
+    this.hudWave.setText(`第 ${this.run.level}关 剩${secs}s · 吃${this.eaten}`);
     this.hudGold.setText(`金币 ${this.run.gold}`);
   }
 
