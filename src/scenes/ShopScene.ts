@@ -44,6 +44,8 @@ const CELL_W = 72;
 const CELL_H = 17;
 const BTN_X = 312;
 const BTN_W = 160;
+const BTN_Y = 148;
+const BTN_GAP = 26;
 
 /** 商店场景(对应原作 buy_screen.lua):大字卡片 + 队伍在背景游走 */
 export class ShopScene extends Phaser.Scene {
@@ -134,10 +136,10 @@ export class ShopScene extends Phaser.Scene {
         else this.buyItemClick(idx);
       });
     }
-    // 按钮热区(右下竖排)
-    [0, 1, 2].forEach((i) => {
+    // 按钮热区(右下竖排:重掷/锁定/升级商店/出征)
+    [0, 1, 2, 3].forEach((i) => {
       const zone = this.add
-        .zone(BTN_X + BTN_W / 2, 160 + 27 * i + 12, BTN_W, 24)
+        .zone(BTN_X + BTN_W / 2, BTN_Y + BTN_GAP * i + 12, BTN_W, 24)
         .setInteractive({ useHandCursor: true });
       zone.on("pointerover", () => (this.hoverBtn = i));
       zone.on("pointerout", () => (this.hoverBtn = -1));
@@ -146,7 +148,7 @@ export class ShopScene extends Phaser.Scene {
 
     const kb = this.input.keyboard;
     if (kb) {
-      this.keys = kb.addKeys("ONE,TWO,THREE,R,E,ENTER") as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = kb.addKeys("ONE,TWO,THREE,R,L,E,ENTER") as Record<string, Phaser.Input.Keyboard.Key>;
     }
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (p.rightButtonDown() && this.hoverRow >= 0) {
@@ -178,7 +180,7 @@ export class ShopScene extends Phaser.Scene {
       this,
       240,
       264,
-      "左键买卡 · 点道具升级(5金) · 拖拽小队排序(撞击轮换顺序) · 右键卖武将/道具 · R 重掷 · Enter 出征",
+      "左键买卡 · 点道具升级(5金) · 拖拽小队排序(撞击轮换顺序) · 右键卖武将/道具 · R 重掷 · L 锁定 · Enter 出征",
       {
         color: hex(C.fgAlt(0)),
       },
@@ -187,7 +189,15 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(10)
       .setAlpha(0.55);
 
-    this.rollCards();
+    // 锁定恢复(原版 locked_state + set_cards first_call:锁定时整排卡跨轮次保留)
+    if (this.run.shopLocked && this.run.lockedCards && this.run.lockedCards.some((c) => c)) {
+      this.cards = [...this.run.lockedCards];
+      this.rebuildCardUi();
+    } else {
+      this.run.shopLocked = false;
+      this.run.lockedCards = [];
+      this.rollCards();
+    }
     this.drawTop();
     circleReveal(this, 240, 135);
   }
@@ -213,8 +223,9 @@ export class ShopScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.TWO)) this.buyCard(1);
       if (Phaser.Input.Keyboard.JustDown(this.keys.THREE)) this.buyCard(2);
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.clickBtn(0);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.clickBtn(1);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) this.clickBtn(2);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.L)) this.clickBtn(1);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.clickBtn(2);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) this.clickBtn(3);
     }
     this.updatePreview(dt);
     this.drawCards();
@@ -255,7 +266,14 @@ export class ShopScene extends Phaser.Scene {
   private rollCards(): void {
     const odds = SHOP_ODDS[this.run.shopLevel - 1];
     this.cards = this.cards.map(() => drawCardId(ROSTER, odds, this.rng));
+    // 原版重掷不保留锁定卡(全部重抽),但锁定标记仍在 → 新卡成为新的锁定对象
+    this.syncLockedCards();
     this.rebuildCardUi();
+  }
+
+  /** 锁定态快照进存档(原版在每次 save_run 时带上 locked_state) */
+  private syncLockedCards(): void {
+    this.run.lockedCards = this.run.shopLocked ? [...this.cards] : [];
   }
 
   /** 左键道具:5 金 +1 经验,满则升级(原版 buy_screen.lua ItemCard:1436-1464) */
@@ -394,6 +412,7 @@ export class ShopScene extends Phaser.Scene {
     this.run.gold -= cost;
     const result = applyBuy(this.run.party, id, maxUnits(this.run));
     this.cards[i] = null;
+    this.syncLockedCards();
     if (result.leveledUp) {
       this.flashMsg(`${def.name} 升星!属性翻倍`, hex(C.yellow(0)));
       sfx("starup");
@@ -414,6 +433,14 @@ export class ShopScene extends Phaser.Scene {
       this.run.gold -= REROLL_COST;
       this.rollCards();
     } else if (i === 1) {
+      // 锁定/解锁整排(免费,原版 LockButton);解锁即清空快照
+      this.run.shopLocked = !this.run.shopLocked;
+      this.syncLockedCards();
+      this.flashMsg(
+        this.run.shopLocked ? "已锁定:下轮商店保留当前卡片" : "已解锁:下轮商店重新刷新",
+        hex(C.yellow(0)),
+      );
+    } else if (i === 2) {
       if (this.run.shopLevel >= 5) {
         this.flashMsg("商店已满级");
         return;
@@ -436,6 +463,7 @@ export class ShopScene extends Phaser.Scene {
         this.flashMsg("至少需要 1 名武将才能出征");
         return;
       }
+      this.syncLockedCards();
       webPlatform.saveRun(this.run);
       circleTransition(this, 240, 135, () => this.scene.start("arena"));
     }
@@ -526,8 +554,9 @@ export class ShopScene extends Phaser.Scene {
     COL_CX.forEach((cx, i) => {
       const id = this.cards[i];
       const hov = this.hoverCard === i && !!id;
+      const lockOn = !!this.run.shopLocked;
       g.fillStyle(hov ? 0x232323 : 0x1c1c1c, 1);
-      g.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 0.9 : 0.4);
+      g.lineStyle(1, lockOn ? C.yellow(0) : hov ? C.fg(0) : C.fgAlt(0), lockOn ? 0.8 : hov ? 0.9 : 0.4);
       g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, 5);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
@@ -559,18 +588,30 @@ export class ShopScene extends Phaser.Scene {
 
   private drawButtons(): void {
     const g = this.g;
-    const labels = [`重掷 [${REROLL_COST}金]`, `升级商店[${XP_COST}金]`, "出征 [Enter]"];
-    [0, 1, 2].forEach((i) => {
-      const y = 160 + 27 * i;
+    const locked = !!this.run.shopLocked;
+    const labels = [
+      `重掷 [${REROLL_COST}金]`,
+      locked ? "解锁 [L]" : "锁定 [L]",
+      `升级商店[${XP_COST}金]`,
+      "出征 [Enter]",
+    ];
+    [0, 1, 2, 3].forEach((i) => {
+      const y = BTN_Y + BTN_GAP * i;
       const hov = this.hoverBtn === i;
-      const isGo = i === 2;
-      g.fillStyle(hov ? 0x303030 : 0x222222, 1);
-      g.lineStyle(1, isGo ? C.yellow(0) : C.fgAlt(0), isGo ? 1 : hov ? 1 : 0.55);
+      const isGo = i === 3;
+      const isLockOn = i === 1 && locked;
+      g.fillStyle(hov ? 0x303030 : isLockOn ? 0x3a3210 : 0x222222, 1);
+      g.lineStyle(
+        1,
+        isGo ? C.yellow(0) : isLockOn ? C.yellow(0) : C.fgAlt(0),
+        isGo || isLockOn ? 1 : hov ? 1 : 0.55,
+      );
       g.strokeRoundedRect(BTN_X, y, BTN_W, 24, 4);
     });
     this.drawTop();
-    [0, 1, 2].forEach((i) => {
-      this.btnLabel(i, labels[i], i === 2 ? hex(C.yellow(0)) : hex(C.fg(0)));
+    [0, 1, 2, 3].forEach((i) => {
+      const color = i === 3 || (i === 1 && locked) ? hex(C.yellow(0)) : hex(C.fg(0));
+      this.btnLabel(i, labels[i], color);
     });
   }
 
@@ -579,7 +620,7 @@ export class ShopScene extends Phaser.Scene {
       this.btnCache[i] = makeText(this, 0, 0, text, { color }).setOrigin(0.5).setDepth(7).setScale(2);
     }
     this.btnCache[i]
-      .setPosition(BTN_X + BTN_W / 2, 160 + 27 * i + 12)
+      .setPosition(BTN_X + BTN_W / 2, BTN_Y + BTN_GAP * i + 12)
       .setText(text)
       .setColor(color);
   }

@@ -8,6 +8,7 @@ import {
   drawCardId,
   freshRun,
   interestOf,
+  migrateRun,
   salePrice,
 } from "../src/core/economy";
 import { Rng } from "../src/core/rng";
@@ -102,5 +103,22 @@ describe("关卡表", () => {
     expect(MAX_WAVES[0]).toBe(2);
     expect(MAX_WAVES[24]).toBe(25);
     for (const [lo, hi] of GOLD_GAINED) expect(lo).toBeLessThanOrEqual(hi);
+  });
+});
+
+describe("商店锁定(原版 locked_state)", () => {
+  it("migrateRun 归一化锁定字段:旧档补默认,非法卡位清成 null", () => {
+    const old = migrateRun({ level: 3, gold: 10, party: [] });
+    expect(old?.shopLocked).toBe(false);
+    expect(old?.lockedCards).toEqual([]);
+    const raw = migrateRun({
+      level: 3,
+      gold: 10,
+      party: [],
+      shopLocked: true,
+      lockedCards: ["guanping", 42, null],
+    });
+    expect(raw?.shopLocked).toBe(true);
+    expect(raw?.lockedCards).toEqual(["guanping", null, null]);
   });
 });

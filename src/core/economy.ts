@@ -24,6 +24,10 @@ export interface RunState {
   shopXp: number;
   /** 已出道具(③ 商店可升级/卖出;level 1-3,xp 为升档进度) */
   passives: { id: string; level: number; xp?: number }[];
+  /** 商店锁定(原版 locked_state,buy_screen.lua LockButton):锁定时整排卡片
+   *  跨轮次保留(攒钱买高价卡),重掷不保留(原版重掷照常全换);null = 该卡已被买走 */
+  shopLocked?: boolean;
+  lockedCards?: (CharacterId | null)[];
 }
 
 export const MAX_UNITS_BASE = 7;
@@ -106,5 +110,8 @@ export function migrateRun(raw: unknown): RunState | null {
   run.passives = run.passives.map((p) =>
     typeof p === "string" ? { id: p, level: 1, xp: 0 } : { id: p.id, level: p.level ?? 1, xp: p.xp ?? 0 },
   );
+  if (typeof run.shopLocked !== "boolean") run.shopLocked = false;
+  if (!Array.isArray(run.lockedCards)) run.lockedCards = [];
+  run.lockedCards = run.lockedCards.map((c) => (typeof c === "string" ? c : null));
   return run;
 }
