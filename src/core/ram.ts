@@ -66,6 +66,17 @@ export function resolveExchange(
   };
 }
 
+/**
+ * 撞击击退冲量(px/s):力度 × 击退加成 × 减抗,再除以体型质量。
+ * 质量 = 敌人半径 / 蛇头基础半径 —— 半径越大越难推动:小怪被满蓄送飞,
+ * 精英显著抗推,boss 几乎纹丝不动(配合高 knockResist)。
+ * 飞行距离 ≈ 冲量 / 3(击退指数衰减到 5%/s)。
+ */
+export function knockForce(power: number, enemyRadius: number, knockDealtMult = 1, knockResist = 0): number {
+  const mass = Math.max(enemyRadius, PHANTOM_BASE) / PHANTOM_BASE;
+  return (power * knockDealtMult * (1 - knockResist)) / mass;
+}
+
 export interface PhantomInput {
   /** 本帧是否在移动(速度 > 阈值) */
   moving: boolean;

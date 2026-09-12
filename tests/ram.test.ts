@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   KNOCK_BASE,
   PHANTOM_BASE,
+  knockForce,
   newPhantom,
   phantomCap,
   phantomMult,
@@ -60,6 +61,27 @@ describe("phantom 虚影状态机(v2:移动即蓄,碰撞清零)", () => {
     expect(phantomMult(PHANTOM_BASE)).toBe(1);
     expect(phantomMult(PHANTOM_BASE * 2)).toBeCloseTo(1.75);
     expect(phantomMult(PHANTOM_BASE * 7)).toBeGreaterThan(5); // 诸葛亮满蓄的超蓄奖励
+  });
+});
+
+describe("knockForce 击退质量(v2.2:力度 ÷ 体型)", () => {
+  it("等大基础:满力度 150 冲量(飞行 ≈ 50px)", () => {
+    expect(knockForce(KNOCK_BASE, 6)).toBeCloseTo(150, 5);
+  });
+
+  it("体型越大越难推:精英 r15 ×0.4,boss r22 ×0.27", () => {
+    expect(knockForce(KNOCK_BASE, 15)).toBeCloseTo(60, 5);
+    expect(knockForce(KNOCK_BASE, 22)).toBeCloseTo(150 / (22 / 6), 3);
+    expect(knockForce(KNOCK_BASE, 8)).toBeCloseTo(112.5, 5);
+  });
+
+  it("boss 高抗性叠加后几乎纹丝不动(满蓄 ×3 也只有 ≈25 冲量,飞行 ≈8px)", () => {
+    const v = knockForce(KNOCK_BASE * 3, 22, 1, 0.8);
+    expect(v).toBeLessThan(30);
+  });
+
+  it("半径小于蛇头的小怪不额外放大", () => {
+    expect(knockForce(300, 4)).toBe(300);
   });
 });
 

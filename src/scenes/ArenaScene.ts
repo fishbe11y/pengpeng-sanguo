@@ -23,6 +23,7 @@ import { type Mods, baseMods } from "../core/mods";
 import {
   KNOCK_BASE,
   PHANTOM_BASE,
+  knockForce,
   newPhantom,
   phantomCap,
   resolveExchange,
@@ -656,7 +657,12 @@ export class ArenaScene extends Phaser.Scene {
             }
             if (target.ramCd <= 0) {
               target.ramCd = 0.5;
-              knock(e, -dx / l, -dy / l, KNOCK_BASE * this.mods.knockDealtMult * (1 - e.knockResist));
+              knock(
+                e,
+                -dx / l,
+                -dy / l,
+                knockForce(KNOCK_BASE, e.radius, this.mods.knockDealtMult, e.knockResist),
+              );
             }
           }
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
@@ -1051,6 +1057,7 @@ export class ArenaScene extends Phaser.Scene {
       enemy.mvspd = s.def.moveSpeed * scale.mvspd * (1 - Math.min(0.9, this.mods.enemySlow));
       if ("variant" in s.def) enemy.variant = (s.def as { variant?: string }).variant;
       if (enemy.variant === "tank") enemy.knockResist = 0.6;
+      if (s.def.id === "huangjinBoss") enemy.knockResist = 0.8; // boss 几乎推不动(体型质量外再叠抗性)
       if (s.def.id === "huangjinBoss") {
         // boss 行为按关卡切换:6 疾风 / 12 爆破 / 18 巢主 / 24 引力
         enemy.bossKind =
@@ -1152,7 +1159,7 @@ export class ArenaScene extends Phaser.Scene {
     e.hp -= amount;
     e.hitFlash = 0.1;
     e.showHpT = 2;
-    knock(e, dirX, dirY, force * this.mods.knockDealtMult * (1 - e.knockResist));
+    knock(e, dirX, dirY, knockForce(force, e.radius, this.mods.knockDealtMult, e.knockResist));
     this.fx.damageText(
       e.x,
       e.y - e.def.radius - 4,
@@ -1248,7 +1255,7 @@ export class ArenaScene extends Phaser.Scene {
         e,
         (e.x - this.units[0].x) / d,
         (e.y - this.units[0].y) / d,
-        400 * this.mods.knockDealtMult * (1 - e.knockResist),
+        knockForce(400, e.radius, this.mods.knockDealtMult, e.knockResist),
       );
       this.fx.streak(e.x, e.y, (e.x - this.units[0].x) / d, (e.y - this.units[0].y) / d, 16, C.orange(0));
     }
@@ -1392,7 +1399,8 @@ export class ArenaScene extends Phaser.Scene {
       dealt,
       hitX,
       hitY,
-      KNOCK_BASE * ex.dealtMult * this.mods.knockDealtMult * (1 - e.knockResist),
+      // 击退力度只带蓄力;击退加成/体型质量/抗性统一在 damageEnemy 内算(此前被重复相乘)
+      KNOCK_BASE * ex.dealtMult,
       { assassin, forceCrit: heroCrit },
     );
     this.onRamHitProcs(e);
