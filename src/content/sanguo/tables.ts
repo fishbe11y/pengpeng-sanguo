@@ -55,7 +55,7 @@ export function goldGainedFor(level: number): [number, number] {
 
 /** 每 6 关一个 boss 关(原版 (level%25)%6==0 刷 boss;此处用放大精英占位) */
 export function isBossLevel(level: number): boolean {
-  return level % 6 === 0;
+  return level % 6 === 0 || level === 25; // 25 关 randomizer 终局 boss(原版 level_to_boss[25])
 }
 
 // ---- 敌人成长曲线(照抄原版 objects.lua:250-268,站在巨人肩膀上)----
@@ -77,7 +77,7 @@ export interface StatScale {
  * boss:hp=100+90y / dmg=12+2y / mvspd=35+1.5y(objects.lua:237-247)
  */
 export function statScale(level: number, ngPlus = 0, boss = false): StatScale {
-  const idx = ((level - 1) % 25 + 25) % 25;
+  const idx = (((level - 1) % 25) + 25) % 25;
   const ng = Math.pow(1.07, ngPlus); // 原版周目复利系数
   if (boss) {
     const y = BOSS_Y[idx];

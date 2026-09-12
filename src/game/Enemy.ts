@@ -38,6 +38,8 @@ export class Enemy {
   /** 撞墙标记(张飞震波/马超强推):期间撞墙吃 wallSlamDmg */
   wallSlamT = 0;
   wallSlamDmg = 0;
+  /** randomizer boss 变色提示 */
+  colorOverride?: number;
   /** 实例化后的实际数值(关卡成长曲线在刷怪时写入) */
   dmg: number;
   mvspd: number;
@@ -84,8 +86,8 @@ export class Enemy {
     g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 2, r * 2.1, 4);
     g.fillStyle(0x000000, 0.22);
     g.fillEllipse(this.x, this.y + this.def.radius * 0.85 + 1, r * 1.4, 3);
-    // blob 主体:充能/冲锋中画成白色(对齐原作 headbutter)
-    const body = flash || charging ? C.fg(0) : this.def.color;
+    // blob 主体:充能/冲锋中画成白色(对齐原作 headbutter);randomizer 彩虹变色
+    const body = flash || charging ? C.fg(0) : (this.colorOverride ?? this.def.color);
     const lumpA = this.animT * 1.7;
     g.fillStyle(body, 1);
     g.fillCircle(this.x, this.y, r);
@@ -96,7 +98,7 @@ export class Enemy {
       r * 0.45,
     );
     if (!flash && !charging) {
-      g.lineStyle(1, shade(this.def.color, -3), 1);
+      g.lineStyle(1, shade(body, -3), 1);
       g.strokeCircle(this.x, this.y, r);
     }
     // 眼睛看向移动方向(充能时瞪大)

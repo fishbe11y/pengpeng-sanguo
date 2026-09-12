@@ -448,6 +448,16 @@ export class ArenaScene extends Phaser.Scene {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.showHpT = Math.max(0, e.showHpT - dt);
+      // randomizer 终局 boss:彩虹变色预兆,能力轮盘独立于接触(原版 enemies.lua:112-140)
+      if (e.bossKind === "randomizer") {
+        const flicker = this.rng.pick(["green", "purple", "yellow", "blue"] as const);
+        e.colorOverride = C[flicker](0);
+        e.abilityT = Math.max(0, e.abilityT - dt);
+        if (e.abilityT <= 0) {
+          e.abilityT = 6;
+          this.randomizerAttack(e);
+        }
+      }
       // 索敌最近单位:八向移动下蛇身沿蛇头轨迹直线回放,只追蛇头会变成"平行伴跑"
       // 永远撞不到身体;追最近让每一节都可能接敌,配合蛇身推挤形成持续弹撞
       // (原版坦克转向走弧线,身体会抽到追头者,所以原版追蛇头成立)
@@ -626,14 +636,44 @@ export class ArenaScene extends Phaser.Scene {
           e.y += dy * push;
         }
       }
-      // 撞墙标记:被震波/强推的敌人撞墙吃 3 倍(Juggernaut 原型)
+      // 撞墙后果:wallSlam 标记(张飞/马超)吃 3 倍;道具系对高速被推的敌人生效
+      // (heavy_impact 反冲 / tremor 震波 / fracture 碎裂,原版 enemies.lua:375-408)
       e.wallSlamT = Math.max(0, e.wallSlamT - dt);
       const cx = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
       const cy = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
-      if (e.wallSlamT > 0 && (cx !== e.x || cy !== e.y)) {
+      const hitWall = cx !== e.x || cy !== e.y;
+      const pushSpd = Math.hypot(e.kx, e.ky);
+      if (hitWall && e.wallSlamT > 0) {
         e.wallSlamT = 0;
         this.damageEnemy(e, e.wallSlamDmg * 3, 0, 0, 0);
         this.fx.hitCircle(cx, cy, 10, C.orange(0));
+      }
+      if (hitWall && pushSpd > 100) {
+        if (hasPassive(this.run, "heavy_impact")) {
+          this.damageEnemy(e, pushSpd / 25, 0, 0, 0);
+          this.fx.hitCircle(cx, cy, 8, C.orange(0));
+        }
+        if (hasPassive(this.run, "tremor")) {
+          for (const o of this.hash.query(cx, cy, 34)) {
+            if (o.alive && circleOverlap(cx, cy, 30, o.x, o.y, o.radius)) {
+              this.damageEnemy(o, pushSpd / 50, (o.x - cx) / 30 || 0, 0, 60);
+            }
+          }
+          this.fx.hitCircle(cx, cy, 30, C.orange(0));
+        }
+        if (hasPassive(this.run, "fracture")) {
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            this.world.spawnProjectile(
+              cx,
+              cy,
+              Math.cos(a) * 150,
+              Math.sin(a) * 150,
+              Math.max(4, pushSpd / 40),
+              C.orange(0),
+            );
+          }
+        }
       }
       e.x = cx;
       e.y = cy;
@@ -740,6 +780,36 @@ export class ArenaScene extends Phaser.Scene {
     this.enemyProjectiles.push(new EnemyProjectile(this, x, y, vx, vy, dmg, C.yellow2(0)));
   }
 
+  /** randomizer 终局 boss:每 6s 随机 爆炸/召唤/力场/加速(原版 enemies.lua:116-140,爆炸改指向玩家) */
+  private randomizerAttack(boss: Enemy): void {
+    const roll = this.rng.pick(["explode", "swarm", "force", "haste"] as const);
+    if (roll === "explode") {
+      // 原版语义(enemies.lua:116-123):引爆一只自己的小怪,拒绝玩家击杀收益
+      const minions = this.enemies.filter((e) => e.alive && e !== boss);
+      const victim = minions.length > 0 ? this.rng.pick(minions) : null;
+      if (victim) {
+        this.fx.slash(boss.x, boss.y, victim.x, victim.y, C.blue(0));
+        this.fx.hitCircle(victim.x, victim.y, 30, C.blue(0));
+        this.damageEnemy(victim, 10000, 0, 0, 0);
+      }
+    } else if (roll === "swarm") {
+      for (let k = 0; k < 3; k++) {
+        this.spawnCritter(boss.x + this.rng.float(-24, 24), boss.y + this.rng.float(-24, 24));
+      }
+      this.fx.burst(boss.x, boss.y, C.purple(0), 8, 60);
+    } else if (roll === "force") {
+      this.pull = { x: boss.x, y: boss.y, t: 1.5 };
+    } else {
+      boss.speedBuffT = 3;
+      for (const o of this.enemies) {
+        if (o.alive && circleOverlap(boss.x, boss.y, 130, o.x, o.y, o.radius)) {
+          o.speedBuffT = 3;
+          this.fx.burst(o.x, o.y, C.green(0), 3, 40);
+        }
+      }
+    }
+  }
+
   private spawnCritter(x: number, y: number): void {
     this.enemies.push(new Enemy(this, ENEMIES.critter, x, y));
     this.fx.burst(x, y, C.white(-1), 4, 40);
@@ -759,9 +829,12 @@ export class ArenaScene extends Phaser.Scene {
       if (s.def.id === "huangjinBoss") {
         // boss 行为按关卡切换:6 疾风 / 12 爆破 / 18 巢主 / 24 引力
         enemy.bossKind =
-          ({ 6: "haste", 12: "bomber", 18: "spawner", 24: "puller" } as Record<number, string>)[
-            this.run.level
-          ] ?? "haste";
+          (
+            { 6: "haste", 12: "bomber", 18: "spawner", 24: "puller", 25: "randomizer" } as Record<
+              number,
+              string
+            >
+          )[this.run.level] ?? "haste";
       }
       this.enemies.push(enemy);
       this.fx.burst(s.x, s.y, s.def.color, 6, 50);
@@ -889,6 +962,32 @@ export class ArenaScene extends Phaser.Scene {
     u.showHpT = 2;
     knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
+    // 受击反应道具:豪猪术(8 向刺弹)/ 动力炸弹(震开周围敌人)
+    if (hasPassive(this.run, "porcupine_technique")) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        this.world.spawnProjectile(
+          u.x,
+          u.y,
+          Math.cos(a) * 180,
+          Math.sin(a) * 180,
+          u.stats.dmg,
+          u.def.color,
+          undefined,
+          2,
+        );
+      }
+    }
+    if (hasPassive(this.run, "kinetic_bomb")) {
+      for (const e of this.hash.query(u.x, u.y, 104)) {
+        if (!e.alive) continue;
+        if (circleOverlap(u.x, u.y, 96, e.x, e.y, e.radius)) {
+          const d = Math.hypot(e.x - u.x, e.y - u.y) || 1;
+          knock(e, (e.x - u.x) / d, (e.y - u.y) / d, 150);
+        }
+      }
+      this.fx.hitCircle(u.x, u.y, 96, C.blue(0));
+    }
     sfx("hit");
     this.shakeFx(60, 0.004);
     if (u.hp <= 0) {

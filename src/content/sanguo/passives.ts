@@ -42,6 +42,36 @@ export const PASSIVES: PassiveDef[] = [
   { id: "junshi", name: "军师", desc: "每关过关额外 +1 商店经验", apply: () => {} },
   { id: "yizhi", name: "遗志", desc: "每阵亡一名武将,其余伤害 +6%", apply: () => {} },
   {
+    id: "heavy_impact",
+    name: "重击",
+    desc: "被推开的敌人撞墙受反冲伤害",
+    apply: () => {},
+  },
+  {
+    id: "tremor",
+    name: "震地",
+    desc: "敌人撞墙时发生震波",
+    apply: () => {},
+  },
+  {
+    id: "fracture",
+    name: "碎裂",
+    desc: "敌人撞墙时碎成 6 枚碎片",
+    apply: () => {},
+  },
+  {
+    id: "porcupine_technique",
+    name: "豪猪术",
+    desc: "受击时向 8 方向发射刺弹",
+    apply: () => {},
+  },
+  {
+    id: "kinetic_bomb",
+    name: "动力炸弹",
+    desc: "受击时震开周围敌人",
+    apply: () => {},
+  },
+  {
     id: "lueying",
     name: "掠影",
     desc: "攻速 +10%,移速 +10%",
