@@ -65,6 +65,31 @@
 - [x] Projectile 支持穿透(pierce);lv3 文案全面改写为撞击语义
 - 验收:等大怪连撞、大怪迂回蓄力、轮换节奏可感知;试听试玩由用户完成
 
+## 📋 对比原版差距清单(除 Steam 上架外,Stage 6 前的选题池)
+
+> 原版代码核对日期 2026-09;细节底稿见 snkrx-heroes.md / snkrx-analysis.md。
+
+**内容层(与"撞了之后发生什么"直接相关,优先级高):**
+1. **道具池 84 vs 锦囊 18**:原版 84 个 passive 是商店可购买+可升级(带 xp/level,部分 unlevellable)的 build 支柱;
+   我们 18 个锦囊只能每 3 关 4 选 1、不可购买。撞击系道具(heavy_impact 撞墙重击 / tremor 震波 /
+   fracture 碎裂 / porcupine_technique 反伤 / kinetic_bomb)与撞击流天然契合,应优先平移
+2. **L25 终局 boss**:原版 level_to_boss 含 25 关 randomizer(随机切换行为);我们 25 关无 boss
+   (isBossLevel=level%6==0 不含 25)。bossKind 也缺 randomizer 一档
+3. **召唤物/环绕弹职业机制**:原版 conjurer(炮台/炸弹/树)、psyker(环绕弹)是"第二输出位";
+   撞击体系下可做成"蛇身挂环绕弹/蛇身召唤物"
+4. **撞墙道具系**:heavy_impact/tremor/fracture 的撞墙后果族——wallSlam 机制已有,差道具层
+
+**系统层(小而值得):**
+5. 战斗内暂停菜单(原版 ESC:继续 / 回主菜单);手柄在菜单/商店的导航
+6. 商店卡锁定(原版 locked_state:花费?锁定 1-3 张卡到下次商店刷新)
+7. 敌方弹幕误伤敌人 50%(enemies.lua:1097)——挤压战局的小调味
+8. def 减伤属性(原版职业乘数含 def,减伤公式 100/(100+def));我们用 incomingDmgMult 近似,职业表里 def 被省略
+
+**数量差距(长期,模板已就绪):**
+9. 英雄 8/54(原版全员同基础属性,差异=职业组合+专属攻击;我们=职业组合+专属撞击特效,可直接复制模板)
+10. 职业 5/19、羁绊 5/19(原版羁绊阈值 3/6 或 2/4 两档)
+11. 锦囊 18/84(见第 1 条)
+
 ## 🕐 Stage 6 — Steam 上架(下一站)
 
 - [ ] Electron + [steamworks.js](https://github.com/ceifa/steamworks.js) 壳(`platform/steam.ts` 实现 Platform 接口)
