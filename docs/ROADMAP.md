@@ -3,6 +3,7 @@
 状态:✅ 已完成 · 🔜 下一站 · 🕐 计划中。
 每个阶段完成时在本文档补充"实际交付清单"并勾选。
 原版机制细节的对照底稿(全部条目带原码行号)见 [snkrx-analysis.md](snkrx-analysis.md) 与 [snkrx-heroes.md](snkrx-heroes.md);内容补齐实施计划见 [plan-content-gaps.md](plan-content-gaps.md)。
+**新会话开工前先读 [HANDOFF.md](HANDOFF.md)** —— 项目快照、工作方式与铁律、待办任务(T1-T6)、架构地图、设计红线都在那里。
 
 ---
 
