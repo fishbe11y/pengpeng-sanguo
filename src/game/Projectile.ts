@@ -13,6 +13,8 @@ export interface ProjectileOpts {
   aoe?: number;
   /** 穿透:命中后可继续命中后续敌人的次数 */
   pierce?: number;
+  /** 追踪:每帧转向最近的敌人(献祭匕) */
+  homing?: boolean;
   ttl?: number;
 }
 

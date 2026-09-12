@@ -38,6 +38,8 @@ export class Enemy {
   /** 撞墙标记(张飞震波/马超强推):期间撞墙吃 wallSlamDmg */
   wallSlamT = 0;
   wallSlamDmg = 0;
+  /** 震慑道具:眩晕期间不索敌不攻击(场景递减) */
+  stunT = 0;
   /** randomizer boss 变色提示 */
   colorOverride?: number;
   /** 实例化后的实际数值(关卡成长曲线在刷怪时写入) */
@@ -112,6 +114,13 @@ export class Enemy {
     if (this.speedBuffT > 0) {
       g.fillStyle(C.green(0), 1);
       g.fillRect(Math.round(this.x) - 1, Math.round(this.y) - r - 5, 3, 2);
+    }
+    // 震慑:头顶黄色星点
+    if (this.stunT > 0) {
+      g.fillStyle(C.yellow(0), 1);
+      for (let k = 0; k < 3; k++) {
+        g.fillRect(Math.round(this.x) - 5 + k * 4, Math.round(this.y) - r - 6, 2, 2);
+      }
     }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = this.def.radius * 2;

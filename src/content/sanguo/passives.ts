@@ -6,71 +6,150 @@ import type { CharacterId, ClassId } from "../../core/types";
 import { CHARACTER_BY_ID } from "./characters";
 
 /**
- * 职业羁绊 + 被动池(三国内容包)。
+ * 职业羁绊 + 道具池(三国内容包)。
  * 羁绊 = 按队伍职业计数激活的独特机制(参考原版"每职业一种 set 效果");
- * 被动 = 选中即从池移除,最多 8 个,1 级制(数值取原版 2 级档)。
+ * 道具 = 过关 4 选 1 获取,商店内可花金升级/卖出(对齐原版 ItemCard,main.lua:1693 / buy_screen.lua:1425-1487)。
+ * 可升级道具有 1/2/3 级数值(levels),其余为不可升级(unlevellable_items 语义)。
  */
 
 export interface PassiveDef {
   id: string;
   name: string;
   desc: string;
-  apply: (m: Mods) => void;
+  /** 1/2/3 级数值(原版 ts(lvl,a,b,c));缺省 = 不可升级 */
+  levels?: readonly [number, number, number];
+  apply: (m: Mods, level: number) => void;
+}
+
+/** 取道具当前等级数值 */
+export function lv(level: number, vals: readonly [number, number, number]): number {
+  return vals[Math.min(3, Math.max(1, level)) - 1];
 }
 
 export const PASSIVES: PassiveDef[] = [
-  { id: "fengrui", name: "锋锐", desc: "伤害 +25%", apply: (m) => (m.dmgMult *= 1.25) },
-  { id: "tiebi", name: "铁壁", desc: "受到伤害 -20%", apply: (m) => (m.incomingDmgMult *= 0.8) },
-  { id: "jixing", name: "疾行", desc: "移速 +20%", apply: (m) => (m.moveMult *= 1.2) },
-  { id: "liannu", name: "连弩", desc: "攻速 +20%", apply: (m) => (m.aspdMult *= 1.2) },
-  { id: "yingyan", name: "鹰眼", desc: "暴击率 +10%", apply: (m) => (m.critChance += 0.1) },
-  { id: "pojun", name: "破军", desc: "暴击伤害 ×3(基础 ×2)", apply: (m) => (m.critMult = 3) },
-  { id: "jixue", name: "汲血", desc: "击杀回复 4 点生命", apply: (m) => (m.killHeal += 4) },
-  { id: "bati", name: "霸体", desc: "体术伤害 +60%", apply: (m) => (m.ramDmgMult *= 1.6) },
+  // ---- 基础属性系(自定,Stage 3 首批)----
+  {
+    id: "fengrui",
+    name: "锋锐",
+    desc: "伤害 +25%",
+    apply: (m) => {
+      m.dmgMult *= 1.25;
+    },
+  },
+  {
+    id: "tiebi",
+    name: "铁壁",
+    desc: "受到伤害 -20%",
+    apply: (m) => {
+      m.incomingDmgMult *= 0.8;
+    },
+  },
+  {
+    id: "jixing",
+    name: "疾行",
+    desc: "移速 +20%",
+    apply: (m) => {
+      m.moveMult *= 1.2;
+    },
+  },
+  {
+    id: "liannu",
+    name: "连弩",
+    desc: "攻速 +20%",
+    apply: (m) => {
+      m.aspdMult *= 1.2;
+    },
+  },
+  {
+    id: "yingyan",
+    name: "鹰眼",
+    desc: "暴击率 +10%",
+    apply: (m) => {
+      m.critChance += 0.1;
+    },
+  },
+  {
+    id: "pojun",
+    name: "破军",
+    desc: "暴击伤害 ×3(基础 ×2)",
+    apply: (m) => {
+      m.critMult = 3;
+    },
+  },
+  {
+    id: "jixue",
+    name: "汲血",
+    desc: "击杀回复 4 点生命",
+    apply: (m) => {
+      m.killHeal += 4;
+    },
+  },
+  {
+    id: "bati",
+    name: "霸体",
+    desc: "体术伤害 +60%",
+    apply: (m) => {
+      m.ramDmgMult *= 1.6;
+    },
+  },
   {
     id: "qianjin",
     name: "千斤",
     desc: "被击退距离 -50%",
-    apply: (m) => (m.knockResist = Math.min(0.9, m.knockResist + 0.5)),
+    apply: (m) => {
+      m.knockResist = Math.min(0.9, m.knockResist + 0.5);
+    },
   },
-  { id: "chongche", name: "冲车", desc: "击退力 +50%", apply: (m) => (m.knockDealtMult *= 1.5) },
-  { id: "qihuang", name: "岐黄", desc: "治疗量 +35%", apply: (m) => (m.healMult *= 1.35) },
-  { id: "tuna", name: "吐纳", desc: "每 10 秒回复 4% 最大生命", apply: (m) => (m.regenPct += 0.04) },
-  { id: "huoxiao", name: "火硝", desc: "弹速 +35%", apply: (m) => (m.projSpeedMult *= 1.35) },
-  { id: "shangdui", name: "商队", desc: "利息上限 +4", apply: (m) => (m.interestCapBonus += 4) },
-  { id: "shuifu", name: "税赋", desc: "过关金币 +25%", apply: (m) => (m.goldGainMult *= 1.25) },
+  {
+    id: "chongche",
+    name: "冲车",
+    desc: "击退力 +50%",
+    apply: (m) => {
+      m.knockDealtMult *= 1.5;
+    },
+  },
+  {
+    id: "qihuang",
+    name: "岐黄",
+    desc: "治疗量 +35%",
+    apply: (m) => {
+      m.healMult *= 1.35;
+    },
+  },
+  {
+    id: "tuna",
+    name: "吐纳",
+    desc: "每 10 秒回复 4% 最大生命",
+    apply: (m) => {
+      m.regenPct += 0.04;
+    },
+  },
+  {
+    id: "huoxiao",
+    name: "火硝",
+    desc: "弹速 +35%",
+    apply: (m) => {
+      m.projSpeedMult *= 1.35;
+    },
+  },
+  {
+    id: "shangdui",
+    name: "商队",
+    desc: "利息上限 +4",
+    apply: (m) => {
+      m.interestCapBonus += 4;
+    },
+  },
+  {
+    id: "shuifu",
+    name: "税赋",
+    desc: "过关金币 +25%",
+    apply: (m) => {
+      m.goldGainMult *= 1.25;
+    },
+  },
   { id: "junshi", name: "军师", desc: "每关过关额外 +1 商店经验", apply: () => {} },
   { id: "yizhi", name: "遗志", desc: "每阵亡一名武将,其余伤害 +6%", apply: () => {} },
-  {
-    id: "heavy_impact",
-    name: "重击",
-    desc: "被推开的敌人撞墙受反冲伤害",
-    apply: () => {},
-  },
-  {
-    id: "tremor",
-    name: "震地",
-    desc: "敌人撞墙时发生震波",
-    apply: () => {},
-  },
-  {
-    id: "fracture",
-    name: "碎裂",
-    desc: "敌人撞墙时碎成 6 枚碎片",
-    apply: () => {},
-  },
-  {
-    id: "porcupine_technique",
-    name: "豪猪术",
-    desc: "受击时向 8 方向发射刺弹",
-    apply: () => {},
-  },
-  {
-    id: "kinetic_bomb",
-    name: "动力炸弹",
-    desc: "受击时震开周围敌人",
-    apply: () => {},
-  },
   {
     id: "lueying",
     name: "掠影",
@@ -79,6 +158,172 @@ export const PASSIVES: PassiveDef[] = [
       m.aspdMult *= 1.1;
       m.moveMult *= 1.1;
     },
+  },
+  // ---- 撞墙/受击反应系(② 原版平移,unlevellable_items)----
+  { id: "heavy_impact", name: "重击", desc: "被推开的敌人撞墙受反冲伤害", apply: () => {} },
+  { id: "tremor", name: "震地", desc: "敌人撞墙时发生震波", apply: () => {} },
+  { id: "fracture", name: "碎裂", desc: "敌人撞墙时碎成 6 枚碎片", apply: () => {} },
+  { id: "porcupine_technique", name: "豪猪术", desc: "受击时向 8 方向发射刺弹", apply: () => {} },
+  { id: "kinetic_bomb", name: "动力炸弹", desc: "受击时震开周围敌人", apply: () => {} },
+  // ---- ③ 敌人削弱系(原版数值 main.lua:1306-1400)----
+  {
+    id: "vulnerability",
+    name: "侵蚀",
+    desc: "敌人受到伤害 +10/20/30%",
+    levels: [0.1, 0.2, 0.3],
+    apply: (m, lvl) => {
+      m.enemyVuln += lv(lvl, [0.1, 0.2, 0.3]);
+    },
+  },
+  {
+    id: "temporal_chains",
+    name: "缚时",
+    desc: "敌人移速 -10/20/30%",
+    levels: [0.1, 0.2, 0.3],
+    apply: (m, lvl) => {
+      m.enemySlow += lv(lvl, [0.1, 0.2, 0.3]);
+    },
+  },
+  {
+    id: "intimidation",
+    name: "慑敌",
+    desc: "敌人生成时最大生命 -10/20/30%",
+    levels: [0.1, 0.2, 0.3],
+    apply: (m, lvl) => {
+      m.enemyHpCut += lv(lvl, [0.1, 0.2, 0.3]);
+    },
+  },
+  {
+    id: "culling_strike",
+    name: "处决",
+    desc: "精英生命低于 10/20/30% 时直接斩杀",
+    levels: [0.1, 0.2, 0.3],
+    apply: (m, lvl) => {
+      m.cullingPct += lv(lvl, [0.1, 0.2, 0.3]);
+    },
+  },
+  // ---- ③ 暴击/治疗/弹幕系 ----
+  {
+    id: "critical_strike",
+    name: "会心",
+    desc: "暴击率 +5/10/15%",
+    levels: [0.05, 0.1, 0.15],
+    apply: (m, lvl) => {
+      m.critChance += lv(lvl, [0.05, 0.1, 0.15]);
+    },
+  },
+  {
+    id: "blessing",
+    name: "赐福",
+    desc: "治疗量 +10/20/30%",
+    levels: [1.1, 1.2, 1.3],
+    apply: (m, lvl) => {
+      m.healMult *= lv(lvl, [1.1, 1.2, 1.3]);
+    },
+  },
+  {
+    id: "ballista",
+    name: "强弩",
+    desc: "弹幕伤害 +20/35/50%",
+    levels: [1.2, 1.35, 1.5],
+    apply: (m, lvl) => {
+      m.projDmgMult *= lv(lvl, [1.2, 1.35, 1.5]);
+    },
+  },
+  {
+    id: "amplify",
+    name: "震荡",
+    desc: "爆炸/震波伤害 +20/35/50%",
+    levels: [1.2, 1.35, 1.5],
+    apply: (m, lvl) => {
+      m.aoeDmgMult *= lv(lvl, [1.2, 1.35, 1.5]);
+    },
+  },
+  {
+    id: "magnify",
+    name: "扩域",
+    desc: "爆炸/震波范围 +20/35/50%",
+    levels: [1.2, 1.35, 1.5],
+    apply: (m, lvl) => {
+      m.aoeRadiusMult *= lv(lvl, [1.2, 1.35, 1.5]);
+    },
+  },
+  // ---- ③ 撞击事件系("撞了之后发生什么")----
+  {
+    id: "ouroboros_technique_r",
+    name: "回旋",
+    desc: "蛇头转向时每秒发射 2/3/4 枚刺弹",
+    levels: [2, 3, 4],
+    apply: (m, lvl) => {
+      m.turnShootRate += lv(lvl, [2, 3, 4]);
+    },
+  },
+  {
+    id: "crucio",
+    name: "分担",
+    desc: "我方受击时,全体敌人受同额 20/30/40% 伤害",
+    levels: [0.2, 0.3, 0.4],
+    apply: (m, lvl) => {
+      m.shareDmgPct += lv(lvl, [0.2, 0.3, 0.4]);
+    },
+  },
+  {
+    id: "assassination",
+    name: "刺杀",
+    desc: "骑系蛇头普通撞击减半,暴击 ×8/10/12",
+    levels: [8, 10, 12],
+    apply: (m, lvl) => {
+      m.assassinCritMult = lv(lvl, [8, 10, 12]);
+    },
+  },
+  {
+    id: "stunning_strike",
+    name: "震慑",
+    desc: "撞击 8/16/24% 概率震晕敌人 2 秒",
+    levels: [0.08, 0.16, 0.24],
+    apply: (m, lvl) => {
+      m.stunChance += lv(lvl, [0.08, 0.16, 0.24]);
+    },
+  },
+  {
+    id: "kinetic_strike",
+    name: "冲撞",
+    desc: "撞击 10/20/30% 概率强力击退",
+    levels: [0.1, 0.2, 0.3],
+    apply: (m, lvl) => {
+      m.kineticChance += lv(lvl, [0.1, 0.2, 0.3]);
+    },
+  },
+  // ---- ③ 击杀/生存/经济系(unlevellable,原版同名单)----
+  {
+    id: "ceremonial_dagger",
+    name: "献祭匕",
+    desc: "击杀敌人时射出伤害=其最大生命的追踪匕首",
+    apply: () => {},
+  },
+  {
+    id: "lucky_strike",
+    name: "幸运",
+    desc: "击杀敌人 8% 概率掉落 2 金",
+    apply: () => {},
+  },
+  {
+    id: "last_stand",
+    name: "背水",
+    desc: "只剩一名武将时回满血,全属性 +20%",
+    apply: () => {},
+  },
+  {
+    id: "hardening",
+    name: "硬化",
+    desc: "武将阵亡后 3 秒内我方受伤 -60%",
+    apply: () => {},
+  },
+  {
+    id: "divine_punishment",
+    name: "天罚",
+    desc: "每 5 秒对全体敌人造成 10×谋士数 伤害",
+    apply: () => {},
   },
 ];
 
@@ -128,7 +373,7 @@ export function synergyChips(run: RunState): { name: string; color: number; desc
   return chips;
 }
 
-/** 聚合羁绊 + 被动 → 修饰层 */
+/** 聚合羁绊 + 道具 → 修饰层(道具等级传入 apply) */
 export function computeMods(run: RunState): Mods {
   const m = baseMods();
   const s = computeSynergies(run.party);
@@ -147,7 +392,7 @@ export function computeMods(run: RunState): Mods {
 
   for (const p of run.passives) {
     const def = PASSIVES.find((d) => d.id === p.id);
-    if (def) def.apply(m);
+    if (def) def.apply(m, p.level ?? 1);
   }
   // 刘备光环:全队撞击伤害 +15%(3★ +30%)
   const lb = run.party.find((m) => m.id === "liubei");
@@ -159,7 +404,7 @@ export function hasPassive(run: RunState, id: string): boolean {
   return run.passives.some((p) => p.id === id);
 }
 
-/** 从剩余池随机抽 n 个不重复被动(排除已拥有的) */
+/** 从剩余池随机抽 n 个不重复道具(排除已拥有的) */
 export function drawPassives(run: RunState, n: number, rng: Rng): PassiveDef[] {
   const remaining = PASSIVES.filter((d) => !run.passives.some((p) => p.id === d.id));
   const out: PassiveDef[] = [];
@@ -169,4 +414,50 @@ export function drawPassives(run: RunState, n: number, rng: Rng): PassiveDef[] {
     out.push(pool.splice(idx, 1)[0]);
   }
   return out;
+}
+
+// ---- 道具升级经济(原版 buy_screen.lua ItemCard:1425-1487)----
+
+/** 每点道具经验 5 金(与商店经验同价) */
+export const ITEM_XP_COST = 5;
+
+/** 升级所需经验:1→2 级 2 点,2→3 级 3 点(buy_screen.lua:1425) */
+export function itemXpNeeded(level: number): number {
+  return level === 1 ? 2 : 3;
+}
+
+/** 卖出价:1/2/3 级 = 10/20/30 金(buy_screen.lua:1461-1462) */
+export function itemSellPrice(level: number): number {
+  return level * 10;
+}
+
+export type ItemXpFail = "missing" | "unlevellable" | "max";
+
+/** 商店点击道具:+1 经验,满则升级(原地修改 run.passives) */
+export function buyItemXp(
+  run: RunState,
+  id: string,
+): { ok: boolean; reason?: ItemXpFail; leveledUp?: boolean } {
+  const entry = run.passives.find((p) => p.id === id);
+  if (!entry) return { ok: false, reason: "missing" };
+  const def = PASSIVES.find((d) => d.id === id);
+  if (!def?.levels) return { ok: false, reason: "unlevellable" };
+  if (entry.level >= 3) return { ok: false, reason: "max" };
+  entry.xp = (entry.xp ?? 0) + 1;
+  let leveledUp = false;
+  if (entry.xp >= itemXpNeeded(entry.level)) {
+    entry.xp = 0;
+    entry.level += 1;
+    leveledUp = true;
+  }
+  return { ok: true, leveledUp };
+}
+
+/** 右键卖出:按等级返还金币并回池(从 run.passives 移除即回池) */
+export function sellItem(run: RunState, id: string): number {
+  const idx = run.passives.findIndex((p) => p.id === id);
+  if (idx < 0) return 0;
+  const price = itemSellPrice(run.passives[idx].level ?? 1);
+  run.passives.splice(idx, 1);
+  return price;
 }

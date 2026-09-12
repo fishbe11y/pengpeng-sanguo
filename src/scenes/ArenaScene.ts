@@ -85,6 +85,13 @@ export class ArenaScene extends Phaser.Scene {
   /** 虚影:蛇头的攻击判定圈,随移动蓄力 */
   private phantom = newPhantom();
   private rotatedThisStep = false;
+  /** ③ 道具钩子状态:硬化计时/背水触发锁/天罚计时/回旋弹幕 */
+  private hardenT = 0;
+  private lastStandApplied = false;
+  private punishT = 5;
+  private lastHeading = 0;
+  private turnEmit = 0;
+  private strategistCount = 0;
   private paused = false;
   private pauseGfx!: Phaser.GameObjects.Graphics;
   private pauseTexts: Phaser.GameObjects.Text[] = [];
@@ -131,6 +138,14 @@ export class ArenaScene extends Phaser.Scene {
     this.empowerMult = 1;
     this.phantom = newPhantom();
     this.rotatedThisStep = false;
+    this.hardenT = 0;
+    this.lastStandApplied = false;
+    this.punishT = 5;
+    this.lastHeading = 0;
+    this.turnEmit = 0;
+    this.strategistCount = this.run.party.filter((m) =>
+      CHARACTER_BY_ID[m.id].classes.includes("strategist"),
+    ).length;
     this.paused = false;
     this.pauseTexts = [];
     this.choiceTexts = [];
@@ -145,7 +160,10 @@ export class ArenaScene extends Phaser.Scene {
       mods: this.mods,
       spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce) => {
         sfx("shoot");
-        this.projectiles.push(new Projectile(this, { x, y, vx, vy, dmg, color, aoe, pierce }));
+        // 强弩:弹幕伤害全局倍率(所有世界弹统一入口)
+        this.projectiles.push(
+          new Projectile(this, { x, y, vx, vy, dmg: dmg * this.mods.projDmgMult, color, aoe, pierce }),
+        );
       },
       dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
     };
@@ -367,6 +385,13 @@ export class ArenaScene extends Phaser.Scene {
         }
       }
     }
+    // 道具计时:硬化(阵亡减伤窗口)与天罚(每 5s 全屏雷击)
+    this.hardenT = Math.max(0, this.hardenT - dt);
+    this.punishT -= dt;
+    if (this.punishT <= 0) {
+      this.punishT = 5;
+      this.divinePunishment();
+    }
     this.hash.clear();
     for (const e of this.enemies) {
       if (e.alive) this.hash.insert(e.x, e.y, e);
@@ -421,6 +446,31 @@ export class ArenaScene extends Phaser.Scene {
       this.shakeFx(60, 0.003);
     }
     this.path.push({ x: leader.x, y: leader.y });
+    // 回旋道具:蛇头转向时按速率发射刺弹(原版 ouroboros_technique_r)
+    if (this.mods.turnShootRate > 0 && speed > 20) {
+      const ang = Math.atan2(vy, vx);
+      let d = ang - this.lastHeading;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      this.lastHeading = ang;
+      if (Math.abs(d) > 0.06) {
+        this.turnEmit += dt * this.mods.turnShootRate;
+        while (this.turnEmit >= 1) {
+          this.turnEmit -= 1;
+          const a = this.rng.float(0, Math.PI * 2);
+          this.world.spawnProjectile(
+            leader.x,
+            leader.y,
+            Math.cos(a) * 170,
+            Math.sin(a) * 170,
+            leader.stats.dmg,
+            leader.def.color,
+          );
+        }
+      }
+    } else {
+      this.turnEmit = 0;
+    }
     // 虚影蓄力:移动即攻击(被击退/后退会缩小虚影)
     updatePhantom(
       this.phantom,
@@ -448,6 +498,14 @@ export class ArenaScene extends Phaser.Scene {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.showHpT = Math.max(0, e.showHpT - dt);
+      // 震慑:眩晕中只吃击退惯性,不索敌不攻击不施法
+      e.stunT = Math.max(0, e.stunT - dt);
+      if (e.stunT > 0) {
+        e.x += e.kx * dt;
+        e.y += e.ky * dt;
+        stepKnock(e, dt);
+        continue;
+      }
       // randomizer 终局 boss:彩虹变色预兆,能力轮盘独立于接触(原版 enemies.lua:112-140)
       if (e.bossKind === "randomizer") {
         const flicker = this.rng.pick(["green", "purple", "yellow", "blue"] as const);
@@ -495,6 +553,8 @@ export class ArenaScene extends Phaser.Scene {
           }
           // 撞击输出:只有蛇头。优先判定吞噬(免伤一击),未蓄力则互换芯伤;两者都自带弹开
           let dealt = false;
+          // 刺杀道具:骑系蛇头的撞击走刺客结算(普撞减半,暴击 ×8/10/12)
+          const assassin = this.mods.assassinCritMult > 0 && target.def.classes.includes("cavalry");
           if (target.isLeader && target.ramCd <= 0) {
             if (canEngulf(this.phantom.r, e.radius)) {
               const mult = phantomMult(this.phantom.r) * this.mods.ramDmgMult;
@@ -502,7 +562,8 @@ export class ArenaScene extends Phaser.Scene {
               const wasBig = impactR > PHANTOM_BASE + 0.5;
               this.phantom.r = PHANTOM_BASE;
               this.phantom.moveT = 0;
-              this.damageEnemy(e, target.stats.dmg * mult, -dx / l, -dy / l, 150 * mult);
+              this.damageEnemy(e, target.stats.dmg * mult, -dx / l, -dy / l, 150 * mult, { assassin });
+              this.onRamHitProcs(e);
               sfx(wasBig ? "hitCrit" : "hit");
               this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
               this.triggerRamEffect(target, e, -dx / l, -dy / l, impactR);
@@ -511,7 +572,10 @@ export class ArenaScene extends Phaser.Scene {
               dealt = true;
             } else {
               target.attackFlash = 0.12;
-              this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150);
+              this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150, {
+                assassin,
+              });
+              this.onRamHitProcs(e);
               target.ramCd = 0.5;
               dealt = true;
             }
@@ -692,6 +756,7 @@ export class ArenaScene extends Phaser.Scene {
   private stepProjectiles(dt: number): void {
     const alive: Projectile[] = [];
     for (const p of this.projectiles) {
+      if (p.opts.homing) this.steerHoming(p, dt);
       p.step(dt);
       if (!p.dead) {
         for (const e of this.hash.query(p.x, p.y, p.radius + 18)) {
@@ -728,6 +793,28 @@ export class ArenaScene extends Phaser.Scene {
       else p.destroy();
     }
     this.projectiles = alive;
+  }
+
+  /** 追踪弹转向:保持初速,朝最近敌人偏转(献祭匕) */
+  private steerHoming(p: Projectile, dt: number): void {
+    let target: Enemy | null = null;
+    let best = Number.POSITIVE_INFINITY;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      if (d < best) {
+        best = d;
+        target = e;
+      }
+    }
+    if (!target) return;
+    const spd = Math.hypot(p.vx, p.vy) || 1;
+    const f = Math.min(1, dt * 9); // 转向收敛率:太快变直线,太慢打不中
+    const nx = p.vx / spd + ((target.x - p.x) / Math.sqrt(best) - p.vx / spd) * f;
+    const ny = p.vy / spd + ((target.y - p.y) / Math.sqrt(best) - p.vy / spd) * f;
+    const nl = Math.hypot(nx, ny) || 1;
+    p.opts.vx = (nx / nl) * spd;
+    p.opts.vy = (ny / nl) * spd;
   }
 
   private stepEnemyProjectiles(dt: number): void {
@@ -821,9 +908,10 @@ export class ArenaScene extends Phaser.Scene {
       const s = this.spawnQueue.shift() as PendingSpawn;
       // 原版成长曲线(objects.lua:250-268):hp/dmg/mvspd 按关卡与 NG+ 缩放
       const scale = statScale(this.run.level, this.run.ngPlus, s.def.id === "huangjinBoss");
-      const enemy = new Enemy(this, s.def, s.x, s.y, scale.hp);
+      // 慑敌/缚时:生成时削减敌人生命与移速
+      const enemy = new Enemy(this, s.def, s.x, s.y, scale.hp * (1 - Math.min(0.9, this.mods.enemyHpCut)));
       enemy.dmg = s.def.dmg * scale.dmg;
-      enemy.mvspd = s.def.moveSpeed * scale.mvspd;
+      enemy.mvspd = s.def.moveSpeed * scale.mvspd * (1 - Math.min(0.9, this.mods.enemySlow));
       if ("variant" in s.def) enemy.variant = (s.def as { variant?: string }).variant;
       if (enemy.variant === "tank") enemy.knockResist = 0.6;
       if (s.def.id === "huangjinBoss") {
@@ -894,13 +982,23 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 玩家来源伤害统一入口:暴击 / 遗志加成 / 汲血 */
-  private damageEnemy(e: Enemy, dmg: number, dirX: number, dirY: number, force: number): void {
+  private damageEnemy(
+    e: Enemy,
+    dmg: number,
+    dirX: number,
+    dirY: number,
+    force: number,
+    opts?: { assassin?: boolean; silent?: boolean },
+  ): void {
     if (!e.alive) return;
-    let amount = dmg * this.empowerMult;
+    let amount = dmg * this.empowerMult * (1 + this.mods.enemyVuln);
     let crit = false;
     if (this.mods.critChance > 0 && Math.random() < this.mods.critChance) {
       crit = true;
-      amount *= this.mods.critMult;
+      // 刺杀:骑系蛇头暴击走专属倍率(×8/10/12),未暴击普撞减半
+      amount *= opts?.assassin ? this.mods.assassinCritMult : this.mods.critMult;
+    } else if (opts?.assassin) {
+      amount *= 0.5;
     }
     amount = Math.max(1, Math.round(amount));
     e.hp -= amount;
@@ -919,14 +1017,24 @@ export class ArenaScene extends Phaser.Scene {
       sfx("hitCrit");
       this.shakeFx(120, 0.006);
       this.fx.hitCircle(e.x, e.y, 10, C.yellow(0));
-    } else {
+    } else if (!opts?.silent) {
       sfx("hit");
+    }
+    // 处决:精英生命线斩杀(对精英即 huangjinElite 系,boss 除外)
+    if (
+      e.hp > 0 &&
+      this.mods.cullingPct > 0 &&
+      e.def.id === "huangjinElite" &&
+      e.hp <= e.maxHp * this.mods.cullingPct
+    ) {
+      e.hp = 0;
+      this.fx.damageText(e.x, e.y - e.def.radius - 12, "斩!", hex(C.red(0)), 2);
     }
     if (e.hp <= 0) {
       e.dead = true;
       const boss = e.def.id === "huangjinBoss";
       const elite = e.def.id === "huangjinElite";
-      sfx(boss ? "bossDie" : "death");
+      if (!opts?.silent) sfx(boss ? "bossDie" : "death");
       this.hitStop = boss ? 0.12 : elite ? 0.09 : 0.045;
       if (boss || elite) this.slowMo(0.4, 0.6);
       this.fx.deathRing(e.x, e.y, C.fg(0));
@@ -951,17 +1059,78 @@ export class ArenaScene extends Phaser.Scene {
         }
       }
       if (this.mods.killHeal > 0) this.healLowest(this.mods.killHeal);
+      // 幸运:击杀 8% 掉 2 金(原版为攻击标记掉落,简化为击杀判定,金额自定)
+      if (hasPassive(this.run, "lucky_strike") && Math.random() < 0.08) {
+        this.run.gold += 2;
+        this.fx.damageText(e.x, e.y - e.def.radius - 12, "+2金", hex(C.yellow(0)), 2);
+        this.updateHud();
+      }
+      // 献祭匕:射出伤害=死者最大生命的追踪匕首(原版 enemies.lua:646-655 dmg=max_hp)
+      if (hasPassive(this.run, "ceremonial_dagger")) {
+        const a = this.rng.float(0, Math.PI * 2);
+        sfx("shoot");
+        this.projectiles.push(
+          new Projectile(this, {
+            x: e.x + Math.cos(a) * 8,
+            y: e.y + Math.sin(a) * 8,
+            vx: Math.cos(a) * 250,
+            vy: Math.sin(a) * 250,
+            dmg: Math.max(1, Math.round(e.maxHp)),
+            color: C.red(0),
+            homing: true,
+            ttl: 4,
+          }),
+        );
+      }
+    }
+  }
+
+  /** 撞击附加概率道具:震慑(眩晕 2s)/ 冲撞(强力击退) */
+  private onRamHitProcs(e: Enemy): void {
+    if (this.mods.stunChance > 0 && this.rng.bool(this.mods.stunChance)) {
+      e.stunT = 2;
+      this.fx.hitCircle(e.x, e.y, 12, C.yellow(0));
+    }
+    if (this.mods.kineticChance > 0 && this.rng.bool(this.mods.kineticChance)) {
+      const d = Math.hypot(e.x - this.units[0].x, e.y - this.units[0].y) || 1;
+      knock(
+        e,
+        (e.x - this.units[0].x) / d,
+        (e.y - this.units[0].y) / d,
+        400 * this.mods.knockDealtMult * (1 - e.knockResist),
+      );
+      this.fx.streak(e.x, e.y, (e.x - this.units[0].x) / d, (e.y - this.units[0].y) / d, 16, C.orange(0));
+    }
+  }
+
+  /** 天罚道具:每 5s 对全体敌人造成 10×谋士数 伤害(原版 player.lua:940-961) */
+  private divinePunishment(): void {
+    if (!hasPassive(this.run, "divine_punishment") || this.strategistCount === 0) return;
+    const targets = this.enemies.filter((e) => e.alive);
+    if (targets.length === 0) return;
+    this.shakeFx(80, 0.004);
+    for (const e of targets) {
+      this.fx.slash(e.x, e.y - 20, e.x, e.y, C.blue(0));
+      this.damageEnemy(e, 10 * this.strategistCount, 0, 0, 0, { silent: true });
     }
   }
 
   private damageUnit(u: Unit, dmg: number, dirX: number, dirY: number): void {
     if (!u.alive) return;
-    const amount = Math.max(1, Math.round(dmg * this.mods.incomingDmgMult));
+    // 硬化:武将阵亡后 3 秒减伤窗口(原版 +150% defense 的减伤折算)
+    const harden = this.hardenT > 0 ? 0.4 : 1;
+    const amount = Math.max(1, Math.round(dmg * this.mods.incomingDmgMult * harden));
     u.hp -= amount;
     u.hitFlash = 0.12;
     u.showHpT = 2;
     knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
+    // 分担:我方受击时全体敌人吃同额比例伤害(原版 crucio)
+    if (this.mods.shareDmgPct > 0) {
+      for (const e of this.enemies) {
+        if (e.alive) this.damageEnemy(e, amount * this.mods.shareDmgPct, 0, 0, 0, { silent: true });
+      }
+    }
     // 受击反应道具:豪猪术(8 向刺弹)/ 动力炸弹(震开周围敌人)
     if (hasPassive(this.run, "porcupine_technique")) {
       for (let k = 0; k < 8; k++) {
@@ -999,6 +1168,22 @@ export class ArenaScene extends Phaser.Scene {
       if (idx >= 0) this.units.splice(idx, 1);
       this.deaths += 1;
       this.empowerMult = 1 + this.deaths * this.mods.deathEmpower;
+      // 硬化:阵亡后 3 秒我方减伤窗口
+      if (hasPassive(this.run, "hardening")) {
+        this.hardenT = 3;
+        this.fx.hitCircle(this.units[0]?.x ?? u.x, this.units[0]?.y ?? u.y, 14, C.white(-1));
+      }
+      // 背水:只剩最后一名武将时回满血 + 全属性 20%(每次阵容只触发一次)
+      if (!this.lastStandApplied && this.units.length === 1 && hasPassive(this.run, "last_stand")) {
+        this.lastStandApplied = true;
+        const last = this.units[0];
+        last.hp = last.maxHp;
+        last.stats.dmg *= 1.2;
+        last.stats.attackSpeed *= 1.2;
+        last.stats.moveSpeed *= 1.2;
+        this.message("背水一战!", hex(C.yellow(0)));
+        this.fx.hitCircle(last.x, last.y, 18, C.yellow(0));
+      }
       if (idx === 0 && this.units[0]) {
         this.units[0].isLeader = true;
         this.message(`${this.units[0].def.name} 接管蛇首`, hex(C.fgAlt(0)));

@@ -22,8 +22,8 @@ export interface RunState {
   party: PartyMember[];
   shopLevel: number; // 1-5
   shopXp: number;
-  /** 已选被动(Stage 3);旧档迁移时补空 */
-  passives: { id: string; level: number }[];
+  /** 已出道具(③ 商店可升级/卖出;level 1-3,xp 为升档进度) */
+  passives: { id: string; level: number; xp?: number }[];
 }
 
 export const MAX_UNITS_BASE = 7;
@@ -96,4 +96,15 @@ export function addShopXp(run: RunState, n = 1): void {
 export function xpProgress(run: RunState): number {
   if (run.shopLevel >= 5) return 1;
   return Math.min(1, run.shopXp / XP_TO_LEVEL[run.shopLevel]);
+}
+
+/** 旧档迁移:补 passives 缺失字段(Stage 3 前无 passives,③ 前无 level/xp) */
+export function migrateRun(raw: unknown): RunState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const run = raw as RunState;
+  if (!Array.isArray(run.passives)) run.passives = [];
+  run.passives = run.passives.map((p) =>
+    typeof p === "string" ? { id: p, level: 1, xp: 0 } : { id: p.id, level: p.level ?? 1, xp: p.xp ?? 0 },
+  );
+  return run;
 }

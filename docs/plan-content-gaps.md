@@ -39,24 +39,27 @@
 - L25 通关演出:advanceAfterClear 已有"通关"大字,无需改
 - 已知:原版 L25 曲线假设 12 人满编+道具,低人数队伍会速冻(记入技术债,平衡期处理)
 
-## 3. 道具池商店化(最大工程,可再分两步)
+## 3. ✅ 道具池商店化
 
-### 池扩展:18 → ~40
-- 保留现有 18 个(语义不变)
-- 平移原版撞击/受击/经济系:heavy_impact、tremor、fracture、porcupine_technique、kinetic_bomb、
-  malediction(诅咒增伤)、hextouch(闪电注入)、lightning_strike、divine_punishment、
-  hive(蛇身周期出流寇)、baneling_burst、blunt_arrow(撞击击退弹)、meat_shield(蛇身减伤)……
-- 每个新道具 = 一条 PASSIVES 定义 + apply(mods) 或事件钩子;按"撞后发生什么"优先排序
+### 池扩展:23 → 42(已实现)
+- 保留现有 23 个(18 自定 + ② 的 5 个撞墙族,均不可升级)
+- 新增 19 个原版锚定道具(数值出处 main.lua:1306-1400):
+  - 敌人削弱系(可升级):侵蚀 vulnerability(受伤 +10/20/30%)、缚时 temporal_chains(移速 -10/20/30%)、慑敌 intimidation(生成生命 -10/20/30%)、处决 culling_strike(精英 10/20/30% 斩杀线)
+  - 暴击/治疗/弹幕系(可升级):会心 critical_strike、赐福 blessing、强弩 ballista(弹幕伤害,作用于 spawnProjectile 统一入口)、震荡 amplify / 扩域 magnify(作用于张飞/马超/诸葛亮撞击 AoE)
+  - 撞击事件系(可升级):回旋 ouroboros_technique_r(蛇头转向发射 2/3/4 弹/秒)、分担 crucio(受击反弹全敌 20/30/40%)、刺杀 assassination(骑系蛇头普撞减半/暴击 ×8/10/12)、震慑 stunning_strike(眩晕 2s)、冲撞 kinetic_strike(强推)
+  - 击杀/生存/经济系(不可升级):献祭匕 ceremonial_dagger(匕首伤害=死者最大生命,enemies.lua:646-655)、幸运 lucky_strike(8% 掉 2 金,金额自定)、背水 last_stand、硬化 hardening(-60% 受伤 3s,原版 +150% defense 折算)、天罚 divine_punishment(每 5s 全敌 10×谋士数,player.lua:940-961)
+- hive/baneling_burst/meat_shield 依赖"我方流寇"系统,顺延到 ④;诅咒系(malediction/hextouch)无 curser 职业,不做
 
-### 商店购买与升级
-- 商店左侧新增道具卡区(原版布局:4 列网格,buy_screen.lua:391-399),3~4 张在售
-- 购买花费 = 道具 tier;重复购买 = 道具升级(原版 ItemCard 带 xp/level,部分 unlevellable)
-- 4 选 1 保留为免费获取途径;商店等级影响道具品阶权重(与单位卡同规则)
-- 存档:run.passives 增加 level 字段(默认 1,旧档迁移补 1)
+### 升级与卖出(原版精确对齐 buy_screen.lua:1425-1487)
+- 原版商店**不出售道具**,只经营已拥有道具:左键 5 金 +1 经验,1→2 级需 2 经验、2→3 级需 3 经验;右键卖出返 10/20/30 金回池(移除即回池)
+- 道具来源保持过关 4 选 1(level 1 入手);不可升级 = `levels` 字段缺失(unlevellable_items 同名单逻辑)
+- 存档:run.passives 带 level/xp;economy.migrateRun 统一迁移旧档(缺字段补 1/0,字符串条目兼容)
 
-### 触点
-- passives.ts(池+apply)、ShopScene(道具卡区 UI/热区/购买)、mods.ts(新字段)、
-  ArenaScene(事件钩子:受击/撞墙/击杀)、tables.ts(道具权重)
+### 触点(已实现)
+- passives.ts(池+apply(m,level)+升级经济)、ShopScene(卡片压缩 + 底部 8 格道具条 + 悬停提示 + 点击/右键)、
+  mods.ts(12 个新字段)、ArenaScene(天罚计时/眩晕/处决/幸运/献祭匕/分担/背水/硬化/回旋/慑敌缚时刷怪削减)、
+  Projectile(homing 追踪)、Enemy(stunT)
+- 已知偏差:幸运简化为击杀判定(原版为攻击标记掉落);刺杀只作用于蛇头接触伤害(撞击特效全额)
 
 ## 4. 召唤物/环绕弹(最后)
 

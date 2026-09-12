@@ -80,11 +80,11 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 张飞:震波 —— 撞击点 AoE,被震敌人撞墙吃 3 倍(Juggernaut 原型)
   zhangfei: (self, world, ctx) => {
-    const r = (ctx.phantomR + 12) * (self.level === 3 ? 1.5 : 1);
+    const r = (ctx.phantomR + 12) * (self.level === 3 ? 1.5 : 1) * world.mods.aoeRadiusMult;
     for (const e of world.enemies) {
       if (!e.alive) continue;
       if (circleOverlap(ctx.impactX, ctx.impactY, r, e.x, e.y, e.radius)) {
-        world.dealDamage(e, self.stats.dmg * 0.6, ctx.dirX, ctx.dirY, 220);
+        world.dealDamage(e, self.stats.dmg * 0.6 * world.mods.aoeDmgMult, ctx.dirX, ctx.dirY, 220);
         e.wallSlamT = 1.5;
         e.wallSlamDmg = self.stats.dmg;
       }
@@ -127,11 +127,11 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 马超:击退连环 —— 大范围强推 + 撞墙标记
   machao: (self, world, ctx) => {
-    const r = ctx.phantomR * 2.2;
+    const r = ctx.phantomR * 2.2 * world.mods.aoeRadiusMult;
     for (const e of world.enemies) {
       if (!e.alive) continue;
       if (circleOverlap(ctx.impactX, ctx.impactY, r, e.x, e.y, e.radius)) {
-        world.dealDamage(e, self.stats.dmg * 0.4, ctx.dirX, ctx.dirY, 260);
+        world.dealDamage(e, self.stats.dmg * 0.4 * world.mods.aoeDmgMult, ctx.dirX, ctx.dirY, 260);
         e.wallSlamT = 1.2;
         e.wallSlamDmg = self.stats.dmg * 0.5;
       }
@@ -141,13 +141,14 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 诸葛亮:爆裂 —— 撞击点爆炸
   zhugeliang: (self, world, ctx) => {
+    const r = 20 * world.mods.aoeRadiusMult;
     for (const e of world.enemies) {
       if (!e.alive) continue;
-      if (circleOverlap(ctx.impactX, ctx.impactY, 20, e.x, e.y, e.radius)) {
-        world.dealDamage(e, self.stats.dmg * 0.8, ctx.dirX, ctx.dirY, 100);
+      if (circleOverlap(ctx.impactX, ctx.impactY, r, e.x, e.y, e.radius)) {
+        world.dealDamage(e, self.stats.dmg * 0.8 * world.mods.aoeDmgMult, ctx.dirX, ctx.dirY, 100);
       }
     }
-    world.fx.hitCircle(ctx.impactX, ctx.impactY, 20, C.orange(0));
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, r, C.orange(0));
     world.fx.burst(ctx.impactX, ctx.impactY, C.orange(0), 14, 100);
   },
 

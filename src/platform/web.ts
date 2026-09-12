@@ -1,4 +1,4 @@
-import type { RunState } from "../core/economy";
+import { type RunState, migrateRun } from "../core/economy";
 import type { Platform, ProgressData, SettingsData } from "./types";
 
 const KEY = "sanguo-rx:progress";
@@ -28,10 +28,8 @@ export const webPlatform: Platform = {
     try {
       const raw = localStorage.getItem(RUN_KEY);
       if (!raw) return null;
-      const run = JSON.parse(raw) as RunState;
-      // 旧档迁移:Stage 3 前的存档没有 passives 字段
-      if (!run.passives) run.passives = [];
-      return run;
+      // 旧档迁移(缺失字段补默认)集中在 economy.migrateRun
+      return migrateRun(JSON.parse(raw));
     } catch {
       return null;
     }

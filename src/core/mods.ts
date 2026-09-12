@@ -33,6 +33,31 @@ export interface Mods {
   killHeal: number;
   /** 每阵亡一名武将的全队伤害加成(遗志) */
   deathEmpower: number;
+  // ---- ③ 道具池新增(数值锚定原版 main.lua passive_descriptions)----
+  /** 敌人受到伤害 +(侵蚀) */
+  enemyVuln: number;
+  /** 敌人移速 -(缚时) */
+  enemySlow: number;
+  /** 敌人生成时最大生命 -(慑敌) */
+  enemyHpCut: number;
+  /** 弹幕伤害倍率(强弩) */
+  projDmgMult: number;
+  /** 爆炸/震波伤害倍率(震荡) */
+  aoeDmgMult: number;
+  /** 爆炸/震波范围倍率(扩域) */
+  aoeRadiusMult: number;
+  /** 蛇头转向时每秒发射的刺弹数(回旋) */
+  turnShootRate: number;
+  /** 我方受击时全体敌人受到的同额伤害比例(分担) */
+  shareDmgPct: number;
+  /** 刺杀:骑系蛇头暴击伤害倍率(0 = 未启用;普通撞击减半) */
+  assassinCritMult: number;
+  /** 精英生命低于该比例时直接斩杀(处决) */
+  cullingPct: number;
+  /** 撞击震晕概率(震慑,眩晕 2 秒) */
+  stunChance: number;
+  /** 撞击强力击退概率(冲撞) */
+  kineticChance: number;
 }
 
 export function baseMods(): Mods {
@@ -54,5 +79,17 @@ export function baseMods(): Mods {
     goldGainMult: 1,
     killHeal: 0,
     deathEmpower: 0,
+    enemyVuln: 0,
+    enemySlow: 0,
+    enemyHpCut: 0,
+    projDmgMult: 1,
+    aoeDmgMult: 1,
+    aoeRadiusMult: 1,
+    turnShootRate: 0,
+    shareDmgPct: 0,
+    assassinCritMult: 0,
+    cullingPct: 0,
+    stunChance: 0,
+    kineticChance: 0,
   };
 }
