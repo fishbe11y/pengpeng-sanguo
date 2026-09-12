@@ -58,6 +58,23 @@ export interface Mods {
   stunChance: number;
   /** 撞击强力击退概率(冲撞) */
   kineticChance: number;
+  // ---- ④ 召唤物/环绕弹 ----
+  /** 环绕弹数量(灵珠) */
+  orbCount: number;
+  /** 环绕弹角速度倍率(环轨) */
+  orbSpeedMult: number;
+  /** 环绕半径倍率(灵视) */
+  orbRangeMult: number;
+  /** 环绕弹伤害倍率(灵噬) */
+  orbDmgMult: number;
+  /** 炮台布置间隔秒(天工,0 = 未启用) */
+  turretInterval: number;
+  /** 每次吞噬撞击放出的自爆体数(死士) */
+  bombCountPerRam: number;
+  /** 构造体消失时爆炸的伤害倍率(殉爆,0 = 未启用) */
+  constructInstability: number;
+  /** 构造体攻击重复一次(再装) */
+  rearm: boolean;
 }
 
 export function baseMods(): Mods {
@@ -91,5 +108,13 @@ export function baseMods(): Mods {
     cullingPct: 0,
     stunChance: 0,
     kineticChance: 0,
+    orbCount: 0,
+    orbSpeedMult: 1,
+    orbRangeMult: 1,
+    orbDmgMult: 1,
+    turretInterval: 0,
+    bombCountPerRam: 0,
+    constructInstability: 0,
+    rearm: false,
   };
 }

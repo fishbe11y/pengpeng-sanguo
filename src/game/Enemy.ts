@@ -40,6 +40,8 @@ export class Enemy {
   wallSlamDmg = 0;
   /** 震慑道具:眩晕期间不索敌不攻击(场景递减) */
   stunT = 0;
+  /** 环绕弹单敌命中冷却(防机关枪) */
+  orbCd = 0;
   /** randomizer boss 变色提示 */
   colorOverride?: number;
   /** 实例化后的实际数值(关卡成长曲线在刷怪时写入) */

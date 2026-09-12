@@ -25,6 +25,7 @@ import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import { saveSettings, settings } from "../core/settings";
 import type { CharacterDef, EnemyDef } from "../core/types";
+import { Construct } from "../game/Construct";
 import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
@@ -92,6 +93,11 @@ export class ArenaScene extends Phaser.Scene {
   private lastHeading = 0;
   private turnEmit = 0;
   private strategistCount = 0;
+  /** ④ 环绕弹/构造体:全局旋转角 / 构造体列表 / 炮台布置计时 */
+  private orbAngle = 0;
+  private orbGfx!: Phaser.GameObjects.Graphics;
+  private constructs: Construct[] = [];
+  private turretTimer = 0;
   private paused = false;
   private pauseGfx!: Phaser.GameObjects.Graphics;
   private pauseTexts: Phaser.GameObjects.Text[] = [];
@@ -143,6 +149,10 @@ export class ArenaScene extends Phaser.Scene {
     this.punishT = 5;
     this.lastHeading = 0;
     this.turnEmit = 0;
+    this.orbAngle = 0;
+    for (const c of this.constructs) c.destroy();
+    this.constructs = [];
+    this.turretTimer = 0;
     this.strategistCount = this.run.party.filter((m) =>
       CHARACTER_BY_ID[m.id].classes.includes("strategist"),
     ).length;
@@ -153,6 +163,7 @@ export class ArenaScene extends Phaser.Scene {
     this.drawBackground();
     this.fx = new FxLayer(this, 5);
     this.phantomGfx = this.add.graphics().setDepth(2);
+    this.orbGfx = this.add.graphics().setDepth(3);
     this.world = {
       units: this.units,
       enemies: this.enemies,
@@ -314,6 +325,8 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
     this.drawPhantom();
+    this.drawOrbs();
+    for (const c of this.constructs) c.draw();
     for (const u of this.units) u.draw();
     for (const e of this.enemies) {
       if (e.alive) e.draw();
@@ -322,6 +335,25 @@ export class ArenaScene extends Phaser.Scene {
     for (const p of this.enemyProjectiles) p.draw();
     this.drawPull();
     this.fx.draw();
+  }
+
+  /** ④ 环绕弹:小蓝珠绕蛇头(位置纯几何,无状态) */
+  private drawOrbs(): void {
+    const g = this.orbGfx;
+    g.clear();
+    const count = Math.floor(this.mods.orbCount);
+    const leader = this.units[0];
+    if (count <= 0 || !leader) return;
+    const radius = 14 * this.mods.orbRangeMult;
+    for (let i = 0; i < count; i++) {
+      const a = this.orbAngle + (i / count) * Math.PI * 2;
+      const ox = leader.x + Math.cos(a) * radius;
+      const oy = leader.y + Math.sin(a) * radius;
+      g.fillStyle(C.purple(0), 0.5);
+      g.fillCircle(ox, oy, 4);
+      g.fillStyle(C.blue(0), 1);
+      g.fillCircle(ox, oy, 2.5);
+    }
   }
 
   /** 引力渠帅的引力圈 */
@@ -402,6 +434,10 @@ export class ArenaScene extends Phaser.Scene {
       this.rotatedThisStep = false;
       this.rotateHead();
     }
+    // ④ 环绕弹与构造体(hash 已重建,索敌/碰撞可用)
+    this.orbAngle += dt * 2.5 * this.mods.orbSpeedMult;
+    this.stepOrbs();
+    this.stepConstructs(dt);
     this.stepProjectiles(dt);
     this.stepEnemyProjectiles(dt);
     this.stepPull(dt);
@@ -498,6 +534,7 @@ export class ArenaScene extends Phaser.Scene {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.showHpT = Math.max(0, e.showHpT - dt);
+      e.orbCd = Math.max(0, e.orbCd - dt);
       // 震慑:眩晕中只吃击退惯性,不索敌不攻击不施法
       e.stunT = Math.max(0, e.stunT - dt);
       if (e.stunT > 0) {
@@ -567,6 +604,22 @@ export class ArenaScene extends Phaser.Scene {
               sfx(wasBig ? "hitCrit" : "hit");
               this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
               this.triggerRamEffect(target, e, -dx / l, -dy / l, impactR);
+              // 死士:吞噬撞击放出 self-destruct 构造体,从撞击点冲向下一个目标
+              if (this.mods.bombCountPerRam > 0) {
+                for (let k = 0; k < this.mods.bombCountPerRam; k++) {
+                  const a = this.rng.float(0, Math.PI * 2);
+                  this.constructs.push(
+                    new Construct(
+                      this,
+                      "bomb",
+                      e.x + Math.cos(a) * 6,
+                      e.y + Math.sin(a) * 6,
+                      target.stats.dmg * 0.8,
+                      6,
+                    ),
+                  );
+                }
+              }
               this.rotatedThisStep = true;
               target.ramCd = 0.4;
               dealt = true;
@@ -749,6 +802,50 @@ export class ArenaScene extends Phaser.Scene {
       if (!e.alive) {
         e.destroy();
         this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  /** ④ 环绕弹:绕蛇头旋转,接触造成 50%×灵噬 伤害(单敌 0.5s 冷却防机关枪) */
+  private stepOrbs(): void {
+    const count = Math.floor(this.mods.orbCount);
+    const leader = this.units[0];
+    if (count <= 0 || !leader) return;
+    const radius = 14 * this.mods.orbRangeMult;
+    const dmg = leader.stats.dmg * 0.5 * this.mods.orbDmgMult;
+    for (let i = 0; i < count; i++) {
+      const a = this.orbAngle + (i / count) * Math.PI * 2;
+      const ox = leader.x + Math.cos(a) * radius;
+      const oy = leader.y + Math.sin(a) * radius;
+      for (const e of this.hash.query(ox, oy, 21)) {
+        if (!e.alive || e.orbCd > 0) continue;
+        if (circleOverlap(ox, oy, 3, e.x, e.y, e.radius)) {
+          e.orbCd = 0.5;
+          this.damageEnemy(e, dmg, Math.cos(a), Math.sin(a), 60);
+        }
+      }
+    }
+  }
+
+  /** ④ 构造体:天工定时布置炮台;自爆体冲向敌人;寿命尽移除(殉爆在 Construct 内结算) */
+  private stepConstructs(dt: number): void {
+    const leader = this.units[0];
+    if (leader && this.mods.turretInterval > 0) {
+      this.turretTimer -= dt;
+      if (this.turretTimer <= 0) {
+        this.turretTimer = this.mods.turretInterval;
+        this.constructs.push(new Construct(this, "turret", leader.x, leader.y, leader.stats.dmg * 0.8, 10));
+        this.fx.hitCircle(leader.x, leader.y, 12, C.blue(0));
+        sfx("buy");
+      }
+    }
+    for (let i = this.constructs.length - 1; i >= 0; i--) {
+      const c = this.constructs[i];
+      const res = c.step(this.world, dt, this.mods.rearm, this.mods.constructInstability);
+      if (res) {
+        if (res === "hit") sfx("hitCrit");
+        c.destroy();
+        this.constructs.splice(i, 1);
       }
     }
   }

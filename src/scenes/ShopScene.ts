@@ -123,7 +123,9 @@ export class ShopScene extends Phaser.Scene {
         .zone(ITEM_X + i * (ITEM_W + 2) + ITEM_W / 2, ITEM_Y + ITEM_H / 2, ITEM_W, ITEM_H)
         .setInteractive({ useHandCursor: true });
       const idx = i;
-      zone.on("pointerover", () => (this.hoverItem = idx));
+      zone.on("pointerover", () => {
+        this.hoverItem = idx;
+      });
       zone.on("pointerout", () => {
         if (this.hoverItem === idx) this.hoverItem = -1;
       });

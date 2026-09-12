@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  type PassiveDef,
   ITEM_XP_COST,
   PASSIVES,
+  type PassiveDef,
   buyItemXp,
   drawPassives,
   itemSellPrice,
@@ -97,7 +97,9 @@ describe("旧档迁移", () => {
   });
 
   it("字符串被动(更旧存档)与缺 level 条目补默认 1", () => {
-    const run = migrateRun({ passives: ["fengrui", { id: "bati" }, { id: "blessing", level: 2 }] }) as RunState;
+    const run = migrateRun({
+      passives: ["fengrui", { id: "bati" }, { id: "blessing", level: 2 }],
+    }) as RunState;
     expect(run.passives[0]).toEqual({ id: "fengrui", level: 1, xp: 0 });
     expect(run.passives[1]).toEqual({ id: "bati", level: 1, xp: 0 });
     expect(run.passives[2]).toEqual({ id: "blessing", level: 2, xp: 0 });
@@ -105,5 +107,56 @@ describe("旧档迁移", () => {
 
   it("null 返回 null", () => {
     expect(migrateRun(null)).toBeNull();
+  });
+});
+
+describe("④ 环绕弹/构造体道具", () => {
+  it("computeMods:灵珠数量与灵噬伤害按等级取值", async () => {
+    const { computeMods } = await import("../src/content/sanguo/passives");
+    const run = freshRun();
+    run.passives = [
+      { id: "psyker_orbs", level: 3, xp: 0 },
+      { id: "psychosink", level: 2, xp: 0 },
+      { id: "orbitism", level: 1, xp: 0 },
+      { id: "psychosense", level: 1, xp: 0 },
+    ];
+    const m = computeMods(run);
+    expect(m.orbCount).toBe(4);
+    expect(m.orbDmgMult).toBeCloseTo(1.8);
+    expect(m.orbSpeedMult).toBeCloseTo(1.25);
+    expect(m.orbRangeMult).toBeCloseTo(1.33);
+  });
+
+  it("computeMods:天工间隔/死士数量/殉爆/再装", async () => {
+    const { computeMods } = await import("../src/content/sanguo/passives");
+    const run = freshRun();
+    run.passives = [
+      { id: "automaton", level: 3, xp: 0 },
+      { id: "saboteur", level: 2, xp: 0 },
+      { id: "construct_instability", level: 2, xp: 0 },
+      { id: "rearm", level: 1, xp: 0 },
+    ];
+    const m = computeMods(run);
+    expect(m.turretInterval).toBe(4);
+    expect(m.bombCountPerRam).toBe(2);
+    expect(m.constructInstability).toBeCloseTo(2.5);
+    expect(m.rearm).toBe(true);
+  });
+
+  it("新道具均可抽中且在池中(池扩到 50)", async () => {
+    const { PASSIVES } = await import("../src/content/sanguo/passives");
+    expect(PASSIVES.length).toBe(50);
+    for (const id of [
+      "psyker_orbs",
+      "orbitism",
+      "psychosense",
+      "psychosink",
+      "automaton",
+      "saboteur",
+      "construct_instability",
+      "rearm",
+    ]) {
+      expect(PASSIVES.some((d) => d.id === id)).toBe(true);
+    }
   });
 });

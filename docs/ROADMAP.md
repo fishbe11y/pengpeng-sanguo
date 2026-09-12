@@ -70,14 +70,10 @@
 > 原版代码核对日期 2026-09;细节底稿见 snkrx-heroes.md / snkrx-analysis.md。
 
 **内容层(与"撞了之后发生什么"直接相关,优先级高):**
-1. **道具池 84 vs 锦囊 18**:原版 84 个 passive 是商店可购买+可升级(带 xp/level,部分 unlevellable)的 build 支柱;
-   我们 18 个锦囊只能每 3 关 4 选 1、不可购买。撞击系道具(heavy_impact 撞墙重击 / tremor 震波 /
-   fracture 碎裂 / porcupine_technique 反伤 / kinetic_bomb)与撞击流天然契合,应优先平移
-2. **L25 终局 boss**:原版 level_to_boss 含 25 关 randomizer(随机切换行为);我们 25 关无 boss
-   (isBossLevel=level%6==0 不含 25)。bossKind 也缺 randomizer 一档
-3. **召唤物/环绕弹职业机制**:原版 conjurer(炮台/炸弹/树)、psyker(环绕弹)是"第二输出位";
-   撞击体系下可做成"蛇身挂环绕弹/蛇身召唤物"
-4. **撞墙道具系**:heavy_impact/tremor/fracture 的撞墙后果族——wallSlam 机制已有,差道具层
+1. ~~**道具池 84 vs 锦囊 18**~~ ✅ 已完成(③,池 50 个:商店点击升级 5金/经验、右键卖出回池,原版节奏;详见 plan-content-gaps.md)
+2. ~~**L25 终局 boss**~~ ✅ 已完成(②,randomizer 行为轮盘 + 彩色变色预兆)
+3. ~~**召唤物/环绕弹职业机制**~~ ✅ 已完成(④,灵珠/环轨/灵视/灵噬 环绕弹系 + 天工炮台/死士自爆体/殉爆/再装;天工/死士为自定,锚定原版 Sentry/Saboteur)
+4. ~~**撞墙道具系**~~ ✅ 已完成(②,heavy_impact/tremor/fracture + 豪猪术/动力炸弹)
 
 **系统层(小而值得):**
 5. 战斗内暂停菜单(原版 ESC:继续 / 回主菜单);手柄在菜单/商店的导航

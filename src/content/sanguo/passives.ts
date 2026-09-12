@@ -325,6 +325,79 @@ export const PASSIVES: PassiveDef[] = [
     desc: "每 5 秒对全体敌人造成 10×谋士数 伤害",
     apply: () => {},
   },
+  // ---- ④ 环绕弹系(psyker 原型,数值照抄原版 main.lua)----
+  {
+    id: "psyker_orbs",
+    name: "灵珠",
+    desc: "环绕弹 +1/2/4 颗,绕蛇头旋转,接触造成 50% 伤害",
+    levels: [1, 2, 4],
+    apply: (m, lvl) => {
+      m.orbCount += lv(lvl, [1, 2, 4]);
+    },
+  },
+  {
+    id: "orbitism",
+    name: "环轨",
+    desc: "环绕弹转速 +25/50/75%",
+    levels: [1.25, 1.5, 1.75],
+    apply: (m, lvl) => {
+      m.orbSpeedMult *= lv(lvl, [1.25, 1.5, 1.75]);
+    },
+  },
+  {
+    id: "psychosense",
+    name: "灵视",
+    desc: "环绕半径 +33/66/99%",
+    levels: [1.33, 1.66, 1.99],
+    apply: (m, lvl) => {
+      m.orbRangeMult *= lv(lvl, [1.33, 1.66, 1.99]);
+    },
+  },
+  {
+    id: "psychosink",
+    name: "灵噬",
+    desc: "环绕弹伤害 +40/80/120%",
+    levels: [1.4, 1.8, 2.2],
+    apply: (m, lvl) => {
+      m.orbDmgMult *= lv(lvl, [1.4, 1.8, 2.2]);
+    },
+  },
+  // ---- ④ 构造体系(天工/死士为自定,锚定原版 Sentry 7s 部署/Saboteur 冲撞自爆 2×AoE;殉爆/再装数值照抄)----
+  {
+    id: "automaton",
+    name: "天工",
+    desc: "每 8/6/4 秒在蛇头处布置炮台,自动射击最近敌人",
+    levels: [8, 6, 4],
+    apply: (m, lvl) => {
+      m.turretInterval = lv(lvl, [8, 6, 4]);
+    },
+  },
+  {
+    id: "saboteur",
+    name: "死士",
+    desc: "吞噬撞击放出 1/2/3 枚自爆体,冲向最近敌人爆炸",
+    levels: [1, 2, 3],
+    apply: (m, lvl) => {
+      m.bombCountPerRam += lv(lvl, [1, 2, 3]);
+    },
+  },
+  {
+    id: "construct_instability",
+    name: "殉爆",
+    desc: "构造体消失时爆炸,造成 100/150/200% 伤害",
+    levels: [2, 2.5, 3],
+    apply: (m, lvl) => {
+      m.constructInstability = lv(lvl, [2, 2.5, 3]);
+    },
+  },
+  {
+    id: "rearm",
+    name: "再装",
+    desc: "构造体攻击重复一次",
+    apply: (m) => {
+      m.rearm = true;
+    },
+  },
 ];
 
 /** 羁绊激活状态 */
