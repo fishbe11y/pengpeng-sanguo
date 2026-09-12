@@ -37,6 +37,12 @@ export interface CombatWorld {
   deployTurret(x: number, y: number, dmg: number, lifetime: number): void;
   /** 放出我方虫兵:冲向最近敌人接触造成单发伤害后消散(木鹿/沙摩柯/潘凤) */
   deployCritter(x: number, y: number, dmg: number, lifetime: number): void;
+  /** 放出自爆体:冲向最近敌人,接触 2×AoE 爆炸(胡车儿/死士) */
+  deployBomb(x: number, y: number, dmg: number, lifetime: number): void;
+  /** 治疗树:放置后每 2.5s 治疗最低血武将 heal 点(董奉) */
+  deployHealTree(x: number, y: number, heal: number, lifetime: number): void;
+  /** 幻影:t 秒内 90px 内的敌人改追该点(管辂) */
+  placeDecoy(x: number, y: number, t: number): void;
   /** 治疗当前血量最低的武将(糜夫人) */
   healLowestUnit(amount: number): void;
   /** 给血量最低的武将施加"神佑":下一次致死伤害免死满血(糜夫人 3★) */
@@ -607,6 +613,80 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 甄宓(Merchant):无撞击特效 —— 利息上限光环走 AURAS
   zhenmi: () => {},
+
+  // ---- 批量三(v2.5):凑齐 54 将 ----
+
+  // 张角(Stormweaver):无撞击特效 —— 连锁闪电走 HERO_PERIODICS
+  zhangjiao: () => {},
+  // 邓艾(Miner):无撞击特效 —— 定期追踪矿镐走 HERO_PERIODICS
+  dengai: () => {},
+
+  // 曹仁(Warden):力场 —— 撞击时把周围敌人推离(无伤害),3★ 范围 60
+  caoren: (self, world, ctx) => {
+    const r = self.level === 3 ? 60 : 45;
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      if (circleOverlap(ctx.impactX, ctx.impactY, r, e.x, e.y, e.radius)) {
+        const d = Math.hypot(e.x - ctx.impactX, e.y - ctx.impactY) || 1;
+        world.dealDamage(e, 0, (e.x - ctx.impactX) / d, (e.y - ctx.impactY) / d, 280);
+      }
+    }
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, r, C.blue(0));
+  },
+
+  // 董奉(Carver):撞击点种下治疗树,8 秒内每 2.5s 治疗最低血武将(3★ 双棵)
+  dongfeng: (self, world, ctx) => {
+    const heal = self.stats.dmg * 0.8;
+    world.deployHealTree(ctx.impactX, ctx.impactY, heal, 8);
+    if (self.level === 3) world.deployHealTree(self.x, self.y, heal, 8);
+  },
+
+  // 许攸(Usurer):对随机敌人造成 伤害×3×场上被诅咒数(3★ ×5)
+  xuyou: (self, world, ctx) => {
+    const t = nearestEnemies(world, ctx.impactX, ctx.impactY, 8);
+    if (t.length === 0) return;
+    const cursedCount = world.enemies.filter((e) => e.alive && e.curseT > 0).length;
+    const target = t[Math.floor(Math.random() * t.length)];
+    const mult = self.level === 3 ? 5 : 3;
+    world.dealDamage(target, self.stats.dmg * mult * Math.max(1, cursedCount), ctx.dirX, ctx.dirY, 60);
+    world.fx.damageText(target.x, target.y - 20, "债!", "#ffd94a", 2);
+  },
+
+  // 胡车儿(Saboteur):撞击放出 2 枚自爆体,冲向敌人 2×AoE 爆炸(3★ 3 枚)
+  hucheer: (self, world) => {
+    const n = self.level === 3 ? 3 : 2;
+    for (let k = 0; k < n; k++) {
+      world.deployBomb(self.x, self.y, self.stats.dmg * 2, 6);
+    }
+  },
+
+  // 夏侯渊(Hunter):追踪猎刃 4 枚,优先锁定自爆怪/虫兵(3★ 6 枚)
+  xiahouyuan: (self, world, ctx) => {
+    const n = self.level === 3 ? 6 : 4;
+    const critters = world.enemies.filter((e) => e.alive && e.def.id === "critter");
+    const rest = nearestEnemies(world, ctx.impactX, ctx.impactY, n).filter((e) => e.def.id !== "critter");
+    const targets = [...critters.slice(0, n), ...rest].slice(0, n);
+    const speed = 180 * world.mods.projSpeedMult;
+    for (const t of targets) {
+      const a = Math.atan2(t.y - self.y, t.x - self.x);
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        self.stats.dmg * 0.7,
+        self.def.color,
+        undefined,
+        undefined,
+        true,
+      );
+    }
+  },
+
+  // 管辂(Illusionist):撞击点留下幻影,3 秒内附近敌人改追幻影(3★ 4 秒)
+  guanlu: (self, world, ctx) => {
+    world.placeDecoy(ctx.impactX, ctx.impactY, self.level === 3 ? 4 : 3);
+  },
 };
 
 /**
@@ -674,6 +754,63 @@ export const HERO_PERIODICS: Partial<Record<CharacterId, PeriodicDef>> = {
     interval: (lv) => (lv >= 3 ? 4.5 : 6),
     fire: (self, world) => {
       world.deployTurret(self.x, self.y, self.stats.dmg * 0.8, 10);
+    },
+  },
+  // 张角(Stormweaver):连锁闪电 —— 随机敌人起跳,逐跳 ×0.7 跳向最近未命中者
+  zhangjiao: {
+    interval: (lv) => (lv >= 3 ? 6 : 8),
+    fire: (self, world, lv) => {
+      const jumps = lv >= 3 ? 5 : 3;
+      const pool = world.enemies.filter((e) => e.alive);
+      if (pool.length === 0) return;
+      let cur: Enemy | null = pool[Math.floor(Math.random() * pool.length)];
+      const hit = new Set<Enemy>([cur]);
+      let dmg = self.stats.dmg * 1.2;
+      for (let k = 0; k < jumps && cur; k++) {
+        world.dealDamage(cur, dmg, 0, 0, 40);
+        world.fx.streak(cur.x, cur.y - 20, 0, 20, 14, C.yellow(0));
+        dmg *= 0.7;
+        let next: Enemy | null = null;
+        let best = Number.POSITIVE_INFINITY;
+        for (const o of world.enemies) {
+          if (!o.alive || hit.has(o)) continue;
+          const d = (o.x - cur.x) ** 2 + (o.y - cur.y) ** 2;
+          if (d < best && d < 130 * 130) {
+            best = d;
+            next = o;
+          }
+        }
+        cur = next;
+        if (cur) hit.add(cur);
+      }
+      world.fx.burst(self.x, self.y, C.yellow(0), 6, 50);
+    },
+  },
+  // 邓艾(Miner):定期对最近敌人发射追踪矿镐
+  dengai: {
+    interval: (lv) => (lv >= 3 ? 3 : 4),
+    fire: (self, world, lv) => {
+      const n = lv >= 3 ? 2 : 1;
+      const targets = world.enemies
+        .filter((e) => e.alive)
+        .sort(
+          (a, b) => (a.x - self.x) ** 2 + (a.y - self.y) ** 2 - ((b.x - self.x) ** 2 + (b.y - self.y) ** 2),
+        )
+        .slice(0, n);
+      for (const t of targets) {
+        const a = Math.atan2(t.y - self.y, t.x - self.x);
+        world.spawnProjectile(
+          self.x,
+          self.y,
+          Math.cos(a) * 150,
+          Math.sin(a) * 150,
+          self.stats.dmg * 0.8,
+          self.def.color,
+          undefined,
+          undefined,
+          true,
+        );
+      }
     },
   },
 };

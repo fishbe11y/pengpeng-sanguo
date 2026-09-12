@@ -46,7 +46,15 @@ export type CharacterId =
   | "wuguotai"
   | "zhangxiu"
   | "zhenmi"
-  | "dianwei";
+  | "dianwei"
+  | "zhangjiao"
+  | "caoren"
+  | "dengai"
+  | "dongfeng"
+  | "xuyou"
+  | "hucheer"
+  | "xiahouyuan"
+  | "guanlu";
 
 export type EnemyId =
   | "huangjin"

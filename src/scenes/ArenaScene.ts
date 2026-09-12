@@ -74,6 +74,8 @@ export class ArenaScene extends Phaser.Scene {
   private blasts: { t: number; x: number; y: number; r: number; dmg: number }[] = [];
   /** 持续毒圈队列(于吉/左慈,world.dotArea):每 0.4s 对圈内敌人结算 */
   private dots: { x: number; y: number; r: number; dps: number; t: number; tickT: number }[] = [];
+  /** 幻影诱敌(管辂):附近敌人改追该点 */
+  private decoy: { x: number; y: number; t: number } | null = null;
   private pullGfx!: Phaser.GameObjects.Graphics;
   private readonly hash = new SpatialHash<Enemy>();
   private readonly path = new PathHistory();
@@ -147,6 +149,7 @@ export class ArenaScene extends Phaser.Scene {
     this.pull = null;
     this.blasts = [];
     this.dots = [];
+    this.decoy = null;
     this.spawnQueue = [];
     this.path.clear();
     this.betweenTimer = 2.2;
@@ -220,6 +223,14 @@ export class ArenaScene extends Phaser.Scene {
       dotArea: (x, y, r, dps, duration) => {
         this.dots.push({ x, y, r, dps, t: duration, tickT: 0.4 });
       },
+      // 幻影(管辂):t 秒内附近敌人改追该点
+      placeDecoy: (x, y, t) => {
+        this.decoy = { x, y, t };
+      },
+      // 治疗树(董奉):放置后周期治疗最低血武将
+      deployHealTree: (x, y, heal, lifetime) => {
+        this.constructs.push(new Construct(this, "healtree", x, y, heal, lifetime));
+      },
       // 永久增伤叠层(典韦自损流)
       empower: (delta) => {
         this.empowerMult += delta;
@@ -232,6 +243,9 @@ export class ArenaScene extends Phaser.Scene {
       },
       deployCritter: (x, y, dmg, lifetime) => {
         this.constructs.push(new Construct(this, "critter", x, y, dmg, lifetime));
+      },
+      deployBomb: (x, y, dmg, lifetime) => {
+        this.constructs.push(new Construct(this, "bomb", x, y, dmg, lifetime));
       },
       healLowestUnit: (amount) => this.healLowest(amount),
       blessLowestUnit: () => this.blessLowestUnit(),
@@ -510,6 +524,7 @@ export class ArenaScene extends Phaser.Scene {
     this.stepEnemyProjectiles(dt);
     this.stepBlasts(dt);
     this.stepDotAreas(dt);
+    this.stepDecoy(dt);
     this.stepPull(dt);
     this.stepSpawns(dt);
     this.fx.step(dt);
@@ -651,13 +666,25 @@ export class ArenaScene extends Phaser.Scene {
         const dx = target.x - e.x;
         const dy = target.y - e.y;
         const l = Math.hypot(dx, dy) || 1;
-        e.lookX = dx / l;
-        e.lookY = dy / l;
+        // 幻影诱敌(管辂):附近敌人改朝幻影位置移动(眼睛也看向幻影),脱离真实小队
+        let ax = dx / l;
+        let ay = dy / l;
+        if (this.decoy) {
+          const ddx = this.decoy.x - e.x;
+          const ddy = this.decoy.y - e.y;
+          const dl = Math.hypot(ddx, ddy) || 1;
+          if (dl < 90) {
+            ax = ddx / dl;
+            ay = ddy / dl;
+          }
+        }
+        e.lookX = ax;
+        e.lookY = ay;
         if (l > (e.radius + target.radius) * 0.8) {
           // wander 抖动:追击途中叠加侧向正弦摆动(对齐原作 steering wander)
           const wob = Math.sin(e.animT * 3) * 0.3;
-          const mx = dx / l + (-dy / l) * wob;
-          const my = dy / l + (dx / l) * wob;
+          const mx = ax + -ay * wob;
+          const my = ay + ax * wob;
           const mv = e.slowT > 0 ? e.mvspd * 0.5 : e.mvspd;
           e.x += (mx * mv + e.kx) * dt;
           e.y += (my * mv + e.ky) * dt;
@@ -1000,6 +1027,17 @@ export class ArenaScene extends Phaser.Scene {
       this.fx.hitCircle(d.x, d.y, d.r, C.purple(0));
     }
     this.dots = this.dots.filter((d) => d.t > 0);
+  }
+
+  /** 幻影计时与渲染:渐隐的白色虚影圆 */
+  private stepDecoy(dt: number): void {
+    if (!this.decoy) return;
+    this.decoy.t -= dt;
+    if (this.decoy.t <= 0) {
+      this.decoy = null;
+      return;
+    }
+    this.fx.hitCircle(this.decoy.x, this.decoy.y, 10, C.fg(0));
   }
 
   private stepEnemyProjectiles(dt: number): void {

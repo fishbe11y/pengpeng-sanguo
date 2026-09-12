@@ -2,9 +2,10 @@ import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
 import { circleOverlap } from "../core/collision";
 import type { Enemy } from "./Enemy";
+import type { Unit } from "./Unit";
 import type { CombatWorld } from "./behaviors";
 
-export type ConstructKind = "turret" | "bomb" | "critter";
+export type ConstructKind = "turret" | "bomb" | "critter" | "healtree";
 
 function nearestEnemy(enemies: Enemy[], x: number, y: number): Enemy | null {
   let best: Enemy | null = null;
@@ -77,6 +78,29 @@ export class Construct {
       }
       return null;
     }
+    if (this.kind === "healtree") {
+      // 治疗树(董奉/Carver):每 2.5s 治疗最低血武将(原版刻树产治疗球)
+      this.shootCd -= dt;
+      if (this.shootCd <= 0) {
+        this.shootCd = 2.5;
+        let target: Unit | null = null;
+        let best = Number.POSITIVE_INFINITY;
+        for (const u of world.units) {
+          if (!u.alive || u.hp >= u.maxHp) continue;
+          const r = u.hp / u.maxHp;
+          if (r < best) {
+            best = r;
+            target = u;
+          }
+        }
+        if (target) {
+          target.hp = Math.min(target.maxHp, target.hp + this.dmg);
+          world.fx.hitCircle(target.x, target.y, 8, C.green(0));
+          world.fx.damageText(target.x, target.y - 10, `+${Math.round(this.dmg)}`, "#8bbf40");
+        }
+      }
+      return null;
+    }
     if (this.kind === "critter") {
       // 虫兵(原版 Critter):冲向最近敌人,接触造成单发伤害后消散(无 AoE)
       const target = nearestEnemy(world.enemies, this.x, this.y);
@@ -133,6 +157,12 @@ export class Construct {
       g.fillRect(this.x - 4, this.y - 4, 8, 8);
       g.lineStyle(1, C.fg(0), 1);
       g.lineBetween(this.x, this.y, this.x + this.aimX * 8, this.y + this.aimY * 8);
+    } else if (this.kind === "healtree") {
+      // 治疗树:绿色十字小树,寿命末端闪烁
+      const blink = this.life < 2 && Math.floor(this.animT * 6) % 2 === 0;
+      g.fillStyle(blink ? C.fg(0) : C.green(0), 1);
+      g.fillRect(this.x - 1.5, this.y - 6, 3, 12);
+      g.fillRect(this.x - 5, this.y - 2, 10, 3);
     } else if (this.kind === "critter") {
       // 我方虫兵:绿色小 blob(与敌方灰白 critter 区分),寿命末端闪烁
       const blink = this.life < 2 && Math.floor(this.animT * 6) % 2 === 0;
