@@ -1,56 +1,105 @@
 import { describe, expect, it } from "vitest";
-import { PHANTOM_BASE, canEngulf, newPhantom, phantomCap, phantomMult, updatePhantom } from "../src/core/ram";
+import {
+  KNOCK_BASE,
+  PHANTOM_BASE,
+  newPhantom,
+  phantomCap,
+  phantomMult,
+  resolveExchange,
+  updatePhantom,
+} from "../src/core/ram";
 
-const input = (vx: number, vy: number, speed = 60) => ({ moving: true, vx, vy, speed });
+const input = (speed = 60) => ({ moving: true, speed });
 
-describe("phantom 虚影状态机", () => {
-  it("初始等大,未到阈值不增长", () => {
+describe("phantom 虚影状态机(v2:移动即蓄,碰撞清零)", () => {
+  it("移动立即蓄力,无死区", () => {
     const p = newPhantom();
-    for (let i = 0; i < 30; i++) updatePhantom(p, 1 / 60, input(1, 0), 1, 30);
-    expect(p.r).toBe(PHANTOM_BASE); // 0.5s < 0.6s 阈值
+    for (let i = 0; i < 30; i++) updatePhantom(p, 1 / 60, input(), 1, 30);
+    expect(p.r).toBeGreaterThan(PHANTOM_BASE); // 0.5s 已增长(v1 有 0.6s 阈值)
   });
 
-  it("持续移动超过阈值后开始增长", () => {
+  it("增长速率 = 18 × attackSpeed", () => {
     const p = newPhantom();
-    for (let i = 0; i < 120; i++) updatePhantom(p, 1 / 60, input(1, 0), 1, 30); // 2s
-    expect(p.r).toBeGreaterThan(PHANTOM_BASE);
-    expect(p.r).toBeLessThanOrEqual(phantomCap(30));
+    updatePhantom(p, 1, input(), 1, 95);
+    expect(p.r).toBeCloseTo(PHANTOM_BASE + 18, 5);
   });
 
   it("增长受上限钳制", () => {
     const p = newPhantom();
-    for (let i = 0; i < 60 * 30; i++) updatePhantom(p, 1 / 60, input(1, 0), 1, 30); // 30s
+    for (let i = 0; i < 60 * 30; i++) updatePhantom(p, 1 / 60, input(), 1, 30);
     expect(p.r).toBeCloseTo(phantomCap(30), 5);
   });
 
-  it("后退时缩回等大并清零移动计时", () => {
+  it("后退也是蓄力(卸力已删除),方向不影响速率", () => {
     const p = newPhantom();
-    p.r = 20;
-    p.headingX = 1;
-    p.headingY = 0;
-    for (let i = 0; i < 120; i++) updatePhantom(p, 1 / 60, input(-1, 0), 1, 30); // 反向走 2s
-    expect(p.r).toBe(PHANTOM_BASE);
-    expect(p.moveT).toBe(0);
+    updatePhantom(p, 1, input(60), 1, 95);
+    const forward = p.r;
+    p.r = PHANTOM_BASE;
+    updatePhantom(p, 1, input(60), 1, 95); // v1 中 -vx 会缩回,v2 一视同仁
+    expect(p.r).toBeCloseTo(forward, 5);
+  });
+
+  it("静止保持当前值,不衰减", () => {
+    const p = newPhantom();
+    p.r = 30;
+    for (let i = 0; i < 120; i++) updatePhantom(p, 1 / 60, { moving: false, speed: 0 }, 1, 95);
+    expect(p.r).toBe(30);
   });
 
   it("attackSpeed 越高增长越快", () => {
     const slow = newPhantom();
     const fast = newPhantom();
     for (let i = 0; i < 180; i++) {
-      updatePhantom(slow, 1 / 60, input(1, 0), 0.5, 95);
-      updatePhantom(fast, 1 / 60, input(1, 0), 1.5, 95);
+      updatePhantom(slow, 1 / 60, input(), 0.5, 95);
+      updatePhantom(fast, 1 / 60, input(), 1.5, 95);
     }
     expect(fast.r).toBeGreaterThan(slow.r);
   });
 
-  it("倍率:等大 1 倍,2 倍大 1.75 倍", () => {
+  it("倍率:等大 1 倍,2 倍大 1.75 倍,不封顶", () => {
     expect(phantomMult(PHANTOM_BASE)).toBe(1);
     expect(phantomMult(PHANTOM_BASE * 2)).toBeCloseTo(1.75);
+    expect(phantomMult(PHANTOM_BASE * 7)).toBeGreaterThan(5); // 诸葛亮满蓄的超蓄奖励
+  });
+});
+
+describe("resolveExchange 连续交换(v2)", () => {
+  it("ratio ≥ 1 免伤吞噬,全额倍率(+2 圈已删除)", () => {
+    const even = resolveExchange(6, 6, 10); // 恰好等大 = 赢
+    expect(even.win).toBe(true);
+    expect(even.takenDmg).toBe(0);
+    expect(even.dealtMult).toBeCloseTo(1, 5);
+    expect(resolveExchange(8, 8, 10).win).toBe(true);
   });
 
-  it("吞噬闸门:虚影需比敌人大一圈", () => {
-    expect(canEngulf(10, 8)).toBe(true);
-    expect(canEngulf(9, 8)).toBe(false);
-    expect(canEngulf(24, 22)).toBe(true); // boss 22
+  it("缺口比例受击:敌攻 10、虚影小 10% → 受 1 伤、造成 0.9 倍基础", () => {
+    const ex = resolveExchange(5.4, 6, 10);
+    expect(ex.win).toBe(false);
+    expect(ex.takenDmg).toBeCloseTo(1, 5);
+    expect(ex.dealtMult).toBeCloseTo(phantomMult(5.4) * 0.9, 5);
+  });
+
+  it("体型差越大惩罚越重:精英 r15 时刚撞完(虚影 6)受 60% 攻", () => {
+    const ex = resolveExchange(6, 15, 20);
+    expect(ex.takenDmg).toBeCloseTo(12, 5);
+    expect(ex.dealtMult).toBeCloseTo(0.4, 5);
+  });
+
+  it("亏损时击退也按比例缩水:击退冲量 = 150 × dealtMult", () => {
+    const win = resolveExchange(12, 6, 10);
+    expect(win.dealtMult).toBeCloseTo(phantomMult(12), 5);
+    const lose = resolveExchange(3, 6, 10);
+    expect(KNOCK_BASE * lose.dealtMult).toBeLessThan(KNOCK_BASE); // 几乎推不动
+  });
+
+  it("头槌冲锋中受击 ×2", () => {
+    expect(resolveExchange(3, 6, 10).takenDmg).toBeCloseTo(5, 5);
+    expect(resolveExchange(3, 6, 10, true).takenDmg).toBeCloseTo(10, 5);
+  });
+
+  it("win 时击退吃满 phantomMult(满蓄送飞小怪)", () => {
+    const ex = resolveExchange(19.4, 8, 10);
+    expect(ex.win).toBe(true);
+    expect(ex.dealtMult).toBeCloseTo(phantomMult(19.4), 5);
   });
 });

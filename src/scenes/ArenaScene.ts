@@ -20,7 +20,14 @@ import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision"
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { type Mods, baseMods } from "../core/mods";
-import { PHANTOM_BASE, canEngulf, newPhantom, phantomCap, phantomMult, updatePhantom } from "../core/ram";
+import {
+  KNOCK_BASE,
+  PHANTOM_BASE,
+  newPhantom,
+  phantomCap,
+  resolveExchange,
+  updatePhantom,
+} from "../core/ram";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import { saveSettings, settings } from "../core/settings";
@@ -507,11 +514,11 @@ export class ArenaScene extends Phaser.Scene {
     } else {
       this.turnEmit = 0;
     }
-    // 虚影蓄力:移动即攻击(被击退/后退会缩小虚影)
+    // 虚影蓄力:移动即蓄、方向无关,碰撞清零(v2)
     updatePhantom(
       this.phantom,
       dt,
-      { moving: speed > 20, vx, vy, speed },
+      { moving: speed > 20, speed },
       leader.stats.attackSpeed,
       leader.stats.range,
     );
@@ -583,60 +590,23 @@ export class ArenaScene extends Phaser.Scene {
           e.y += e.ky * dt;
         }
         if (circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius)) {
-          // 敌方攻击:0.8s 一跳(头槌冲锋中伤害 ×2),蛇头/蛇身都吃
-          if (e.attackCd <= 0) {
-            e.attackCd = 0.8;
-            this.damageUnit(target, e.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
-          }
-          // 撞击输出:只有蛇头。优先判定吞噬(免伤一击),未蓄力则互换芯伤;两者都自带弹开
-          let dealt = false;
-          // 刺杀道具:骑系蛇头的撞击走刺客结算(普撞减半,暴击 ×8/10/12)
-          const assassin = this.mods.assassinCritMult > 0 && target.def.classes.includes("cavalry");
-          if (target.isLeader && target.ramCd <= 0) {
-            if (canEngulf(this.phantom.r, e.radius)) {
-              const mult = phantomMult(this.phantom.r) * this.mods.ramDmgMult;
-              const impactR = this.phantom.r;
-              const wasBig = impactR > PHANTOM_BASE + 0.5;
-              this.phantom.r = PHANTOM_BASE;
-              this.phantom.moveT = 0;
-              this.damageEnemy(e, target.stats.dmg * mult, -dx / l, -dy / l, 150 * mult, { assassin });
-              this.onRamHitProcs(e);
-              sfx(wasBig ? "hitCrit" : "hit");
-              this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
-              this.triggerRamEffect(target, e, -dx / l, -dy / l, impactR);
-              // 死士:吞噬撞击放出 self-destruct 构造体,从撞击点冲向下一个目标
-              if (this.mods.bombCountPerRam > 0) {
-                for (let k = 0; k < this.mods.bombCountPerRam; k++) {
-                  const a = this.rng.float(0, Math.PI * 2);
-                  this.constructs.push(
-                    new Construct(
-                      this,
-                      "bomb",
-                      e.x + Math.cos(a) * 6,
-                      e.y + Math.sin(a) * 6,
-                      target.stats.dmg * 0.8,
-                      6,
-                    ),
-                  );
-                }
-              }
-              this.rotatedThisStep = true;
-              target.ramCd = 0.4;
-              dealt = true;
-            } else {
-              target.attackFlash = 0.12;
-              this.damageEnemy(e, target.stats.dmg * this.mods.ramDmgMult, -dx / l, -dy / l, 150, {
-                assassin,
-              });
-              this.onRamHitProcs(e);
-              target.ramCd = 0.5;
-              dealt = true;
+          if (target.isLeader) {
+            // 蛇头(v2):受击由交换公式承担,不吃平伤 tick;
+            // ramCd 未好时 attackCd 保持待发,冷却一结束立即结算
+            if (e.attackCd <= 0 && target.ramCd <= 0) {
+              e.attackCd = 0.8;
+              this.resolveHeadExchange(target, e, -dx / l, -dy / l);
             }
-          }
-          // 弹开:蛇身(以及未输出场合)把敌人撞退——无伤害的击退冲量
-          if (!dealt && target.ramCd <= 0) {
-            target.ramCd = 0.5;
-            knock(e, -dx / l, -dy / l, 150 * this.mods.knockDealtMult * (1 - e.knockResist));
+          } else {
+            // 蛇身:0.8s 平伤一跳(头槌冲锋中 ×2)+ 节流弹开,不造成伤害
+            if (e.attackCd <= 0) {
+              e.attackCd = 0.8;
+              this.damageUnit(target, e.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
+            }
+            if (target.ramCd <= 0) {
+              target.ramCd = 0.5;
+              knock(e, -dx / l, -dy / l, KNOCK_BASE * this.mods.knockDealtMult * (1 - e.knockResist));
+            }
           }
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
           e.abilityT = Math.max(0, e.abilityT - dt);
@@ -1301,14 +1271,70 @@ export class ArenaScene extends Phaser.Scene {
     sfx("ui");
   }
 
-  /** 蛇头武将的撞击特效(虚影伤害已在吞噬判定中结算) */
-  private triggerRamEffect(head: Unit, e: Enemy, dirX: number, dirY: number, impactR: number): void {
+  /**
+   * v2 连续交换(design-collision-v2.md §1):蛇头接触敌人的一次完整判定。
+   * (hitX, hitY) = 蛇头指向敌人的单位向量(击退方向)。
+   * 赢(ratio≥1):免伤 + 全额倍率 + 轮换;输:按缺口比例受击/造成/击退,不轮换。
+   * 输赢都清零虚影 —— 碰撞即重蓄,不存在蹭怪。
+   */
+  private resolveHeadExchange(head: Unit, e: Enemy, hitX: number, hitY: number): void {
+    const ex = resolveExchange(this.phantom.r, e.radius, e.dmg, e.chargeT > 0);
+    const impactR = this.phantom.r;
+    const wasBig = impactR > PHANTOM_BASE + 0.5;
+    this.phantom.r = PHANTOM_BASE;
+    // 刺杀道具:骑系蛇头的撞击走刺客结算(普撞减半,暴击 ×8/10/12)
+    const assassin = this.mods.assassinCritMult > 0 && head.def.classes.includes("cavalry");
+    this.damageEnemy(
+      e,
+      head.stats.dmg * ex.dealtMult * this.mods.ramDmgMult,
+      hitX,
+      hitY,
+      KNOCK_BASE * ex.dealtMult * this.mods.knockDealtMult * (1 - e.knockResist),
+      { assassin },
+    );
+    this.onRamHitProcs(e);
+    // 反杀免受击:这一下把敌人打死就不再吃缺口伤
+    if (ex.takenDmg > 0 && e.alive) this.damageUnit(head, ex.takenDmg, -hitX, -hitY);
+    if (ex.win) {
+      sfx(wasBig ? "hitCrit" : "hit");
+      this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
+      this.rotatedThisStep = true;
+      head.ramCd = 0.4;
+    } else {
+      head.attackFlash = 0.12;
+      sfx("hit");
+      this.shakeFx(30, 0.002);
+      head.ramCd = 0.5;
+    }
+    // 撞击特效:每次交换都触发,亏损 ×ratio(华佗治疗同规则,见设计稿"统一底层")
+    this.triggerRamEffect(head, e, hitX, hitY, impactR, ex.win ? 1 : ex.ratio);
+    // 死士:吞噬撞击放出自爆体,从撞击点冲向下一个目标
+    if (ex.win && this.mods.bombCountPerRam > 0) {
+      for (let k = 0; k < this.mods.bombCountPerRam; k++) {
+        const a = this.rng.float(0, Math.PI * 2);
+        this.constructs.push(
+          new Construct(this, "bomb", e.x + Math.cos(a) * 6, e.y + Math.sin(a) * 6, head.stats.dmg * 0.8, 6),
+        );
+      }
+    }
+  }
+
+  /** 蛇头武将的撞击特效(交换本体伤害已在 resolveHeadExchange 中结算) */
+  private triggerRamEffect(
+    head: Unit,
+    e: Enemy,
+    dirX: number,
+    dirY: number,
+    impactR: number,
+    mult = 1,
+  ): void {
     RAM_EFFECTS[head.def.id](head, this.world, {
       dirX,
       dirY,
       impactX: e.x,
       impactY: e.y,
       phantomR: impactR,
+      mult,
     });
   }
 
