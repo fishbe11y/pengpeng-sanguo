@@ -28,6 +28,10 @@ export class Enemy {
   variant?: string;
   bossKind?: string;
   knockResist = 0;
+  /** 禁咒(李儒):无法启动新技能 */
+  silenceT = 0;
+  /** 减速(庞统):移速减半 */
+  slowT = 0;
   speedBuffT = 0;
   chargeT = 0;
   chargeCd = 2;

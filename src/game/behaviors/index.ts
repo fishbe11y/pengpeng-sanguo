@@ -21,8 +21,15 @@ export interface CombatWorld {
     color: number,
     aoe?: number,
     pierce?: number,
+    homing?: boolean,
   ): void;
   dealDamage(target: Enemy, dmg: number, dirX: number, dirY: number, force: number): void;
+  /** 延时爆点:delay 秒后在 (x,y) 炸开 r 半径(黄月英炸弹/陆逊火山/司马懿内爆) */
+  delayedBlast(x: number, y: number, r: number, dmg: number, delay: number): void;
+  /** 引力场:t 秒内把周围敌人吸向 (x,y)(司马懿,复用 boss puller 机制) */
+  pullAt(x: number, y: number, t: number): void;
+  /** 部署炮台(姜维;天工道具同款构造体) */
+  deployTurret(x: number, y: number, dmg: number, lifetime: number): void;
 }
 
 /** 一次蛇头交换的上下文:交换本体(伤害/受击/击退)已在判定中结算,特效只做"附加效果" */
@@ -48,6 +55,59 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
   if (l2 === 0) return Math.hypot(px - x1, py - y1);
   const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
   return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+
+/** 最近的 n 个存活敌人(可选排除,用于连锁/索敌) */
+function nearestEnemies(world: CombatWorld, x: number, y: number, n: number, exclude?: Set<Enemy>): Enemy[] {
+  return world.enemies
+    .filter((e) => e.alive && !exclude?.has(e))
+    .sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2))
+    .slice(0, n);
+}
+
+/** 撞击点系 AoE:范围内全体受伤 + 火光 */
+function aoeAt(
+  world: CombatWorld,
+  x: number,
+  y: number,
+  r: number,
+  dmg: number,
+  dirX = 0,
+  dirY = 0,
+  force = 120,
+): void {
+  for (const e of world.enemies) {
+    if (!e.alive) continue;
+    if (circleOverlap(x, y, r, e.x, e.y, e.radius)) {
+      world.dealDamage(e, dmg, dirX, dirY, force);
+    }
+  }
+  world.fx.hitCircle(x, y, r, C.orange(0));
+  world.fx.burst(x, y, C.orange(0), 10, 80);
+}
+
+/** 以 (dirX,dirY) 为中轴的扇形弹幕 */
+function fanShots(
+  world: CombatWorld,
+  self: Unit,
+  ctx: RamContext,
+  n: number,
+  spreadDeg: number,
+  dmgMult: number,
+): void {
+  const base = Math.atan2(ctx.dirY, ctx.dirX);
+  const speed = 170 * world.mods.projSpeedMult;
+  for (let k = 0; k < n; k++) {
+    const a = base + (n === 1 ? 0 : ((k / (n - 1) - 0.5) * (spreadDeg * Math.PI)) / 180);
+    world.spawnProjectile(
+      self.x,
+      self.y,
+      Math.cos(a) * speed,
+      Math.sin(a) * speed,
+      self.stats.dmg * dmgMult,
+      self.def.color,
+    );
+  }
 }
 
 /**
@@ -159,4 +219,186 @@ export const RAM_EFFECTS: Record<CharacterId, RamEffect> = {
 
   // 刘备:光环 —— 无撞击特效,光环加成在 computeMods 中生效
   liubei: () => {},
+
+  // ---- 批量一(v2.2):原型对照见 docs/snkrx-heroes.md ----
+
+  // 廖化(Vagrant):无撞击特效 —— 撞击伤害 ×2/×3 走 def.ramMult 交换结算
+  liaohua: () => {},
+
+  // 甘宁(Scout):连锁飞刀 ×3(3★ ×6)—— 追踪弹各自锁定最近的敌人
+  ganning: (self, world, ctx) => {
+    const n = self.level === 3 ? 6 : 3;
+    const targets = nearestEnemies(world, ctx.impactX, ctx.impactY, n);
+    const speed = 180 * world.mods.projSpeedMult;
+    for (const t of targets) {
+      const a = Math.atan2(t.y - self.y, t.x - self.x);
+      world.spawnProjectile(
+        self.x,
+        self.y,
+        Math.cos(a) * speed,
+        Math.sin(a) * speed,
+        self.stats.dmg * 0.7,
+        self.def.color,
+        undefined,
+        undefined,
+        true,
+      );
+    }
+  },
+
+  // 法正(Magician):撞击后对随机敌人爆裂 ×1.2(3★ 2 处)
+  fazheng: (self, world, ctx) => {
+    const n = self.level === 3 ? 2 : 1;
+    const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
+    for (let k = 0; k < n && pool.length > 0; k++) {
+      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      aoeAt(world, t.x, t.y, 24, self.stats.dmg * 1.2);
+    }
+  },
+
+  // 魏延(Outlaw):扇形 5 刀(3★ 8 刀)
+  weiyan: (self, world, ctx) => {
+    fanShots(world, self, ctx, self.level === 3 ? 8 : 5, 70, 0.6);
+  },
+
+  // 黄月英(Bomber):撞击点延时炸弹 0.8s 后 ×1.5 爆炸(3★ 追加一枚锁敌)
+  huangyueying: (self, world, ctx) => {
+    world.delayedBlast(ctx.impactX, ctx.impactY, 26, self.stats.dmg * 1.5, 0.8);
+    if (self.level === 3) {
+      const t = nearestEnemies(world, ctx.impactX, ctx.impactY, 1)[0];
+      if (t) world.delayedBlast(t.x, t.y, 26, self.stats.dmg * 1.5, 1.2);
+    }
+  },
+
+  // 孙尚香(Dual Gunner):平行双弹(3★ 环形 6 连射)
+  sunshangxiang: (self, world, ctx) => {
+    if (self.level === 3) {
+      const n = 6;
+      const speed = 170 * world.mods.projSpeedMult;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        world.spawnProjectile(
+          self.x,
+          self.y,
+          Math.cos(a) * speed,
+          Math.sin(a) * speed,
+          self.stats.dmg * 0.6,
+          self.def.color,
+        );
+      }
+      return;
+    }
+    const speed = 170 * world.mods.projSpeedMult;
+    const px = -ctx.dirY;
+    const py = ctx.dirX;
+    for (const off of [-6, 6]) {
+      world.spawnProjectile(
+        self.x + px * off,
+        self.y + py * off,
+        ctx.dirX * speed,
+        ctx.dirY * speed,
+        self.stats.dmg * 0.7,
+        self.def.color,
+      );
+    }
+  },
+
+  // 姜维(Sentry):撞击处部署炮台(3★ 两座)
+  jiangwei: (self, world, ctx) => {
+    world.deployTurret(ctx.impactX, ctx.impactY, self.stats.dmg * 0.8, 10);
+    if (self.level === 3) {
+      world.deployTurret(self.x, self.y, self.stats.dmg * 0.8, 10);
+    }
+  },
+
+  // 许褚(Barbarian):震慑 AoE + 眩晕 1.2s(3★ 2s)
+  xuchu: (self, world, ctx) => {
+    const r = ctx.phantomR + 10;
+    const stun = self.level === 3 ? 2 : 1.2;
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      if (circleOverlap(ctx.impactX, ctx.impactY, r, e.x, e.y, e.radius)) {
+        world.dealDamage(e, self.stats.dmg * 0.7, ctx.dirX, ctx.dirY, 120);
+        e.stunT = Math.max(e.stunT, stun);
+      }
+    }
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, r, C.yellow(0));
+  },
+
+  // 庞统(Elementor):随机 2 敌大爆裂 ×1.5 + 减速(3★ 3 处)
+  pangtong: (self, world, ctx) => {
+    const n = self.level === 3 ? 3 : 2;
+    const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
+    for (let k = 0; k < n && pool.length > 0; k++) {
+      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      aoeAt(world, t.x, t.y, 30, self.stats.dmg * 1.5);
+      t.slowT = Math.max(t.slowT, 2);
+    }
+  },
+
+  // 鲁肃(Chronomancer):无撞击特效 —— 蓄力光环走 AURAS
+  lusu: () => {},
+
+  // 貂蝉(Psykeeper):无撞击特效 —— 受击转化治疗走 AURAS + damageUnit 钩子
+  diaochan: () => {},
+
+  // 司马懿(Sage):撞击点引力场 1.2s,结束时内爆(3★ ×2)
+  simayi: (self, world, ctx) => {
+    world.pullAt(ctx.impactX, ctx.impactY, 1.2);
+    world.delayedBlast(ctx.impactX, ctx.impactY, 24, self.stats.dmg * (self.level === 3 ? 2 : 1), 1.2);
+  },
+
+  // 太史慈(Barrager):3 连强推箭,被推者撞墙吃标记 3 倍(3★ 5 箭)
+  taishici: (self, world, ctx) => {
+    fanShots(world, self, ctx, self.level === 3 ? 5 : 3, 30, 0.9);
+    // 沿撞击方向的窄 capsule:强推 + 撞墙标记(Juggernaut 语义)
+    const reach = ctx.phantomR * 2.5 + 20;
+    const ex = self.x + ctx.dirX * reach;
+    const ey = self.y + ctx.dirY * reach;
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      if (distToSegment(e.x, e.y, self.x, self.y, ex, ey) < ctx.phantomR + e.radius) {
+        e.wallSlamT = Math.max(e.wallSlamT, 1.2);
+        e.wallSlamDmg = self.stats.dmg * 0.5;
+        world.dealDamage(e, self.stats.dmg * 0.3, ctx.dirX, ctx.dirY, 300);
+      }
+    }
+  },
+
+  // 李儒(Silencer):禁咒 —— 撞击点周围敌人 3s 内无法施放特殊攻击(3★ 5s)
+  liru: (self, world, ctx) => {
+    const dur = self.level === 3 ? 5 : 3;
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      if (circleOverlap(ctx.impactX, ctx.impactY, 30, e.x, e.y, e.radius)) {
+        e.silenceT = Math.max(e.silenceT, dur);
+      }
+    }
+    world.fx.hitCircle(ctx.impactX, ctx.impactY, 30, C.purple(0));
+  },
+
+  // 陆逊(Vulcanist):敌群质心连环火山 4 处(3★ 6 处),间隔 0.35s
+  luxun: (self, world, ctx) => {
+    const n = self.level === 3 ? 6 : 4;
+    const alive = world.enemies.filter((e) => e.alive);
+    let cx = ctx.impactX;
+    let cy = ctx.impactY;
+    if (alive.length > 0) {
+      cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+      cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+    }
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      world.delayedBlast(
+        cx + Math.cos(a) * 14,
+        cy + Math.sin(a) * 14,
+        24,
+        self.stats.dmg * 0.8,
+        0.35 + k * 0.35,
+      );
+    }
+  },
+
+  // 吕布(Assassin):无撞击特效 —— 撞击暴击走 def.ramCrit 交换结算
+  lvbu: () => {},
 };

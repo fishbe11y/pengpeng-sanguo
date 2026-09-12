@@ -8,7 +8,23 @@ export type CharacterId =
   | "huangzhong"
   | "zhugeliang"
   | "huatuo"
-  | "liubei";
+  | "liubei"
+  | "liaohua"
+  | "ganning"
+  | "fazheng"
+  | "weiyan"
+  | "huangyueying"
+  | "sunshangxiang"
+  | "jiangwei"
+  | "xuchu"
+  | "pangtong"
+  | "lusu"
+  | "diaochan"
+  | "simayi"
+  | "taishici"
+  | "liru"
+  | "luxun"
+  | "lvbu";
 
 export type EnemyId =
   | "huangjin"
@@ -65,6 +81,11 @@ export interface CharacterDef {
   lv3?: Lv3Bonus;
   /** 3★ 特效文案(商店展示用) */
   lv3Desc?: string;
+  /** 撞击伤害倍率(本人交换结算乘;ramMult3 = 3★ 时的倍率) */
+  ramMult?: number;
+  ramMult3?: number;
+  /** 撞击暴击:本人交换按概率打倍率(chance3 = 3★ 概率) */
+  ramCrit?: { chance: number; mult: number; chance3?: number };
 }
 
 export interface EnemyDef {

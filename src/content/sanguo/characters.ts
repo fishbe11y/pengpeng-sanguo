@@ -1,4 +1,5 @@
-import type { CharacterDef, CharacterId, ClassId } from "../../core/types";
+import type { Mods } from "../../core/mods";
+import type { CharacterDef, CharacterId, ClassId, Star } from "../../core/types";
 import { CLASSES } from "./classes";
 import { mix, shade } from "./palette";
 
@@ -96,7 +97,173 @@ export const ROSTER: CharacterDef[] = [
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
     lv3Desc: "光环:全队撞击伤害 +30%",
   },
+
+  // ---- 批量一(v2.2):对照原版原型补齐,映射表见 docs/snkrx-heroes.md ----
+  {
+    id: "liaohua",
+    name: "廖化",
+    classes: ["spear"],
+    tier: 1,
+    color: classColor(["spear"]),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    ramMult: 2,
+    ramMult3: 3,
+    lv3Desc: "撞击伤害 ×3",
+  },
+  {
+    id: "ganning",
+    name: "甘宁",
+    classes: ["cavalry"],
+    tier: 1,
+    color: classColor(["cavalry"]),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    lv3Desc: "连锁飞刀 6 枚",
+  },
+  {
+    id: "fazheng",
+    name: "法正",
+    classes: ["strategist"],
+    tier: 1,
+    color: classColor(["strategist"]),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "爆裂 2 处",
+  },
+  {
+    id: "weiyan",
+    name: "魏延",
+    classes: ["spear"],
+    tier: 2,
+    color: shade(classColor(["spear"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    lv3Desc: "扇形飞刀 8 枚",
+  },
+  {
+    id: "huangyueying",
+    name: "黄月英",
+    classes: ["strategist"],
+    tier: 2,
+    color: shade(classColor(["strategist"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "延时炸弹 2 枚",
+  },
+  {
+    id: "sunshangxiang",
+    name: "孙尚香",
+    classes: ["archer"],
+    tier: 2,
+    color: shade(classColor(["archer"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    lv3Desc: "环形 6 连射",
+  },
+  {
+    id: "jiangwei",
+    name: "姜维",
+    classes: ["spear", "archer"],
+    tier: 2,
+    color: shade(classColor(["spear", "archer"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 60, moveSpeed: 75 },
+    lv3Desc: "部署 2 座炮台",
+  },
+  {
+    id: "xuchu",
+    name: "许褚",
+    classes: ["spear"],
+    tier: 2,
+    color: shade(classColor(["spear"]), -2),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    lv3Desc: "眩晕 2 秒",
+  },
+  {
+    id: "pangtong",
+    name: "庞统",
+    classes: ["strategist"],
+    tier: 2,
+    color: shade(classColor(["strategist"]), -2),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "爆裂 3 处",
+  },
+  {
+    id: "lusu",
+    name: "鲁肃",
+    classes: ["strategist", "healer"],
+    tier: 2,
+    color: shade(classColor(["strategist", "healer"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "光环:全队蓄力 +50%",
+  },
+  {
+    id: "diaochan",
+    name: "貂蝉",
+    classes: ["healer"],
+    tier: 2,
+    color: shade(classColor(["healer"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "受击 50% 转治疗",
+  },
+  {
+    id: "simayi",
+    name: "司马懿",
+    classes: ["strategist"],
+    tier: 3,
+    color: shade(classColor(["strategist"]), -3),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "引力内爆 ×2",
+  },
+  {
+    id: "taishici",
+    name: "太史慈",
+    classes: ["archer", "cavalry"],
+    tier: 3,
+    color: shade(classColor(["archer", "cavalry"]), -1),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    lv3Desc: "强推箭 5 枚",
+  },
+  {
+    id: "liru",
+    name: "李儒",
+    classes: ["strategist"],
+    tier: 3,
+    color: shade(classColor(["strategist"]), -4),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    lv3Desc: "禁咒 5 秒",
+  },
+  {
+    id: "luxun",
+    name: "陆逊",
+    classes: ["strategist"],
+    tier: 3,
+    color: mix(classColor(["strategist"]), CLASSES.archer.color),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    lv3Desc: "连环火山 6 处",
+  },
+  {
+    id: "lvbu",
+    name: "吕布",
+    classes: ["cavalry"],
+    tier: 4,
+    color: shade(classColor(["cavalry"]), -2),
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    ramMult: 1.2,
+    ramCrit: { chance: 0.3, mult: 4, chance3: 0.5 },
+    lv3Desc: "暴击率 50%",
+  },
 ];
+
+/**
+ * 英雄光环(常驻,非撞击特效):computeMods 聚合时按小队成员套用。
+ * 原型对照:Squire(刘备)/ Chronomancer(鲁肃)/ Psykeeper(貂蝉)。
+ */
+export const AURAS: Partial<Record<CharacterId, (m: Mods, level: Star) => void>> = {
+  liubei: (m, lv) => {
+    m.ramDmgMult *= lv >= 3 ? 1.3 : 1.15;
+  },
+  lusu: (m, lv) => {
+    m.chargeAuraMult *= lv >= 3 ? 1.5 : 1.2;
+  },
+  diaochan: (m, lv) => {
+    m.healOnHurtPct += lv >= 3 ? 0.5 : 0.25;
+  },
+};
 
 export const CHARACTER_BY_ID = Object.fromEntries(ROSTER.map((c) => [c.id, c])) as Record<
   CharacterId,

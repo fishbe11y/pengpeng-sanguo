@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROSTER } from "../src/content/sanguo/characters";
 import { CLASSES } from "../src/content/sanguo/classes";
 import { ELITES, ENEMIES } from "../src/content/sanguo/enemies";
-import { statScale, roundTimeFor } from "../src/content/sanguo/tables";
+import { roundTimeFor, statScale } from "../src/content/sanguo/tables";
 import { RAM_EFFECTS } from "../src/game/behaviors";
 
 describe("三国内容包", () => {
@@ -17,7 +17,7 @@ describe("三国内容包", () => {
   });
 
   it("开局阵容为前 3 名,且全部武将可被招募", () => {
-    expect(ROSTER.length).toBe(8);
+    expect(ROSTER.length).toBe(24); // 批量一(v2.2):原版 54 将,已平移 24
     expect(ROSTER[0].name).toBe("关平");
   });
 

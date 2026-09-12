@@ -33,6 +33,10 @@ export interface Mods {
   killHeal: number;
   /** 每阵亡一名武将的全队伤害加成(遗志) */
   deathEmpower: number;
+  /** 全队蓄力速度倍率(鲁肃光环) */
+  chargeAuraMult: number;
+  /** 受击转化为治疗的比例 0..0.5(貂蝉光环) */
+  healOnHurtPct: number;
   // ---- ③ 道具池新增(数值锚定原版 main.lua passive_descriptions)----
   /** 敌人受到伤害 +(侵蚀) */
   enemyVuln: number;
@@ -91,6 +95,8 @@ export function baseMods(): Mods {
     incomingDmgMult: 1,
     healMult: 1,
     regenPct: 0,
+    chargeAuraMult: 1,
+    healOnHurtPct: 0,
     projSpeedMult: 1,
     interestCapBonus: 0,
     goldGainMult: 1,

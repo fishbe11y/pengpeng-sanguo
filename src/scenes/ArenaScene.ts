@@ -69,6 +69,8 @@ export class ArenaScene extends Phaser.Scene {
   private projectiles: Projectile[] = [];
   private enemyProjectiles: EnemyProjectile[] = [];
   private pull: { x: number; y: number; t: number } | null = null;
+  /** 延时爆点队列(黄月英炸弹/陆逊火山/司马懿内爆,world.delayedBlast) */
+  private blasts: { t: number; x: number; y: number; r: number; dmg: number }[] = [];
   private pullGfx!: Phaser.GameObjects.Graphics;
   private readonly hash = new SpatialHash<Enemy>();
   private readonly path = new PathHistory();
@@ -138,6 +140,7 @@ export class ArenaScene extends Phaser.Scene {
     this.projectiles = [];
     this.enemyProjectiles = [];
     this.pull = null;
+    this.blasts = [];
     this.spawnQueue = [];
     this.path.clear();
     this.betweenTimer = 2.2;
@@ -183,14 +186,34 @@ export class ArenaScene extends Phaser.Scene {
       enemies: this.enemies,
       fx: this.fx,
       mods: this.mods,
-      spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce) => {
+      spawnProjectile: (x, y, vx, vy, dmg, color, aoe, pierce, homing) => {
         sfx("shoot");
         // 强弩:弹幕伤害全局倍率(所有世界弹统一入口)
         this.projectiles.push(
-          new Projectile(this, { x, y, vx, vy, dmg: dmg * this.mods.projDmgMult, color, aoe, pierce }),
+          new Projectile(this, {
+            x,
+            y,
+            vx,
+            vy,
+            dmg: dmg * this.mods.projDmgMult,
+            color,
+            aoe,
+            pierce,
+            homing,
+          }),
         );
       },
       dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
+      // 延时爆点(黄月英/陆逊/司马懿):到点对圆内敌人结算,方向由圆心外推
+      delayedBlast: (x, y, r, dmg, delay) => {
+        this.blasts.push({ t: delay, x, y, r, dmg });
+      },
+      pullAt: (x, y, t) => {
+        this.pull = { x, y, t };
+      },
+      deployTurret: (x, y, dmg, lifetime) => {
+        this.constructs.push(new Construct(this, "turret", x, y, dmg, lifetime));
+      },
     };
 
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
@@ -462,6 +485,7 @@ export class ArenaScene extends Phaser.Scene {
     this.stepConstructs(dt);
     this.stepProjectiles(dt);
     this.stepEnemyProjectiles(dt);
+    this.stepBlasts(dt);
     this.stepPull(dt);
     this.stepSpawns(dt);
     this.fx.step(dt);
@@ -538,12 +562,12 @@ export class ArenaScene extends Phaser.Scene {
       this.turnEmit = 0;
     }
     // 虚影蓄力:移动即蓄、方向无关,碰撞清零(v2);
-    // 击退漂移不算蓄力(v2.1:与击退解耦,"受击蓄力"留作技能位)
+    // 击退漂移不算蓄力(v2.1);鲁肃光环:全队蓄力 ×chargeAuraMult
     updatePhantom(
       this.phantom,
       dt,
       { moving: il > 0 && speed > 20, speed },
-      leader.stats.attackSpeed,
+      leader.stats.attackSpeed * this.mods.chargeAuraMult,
       leader.stats.range,
     );
   }
@@ -568,6 +592,8 @@ export class ArenaScene extends Phaser.Scene {
       e.orbCd = Math.max(0, e.orbCd - dt);
       // 震慑:眩晕中只吃击退惯性,不索敌不攻击不施法
       e.stunT = Math.max(0, e.stunT - dt);
+      e.silenceT = Math.max(0, e.silenceT - dt);
+      e.slowT = Math.max(0, e.slowT - dt);
       if (e.stunT > 0) {
         e.x += e.kx * dt;
         e.y += e.ky * dt;
@@ -607,8 +633,9 @@ export class ArenaScene extends Phaser.Scene {
           const wob = Math.sin(e.animT * 3) * 0.3;
           const mx = dx / l + (-dy / l) * wob;
           const my = dy / l + (dx / l) * wob;
-          e.x += (mx * e.mvspd + e.kx) * dt;
-          e.y += (my * e.mvspd + e.ky) * dt;
+          const mv = e.slowT > 0 ? e.mvspd * 0.5 : e.mvspd;
+          e.x += (mx * mv + e.kx) * dt;
+          e.y += (my * mv + e.ky) * dt;
         } else {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
@@ -650,11 +677,11 @@ export class ArenaScene extends Phaser.Scene {
               e.chargeT -= dt;
               e.x += e.chargeDx * 230 * dt;
               e.y += e.chargeDy * 230 * dt;
-            } else if (e.chargeCd <= 0 && l < 110) {
+            } else if (e.silenceT <= 0 && e.chargeCd <= 0 && l < 110) {
               e.windupT = 0.5;
             }
           }
-          if (e.variant === "shooter" && e.abilityT <= 0) {
+          if (e.variant === "shooter" && e.silenceT <= 0 && e.abilityT <= 0) {
             e.abilityT = 4;
             for (let k = 0; k < 3; k++) {
               const spread = (k - 1) * 0.18;
@@ -669,7 +696,7 @@ export class ArenaScene extends Phaser.Scene {
               );
             }
           }
-          if (e.bossKind && e.abilityT <= 0) {
+          if (e.bossKind && e.silenceT <= 0 && e.abilityT <= 0) {
             switch (e.bossKind) {
               case "haste":
                 e.abilityT = 8;
@@ -908,6 +935,25 @@ export class ArenaScene extends Phaser.Scene {
     p.opts.vy = (ny / nl) * spd;
   }
 
+  /** 延时爆点:到点对圆内敌人结算,方向由爆心外推 */
+  private stepBlasts(dt: number): void {
+    for (const b of this.blasts) b.t -= dt;
+    const due = this.blasts.filter((b) => b.t <= 0);
+    this.blasts = this.blasts.filter((b) => b.t > 0);
+    for (const b of due) {
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const d = Math.hypot(e.x - b.x, e.y - b.y) || 1;
+        if (d < b.r + e.radius) {
+          this.damageEnemy(e, b.dmg, (e.x - b.x) / d, (e.y - b.y) / d, 100);
+        }
+      }
+      this.fx.hitCircle(b.x, b.y, b.r, C.orange(0));
+      this.fx.burst(b.x, b.y, C.orange(0), 12, 90);
+      this.shakeFx(70, 0.004);
+    }
+  }
+
   private stepEnemyProjectiles(dt: number): void {
     const alive: EnemyProjectile[] = [];
     for (const p of this.enemyProjectiles) {
@@ -1089,7 +1135,7 @@ export class ArenaScene extends Phaser.Scene {
     dirX: number,
     dirY: number,
     force: number,
-    opts?: { assassin?: boolean; silent?: boolean },
+    opts?: { assassin?: boolean; silent?: boolean; forceCrit?: boolean },
   ): void {
     if (!e.alive) return;
     let amount = dmg * this.empowerMult * (1 + this.mods.enemyVuln);
@@ -1101,6 +1147,7 @@ export class ArenaScene extends Phaser.Scene {
     } else if (opts?.assassin) {
       amount *= 0.5;
     }
+    if (opts?.forceCrit) crit = true;
     amount = Math.max(1, Math.round(amount));
     e.hp -= amount;
     e.hitFlash = 0.1;
@@ -1227,6 +1274,11 @@ export class ArenaScene extends Phaser.Scene {
     u.hp -= amount;
     u.hitFlash = 0.12;
     u.showHpT = 2;
+    // 貂蝉光环:受伤的一部分转化为治疗(不溢出)
+    if (this.mods.healOnHurtPct > 0 && u.hp > 0) {
+      const heal = Math.round(amount * this.mods.healOnHurtPct);
+      if (heal > 0) u.hp = Math.min(u.maxHp, u.hp + heal);
+    }
     knock(u, dirX, dirY, 40 * (1 - this.mods.knockResist));
     this.fx.damageText(u.x, u.y - 10, String(amount), hex(C.red(0)));
     // 分担:我方受击时全体敌人吃同额比例伤害(原版 crucio)
@@ -1321,13 +1373,27 @@ export class ArenaScene extends Phaser.Scene {
     this.phantom.r = PHANTOM_BASE;
     // 刺杀道具:骑系蛇头的撞击走刺客结算(普撞减半,暴击 ×8/10/12)
     const assassin = this.mods.assassinCritMult > 0 && head.def.classes.includes("cavalry");
+    // 英雄专属倍率/暴击(廖化 ×2 / 吕布暴击,def.ramMult / def.ramCrit)
+    const rc = head.def.ramCrit;
+    const critChance = rc ? (head.level === 3 ? (rc.chance3 ?? rc.chance) : rc.chance) : 0;
+    const heroCrit = rc !== undefined && critChance > 0 && this.rng.bool(critChance);
+    let dealt =
+      head.stats.dmg *
+      ex.dealtMult *
+      this.mods.ramDmgMult *
+      (head.def.ramMult
+        ? head.level === 3
+          ? (head.def.ramMult3 ?? head.def.ramMult)
+          : head.def.ramMult
+        : 1);
+    if (heroCrit && rc) dealt *= rc.mult;
     this.damageEnemy(
       e,
-      head.stats.dmg * ex.dealtMult * this.mods.ramDmgMult,
+      dealt,
       hitX,
       hitY,
       KNOCK_BASE * ex.dealtMult * this.mods.knockDealtMult * (1 - e.knockResist),
-      { assassin },
+      { assassin, forceCrit: heroCrit },
     );
     this.onRamHitProcs(e);
     // 反杀免受击:这一下把敌人打死就不再吃缺口伤

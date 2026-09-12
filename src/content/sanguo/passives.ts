@@ -3,7 +3,7 @@ import type { Mods } from "../../core/mods";
 import { baseMods } from "../../core/mods";
 import type { Rng } from "../../core/rng";
 import type { CharacterId, ClassId } from "../../core/types";
-import { CHARACTER_BY_ID } from "./characters";
+import { AURAS, CHARACTER_BY_ID } from "./characters";
 
 /**
  * 职业羁绊 + 道具池(三国内容包)。
@@ -467,9 +467,11 @@ export function computeMods(run: RunState): Mods {
     const def = PASSIVES.find((d) => d.id === p.id);
     if (def) def.apply(m, p.level ?? 1);
   }
-  // 刘备光环:全队撞击伤害 +15%(3★ +30%)
-  const lb = run.party.find((m) => m.id === "liubei");
-  if (lb) m.ramDmgMult *= lb.level >= 3 ? 1.3 : 1.15;
+  // 英雄光环(刘备/鲁肃/貂蝉等,定义在 characters.ts AURAS)
+  for (const mem of run.party) {
+    const aura = AURAS[mem.id as CharacterId];
+    if (aura) aura(m, mem.level);
+  }
   return m;
 }
 
