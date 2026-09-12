@@ -12,7 +12,9 @@ function classColor(ids: ClassId[]): number {
 }
 
 /**
- * 8 武将花名册。Stage 2 起,队伍完全由商店购买/合成组建:
+ * 8 武将花名册。基础属性统一 100/10/75(原版 objects.lua:228-230),
+ * 差异 = 职业乘数(main.lua:950-973)+ range(虚影上限,撞击流自定义)。
+ * 购买合成后:Stage 2 起,队伍完全由商店购买/合成组建:
  * tier 即购买价格(1~4 金);lv3 为 3★ 数值加成,战斗特效类在 behaviors 内按 id 分支。
  */
 export const ROSTER: CharacterDef[] = [
@@ -22,7 +24,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear"],
     tier: 1,
     color: classColor(["spear"]),
-    stats: { hp: 75, dmg: 10, attackSpeed: 0.7, range: 18, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
     lv3: { rangeMult: 1.4 },
     lv3Desc: "虚影上限 +40%",
   },
@@ -32,7 +34,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 2,
     color: classColor(["healer"]),
-    stats: { hp: 60, dmg: 8, attackSpeed: 0.5, range: 80, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
     lv3: { healMult: 2 },
     lv3Desc: "治疗脉冲 ×2",
   },
@@ -42,7 +44,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "cavalry"],
     tier: 3,
     color: classColor(["spear", "cavalry"]),
-    stats: { hp: 110, dmg: 13, attackSpeed: 0.6, range: 18, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
     lv3: { rangeMult: 1.5 },
     lv3Desc: "震波范围 +50%",
   },
@@ -52,7 +54,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "archer"],
     tier: 3,
     color: classColor(["cavalry", "archer"]),
-    stats: { hp: 95, dmg: 10, attackSpeed: 0.9, range: 75, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
     lv3Desc: "撞击箭雨 10 枚",
   },
   {
@@ -61,7 +63,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer"],
     tier: 3,
     color: classColor(["archer"]),
-    stats: { hp: 65, dmg: 12, attackSpeed: 0.85, range: 95, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 95, moveSpeed: 75 },
     lv3: { aspdMult: 1.5 },
     lv3Desc: "蓄力速度 +50%",
   },
@@ -71,7 +73,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry"],
     tier: 2,
     color: classColor(["cavalry"]),
-    stats: { hp: 90, dmg: 11, attackSpeed: 0.8, range: 20, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
     lv3: { moveMult: 1.3, aspdMult: 1.25 },
     lv3Desc: "移速 +30%,蓄力 +25%",
   },
@@ -81,7 +83,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 4,
     color: classColor(["strategist"]),
-    stats: { hp: 55, dmg: 16, attackSpeed: 0.5, range: 85, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 85, moveSpeed: 75 },
     lv3: { rangeMult: 1.6 },
     lv3Desc: "虚影上限 +60%",
   },
@@ -91,7 +93,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "healer"],
     tier: 2,
     color: classColor(["cavalry", "healer"]),
-    stats: { hp: 85, dmg: 8, attackSpeed: 0.55, range: 80, moveSpeed: 60 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
     lv3Desc: "光环:全队撞击伤害 +30%",
   },
 ];

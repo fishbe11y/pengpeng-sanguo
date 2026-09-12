@@ -1,14 +1,19 @@
 import { C } from "./palette";
 
 import type { EnemyDef } from "../../core/types";
-/** 灰白色系敌人:让彩色武将在画面里跳出来(对齐原作 Seeker 的配色策略) */
+
+/**
+ * 敌人基础值 = 原版成长曲线的 L1 基准(objects.lua:250-268):
+ * Seeker L1 = hp 25 / dmg 4.5 / mvspd 70;boss 基准 = 100/12/35。
+ * 实际刷怪时按关卡用 tables.ts 的 statScale() 施加原版成长曲线。
+ */
 export const ENEMIES: Record<"huangjin" | "huangjinElite" | "huangjinBoss" | "critter", EnemyDef> = {
   huangjin: {
     id: "huangjin",
     name: "黄巾兵",
-    hp: 18,
-    dmg: 6,
-    moveSpeed: 40,
+    hp: 25,
+    dmg: 4.5,
+    moveSpeed: 70,
     w: 16,
     h: 16,
     radius: 8,
@@ -18,9 +23,9 @@ export const ENEMIES: Record<"huangjin" | "huangjinElite" | "huangjinBoss" | "cr
   huangjinElite: {
     id: "huangjinElite",
     name: "黄巾头目",
-    hp: 95,
-    dmg: 12,
-    moveSpeed: 32,
+    hp: 120,
+    dmg: 9,
+    moveSpeed: 60,
     w: 30,
     h: 30,
     radius: 15,
@@ -28,24 +33,24 @@ export const ENEMIES: Record<"huangjin" | "huangjinElite" | "huangjinBoss" | "cr
     color: C.white(-6),
   },
   huangjinBoss: {
-    // boss 关:大型头目(专属行为按关卡切换)
+    // boss 关:大型头目(专属行为按关卡切换);基准 100/12/35,L6 = 原版 640/24/44
     id: "huangjinBoss",
     name: "黄巾渠帅",
-    hp: 320,
-    dmg: 14,
-    moveSpeed: 30,
+    hp: 100,
+    dmg: 12,
+    moveSpeed: 35,
     w: 44,
     h: 44,
     radius: 22,
     gold: 0,
     color: C.white(-7),
   },
-  /** 巢母死亡分裂出的自爆小怪 */
+  /** 巢母死亡分裂出的自爆小怪(原版 EnemyCritter:dmg = 2×敌人) */
   critter: {
     id: "critter",
     name: "流寇",
     hp: 6,
-    dmg: 4,
+    dmg: 9,
     moveSpeed: 75,
     w: 9,
     h: 9,
@@ -64,15 +69,15 @@ export interface EliteDef extends EnemyDef {
   unlockLevel: number;
 }
 
-/** 6 精英:行为差异对齐原作,名字换皮 */
+/** 6 精英:行为差异对齐原作,名字换皮;基础值按 L1 曲线相对黄巾兵的倍率 */
 export const ELITES: EliteDef[] = [
   {
     id: "jifeng",
     name: "疾风贼",
     variant: "speed",
-    hp: 14,
-    dmg: 6,
-    moveSpeed: 64,
+    hp: 20,
+    dmg: 4.5,
+    moveSpeed: 85,
     w: 16,
     h: 16,
     radius: 8,
@@ -84,9 +89,9 @@ export const ELITES: EliteDef[] = [
     id: "zibao",
     name: "自爆贼",
     variant: "bomber",
-    hp: 16,
-    dmg: 8,
-    moveSpeed: 40,
+    hp: 13,
+    dmg: 5.5,
+    moveSpeed: 55,
     w: 17,
     h: 17,
     radius: 9,
@@ -98,9 +103,9 @@ export const ELITES: EliteDef[] = [
     id: "sheshou",
     name: "射手贼",
     variant: "shooter",
-    hp: 18,
-    dmg: 7,
-    moveSpeed: 30,
+    hp: 25,
+    dmg: 4.5,
+    moveSpeed: 50,
     w: 16,
     h: 16,
     radius: 8,
@@ -112,9 +117,9 @@ export const ELITES: EliteDef[] = [
     id: "touhui",
     name: "头槌贼",
     variant: "charger",
-    hp: 26,
-    dmg: 10,
-    moveSpeed: 34,
+    hp: 38,
+    dmg: 6.5,
+    moveSpeed: 55,
     w: 20,
     h: 20,
     radius: 10,
@@ -126,9 +131,9 @@ export const ELITES: EliteDef[] = [
     id: "tiebi",
     name: "铁壁贼",
     variant: "tank",
-    hp: 44,
-    dmg: 8,
-    moveSpeed: 24,
+    hp: 75,
+    dmg: 5.5,
+    moveSpeed: 42,
     w: 22,
     h: 22,
     radius: 11,
@@ -140,9 +145,9 @@ export const ELITES: EliteDef[] = [
     id: "chaomu",
     name: "巢母",
     variant: "spawner",
-    hp: 30,
-    dmg: 6,
-    moveSpeed: 26,
+    hp: 50,
+    dmg: 4.5,
+    moveSpeed: 46,
     w: 22,
     h: 22,
     radius: 11,

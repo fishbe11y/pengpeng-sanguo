@@ -1,26 +1,46 @@
 import type { ClassDef, ClassId } from "../../core/types";
 import { C } from "./palette";
 
-/** 首批 5 职业(兵种),职业色同时是单位本体色 */
+/**
+ * 首批 5 职业(兵种),职业色同时是单位本体色。
+ * 乘数照抄原版 class_stat_multipliers(main.lua:950-973):
+ * 枪=warrior / 骑=rogue(机动即蓄力) / 弓=ranger / 谋=mage / 医=healer。
+ * 原版 def(减伤)属性暂未引入,省略。
+ */
 export const CLASSES: Record<ClassId, ClassDef> = {
-  spear: { id: "spear", name: "枪", color: C.red(0), multipliers: { hp: 1.15, dmg: 1.15 } },
+  spear: {
+    id: "spear",
+    name: "枪",
+    color: C.red(0),
+    // warrior:hp 1.4 / dmg 1.1 / aspd 0.9 / mvspd 0.9
+    multipliers: { hp: 1.4, dmg: 1.1, attackSpeed: 0.9, moveSpeed: 0.9 },
+  },
   cavalry: {
     id: "cavalry",
     name: "骑",
     color: C.orange(0),
-    multipliers: { hp: 1.3, dmg: 0.9, moveSpeed: 1.1 },
+    // rogue:hp 0.8 / dmg 1.3 / aspd 1.1 / mvspd 1.4(机动 → 蓄力快、迂回快)
+    multipliers: { hp: 0.8, dmg: 1.3, attackSpeed: 1.1, moveSpeed: 1.4 },
   },
   archer: {
     id: "archer",
     name: "弓",
     color: C.green(0),
-    multipliers: { hp: 0.85, attackSpeed: 1.15, range: 1.2 },
+    // ranger:hp 1 / dmg 1.2 / aspd 1.5 / mvspd 1.2
+    multipliers: { hp: 1, dmg: 1.2, attackSpeed: 1.5, moveSpeed: 1.2 },
   },
   strategist: {
     id: "strategist",
     name: "谋",
     color: C.blue(0),
-    multipliers: { hp: 0.8, dmg: 1.3, attackSpeed: 0.85 },
+    // mage:hp 0.6 / dmg 1.4 / aspd 1 / mvspd 1
+    multipliers: { hp: 0.6, dmg: 1.4, attackSpeed: 1, moveSpeed: 1 },
   },
-  healer: { id: "healer", name: "医", color: C.yellow(0), multipliers: { hp: 1.05, attackSpeed: 1.0 } },
+  healer: {
+    id: "healer",
+    name: "医",
+    color: C.yellow(0),
+    // healer:hp 1.2 / dmg 1 / aspd 0.5 / mvspd 1
+    multipliers: { hp: 1.2, dmg: 1, attackSpeed: 0.5, moveSpeed: 1 },
+  },
 };

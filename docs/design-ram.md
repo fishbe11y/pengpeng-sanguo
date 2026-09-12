@@ -55,3 +55,23 @@
 
 虚影系统(渲染+判定)→ 轮换蛇头(数组移位+滑动动画)→ 英雄撞击特效 ×8 →
 敌人侧适配 → 商店/面板文案适配 → 数值调优。战斗层大改,商店/经济层基本不动。
+
+## 数值对照表(照抄原版,objects.lua / main.lua)
+
+| 数值 | 来源 | 我们的落点 |
+|---|---|---|
+| 单位基础 hp 100 / dmg 10 / mvspd 75 | objects.lua:228-230 | characters.ts 全体统一,差异交给职业乘数 |
+| 职业乘数(枪=warrior hp1.4/dmg1.1/aspd0.9/mvspd0.9;骑=rogue 0.8/1.3/1.1/**1.4**;弓=ranger 1/1.2/**1.5**/1.2;谋=mage 0.6/1.4/1/1;医=healer 1.2/1/**0.5**/1) | main.lua:950-973 | classes.ts |
+| 敌人成长:hp=25+16.5y / dmg=4.5+2.5y / mvspd=70+3y(y 表照抄,NG+ 复利 1.07) | objects.lua:250-268 | tables.ts statScale(),刷怪时写入 Enemy 实例 |
+| boss 成长:hp=100+90y / dmg=12+2y / mvspd=35+1.5y | objects.lua:237-247 | statScale(boss),L6 = 640/24/44 与原版一致 |
+| 自爆怪 dmg = 2×敌人 | enemies.lua:93 | critter dmg 9(= 2×4.5) |
+| 撞击互换:敌人吃 self.dmg,单位吃敌人 dmg | player.lua:1506-1513 | 判定双轨(免伤吞噬 / 互换) |
+| 虚影蓄力时长 ≈ 原版攻击间隔 2~4s | player.lua 各英雄 cd | 增速=attackSpeed 后,满蓄力 1.4~2.7s,落点吻合 |
+
+## 后续内容层:撞了之后发生什么(暂不实施)
+
+原版"攻击附带后果"全部可平移为"撞击附带后果",按 snkrx-heroes.md 的钩子:
+- 击杀后果:诅咒死亡爆刀(Jester)/ 虚空裂隙(Bane)/ 分裂流寇(Infestor)/ 自爆(Pyromancer)
+- 撞墙道具系:heavy_impact(撞墙吃推力)/ tremor(撞墙 AoE)/ fracture(撞墙碎裂 6 弹)
+- 金币联动:Gambler 金币=伤害、Miner 拾金放弹
+- 环绕弹(psyker 羁绊):蛇身挂环绕弹,撞击体系下的"第二输出位"

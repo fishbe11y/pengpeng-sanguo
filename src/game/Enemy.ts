@@ -38,6 +38,9 @@ export class Enemy {
   /** 撞墙标记(张飞震波/马超强推):期间撞墙吃 wallSlamDmg */
   wallSlamT = 0;
   wallSlamDmg = 0;
+  /** 实例化后的实际数值(关卡成长曲线在刷怪时写入) */
+  dmg: number;
+  mvspd: number;
   private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(
@@ -49,6 +52,8 @@ export class Enemy {
   ) {
     this.hp = Math.round(def.hp * hpScale);
     this.maxHp = this.hp;
+    this.dmg = def.dmg;
+    this.mvspd = def.moveSpeed;
     this.x = x;
     this.y = y;
     this.gfx = scene.add.graphics().setDepth(2);
@@ -64,7 +69,7 @@ export class Enemy {
 
   /** 有效移速(疾风渠帅的加速 buff) */
   get speed(): number {
-    return this.def.moveSpeed * (this.speedBuffT > 0 ? 1.6 : 1);
+    return this.mvspd * (this.speedBuffT > 0 ? 1.6 : 1);
   }
 
   draw(): void {

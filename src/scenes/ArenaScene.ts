@@ -9,7 +9,13 @@ import {
   hasPassive,
   synergyChips,
 } from "../content/sanguo/passives";
-import { LEVELS_PER_LOOP, goldGainedFor, isBossLevel, maxWavesFor } from "../content/sanguo/tables";
+import {
+  LEVELS_PER_LOOP,
+  goldGainedFor,
+  isBossLevel,
+  maxWavesFor,
+  statScale,
+} from "../content/sanguo/tables";
 import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
@@ -444,8 +450,8 @@ export class ArenaScene extends Phaser.Scene {
           const wob = Math.sin(e.animT * 3) * 0.3;
           const mx = dx / l + (-dy / l) * wob;
           const my = dy / l + (dx / l) * wob;
-          e.x += (mx * e.def.moveSpeed + e.kx) * dt;
-          e.y += (my * e.def.moveSpeed + e.ky) * dt;
+          e.x += (mx * e.mvspd + e.kx) * dt;
+          e.y += (my * e.mvspd + e.ky) * dt;
         } else {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
@@ -454,7 +460,7 @@ export class ArenaScene extends Phaser.Scene {
           // 敌方攻击:0.8s 一跳(头槌冲锋中伤害 ×2),蛇头/蛇身都吃
           if (e.attackCd <= 0) {
             e.attackCd = 0.8;
-            this.damageUnit(target, e.def.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
+            this.damageUnit(target, e.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
           }
           // 撞击输出:只有蛇头。优先判定吞噬(免伤一击),未蓄力则互换芯伤;两者都自带弹开
           let dealt = false;
@@ -517,7 +523,7 @@ export class ArenaScene extends Phaser.Scene {
                 e.y,
                 (e.lookX * ca - e.lookY * sa) * 150,
                 (e.lookX * sa + e.lookY * ca) * 150,
-                e.def.dmg,
+                e.dmg,
               );
             }
           }
@@ -537,7 +543,7 @@ export class ArenaScene extends Phaser.Scene {
                 e.abilityT = 5;
                 for (let k = 0; k < 12; k++) {
                   const a = (k / 12) * Math.PI * 2;
-                  this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 120, Math.sin(a) * 120, e.def.dmg);
+                  this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 120, Math.sin(a) * 120, e.dmg);
                 }
                 this.fx.hitCircle(e.x, e.y, 30, C.orange(0));
                 break;
@@ -722,8 +728,11 @@ export class ArenaScene extends Phaser.Scene {
     for (const s of this.spawnQueue) s.t -= dt;
     while (this.spawnQueue.length > 0 && this.spawnQueue[0].t <= 0) {
       const s = this.spawnQueue.shift() as PendingSpawn;
-      const hpScale = Math.min(3, 1 + 0.07 * (this.run.level - 1));
-      const enemy = new Enemy(this, s.def, s.x, s.y, hpScale);
+      // 原版成长曲线(objects.lua:250-268):hp/dmg/mvspd 按关卡与 NG+ 缩放
+      const scale = statScale(this.run.level, this.run.ngPlus, s.def.id === "huangjinBoss");
+      const enemy = new Enemy(this, s.def, s.x, s.y, scale.hp);
+      enemy.dmg = s.def.dmg * scale.dmg;
+      enemy.mvspd = s.def.moveSpeed * scale.mvspd;
       if ("variant" in s.def) enemy.variant = (s.def as { variant?: string }).variant;
       if (enemy.variant === "tank") enemy.knockResist = 0.6;
       if (s.def.id === "huangjinBoss") {
@@ -839,7 +848,7 @@ export class ArenaScene extends Phaser.Scene {
       if (e.variant === "bomber") {
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2;
-          this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 130, Math.sin(a) * 130, e.def.dmg);
+          this.spawnEnemyProjectile(e.x, e.y, Math.cos(a) * 130, Math.sin(a) * 130, e.dmg);
         }
       }
       if (e.variant === "spawner") {
