@@ -64,7 +64,6 @@ export class ShopScene extends Phaser.Scene {
   private itemTip?: Phaser.GameObjects.Text;
   private rowTexts: Phaser.GameObjects.Text[] = [];
   private sellText!: Phaser.GameObjects.Text;
-  private passiveText?: Phaser.GameObjects.Text;
   private rowSig = "";
   private msgT!: Phaser.GameObjects.Text;
   private topTitle!: Phaser.GameObjects.Text;
@@ -649,23 +648,6 @@ export class ShopScene extends Phaser.Scene {
     g.strokeRoundedRect(PARTY_X - 4, PARTY_Y - 8, 4 * CELL_W + 4, rows * CELL_H + 14, 5);
     g.fillStyle(C.fgAlt(0), 0.85);
     g.fillRect(PARTY_X + 2, PARTY_Y - 3, 30, 1);
-    // 锦囊(已选被动)一览
-    if (this.run.passives.length > 0) {
-      if (!this.passiveText || !this.passiveText.active) {
-        this.passiveText = makeText(this, PARTY_X + 2, 0, "", { color: hex(C.blue(0)) }).setDepth(10);
-      }
-      this.passiveText.setPosition(PARTY_X + 2, PARTY_Y + rows * CELL_H + 6).setText(
-        `锦囊:${this.run.passives
-          .map((p) => {
-            const def = PASSIVES.find((d) => d.id === p.id);
-            const name = def?.name ?? p.id;
-            return def?.levels ? `${name}${p.level}` : name;
-          })
-          .join("·")}`,
-      );
-    } else if (this.passiveText) {
-      this.passiveText.setText("");
-    }
     const sig = party.map((m) => `${m.id}:${m.level}`).join(",");
     if (sig !== this.rowSig) {
       for (const t of this.rowTexts) t.destroy();
