@@ -49,10 +49,13 @@ const HERO_GAP = 3;
 const GO_CX = 456;
 const GO_CY = 244;
 const GO_R = 20;
-const WIN_X = 70;
-const WIN_Y = 44;
-const WIN_W = 340;
-const WIN_H = 152;
+const WIN_X = 60;
+const WIN_Y = 46;
+const WIN_W = 360;
+const WIN_H = 158;
+const WIN_COLS = 2;
+const WIN_CELL_W = 172;
+const WIN_CELL_H = 26;
 const ITEM_N = 8;
 
 /** 商店场景(对应原作 buy_screen.lua):大字卡片 + 队伍在背景游走 */
@@ -64,6 +67,8 @@ export class ShopScene extends Phaser.Scene {
   private panelG!: Phaser.GameObjects.Graphics;
   /** 锦囊窗口专用画布(高 depth 模态,含全屏压暗) */
   private winG!: Phaser.GameObjects.Graphics;
+  /** 窗口打开时的全屏输入拦截层 */
+  private winBlocker!: Phaser.GameObjects.Zone;
   private hoverCard = -1;
   private hoverBtn = -1;
   private hoverRow = -1;
@@ -74,6 +79,7 @@ export class ShopScene extends Phaser.Scene {
   private itemTip?: Phaser.GameObjects.Text;
   private winTitle?: Phaser.GameObjects.Text;
   private winClose?: Phaser.GameObjects.Text;
+  private winHint?: Phaser.GameObjects.Text;
   /** 锦囊窗口开关(hoverItem 此时表示窗口内的行) */
   private itemWin = false;
   private hoverLock = -1;
@@ -118,7 +124,7 @@ export class ShopScene extends Phaser.Scene {
     this.itemTexts = [];
     this.itemSig = "";
     this.itemTip = undefined;
-    this.itemWin = false;
+    this.setItemWin(false);
     this.hoverLock = -1;
     this.preview = [];
     this.input.mouse?.disableContextMenu();
@@ -127,6 +133,11 @@ export class ShopScene extends Phaser.Scene {
     this.g = this.add.graphics().setDepth(5);
     this.panelG = this.add.graphics().setDepth(6);
     this.winG = this.add.graphics().setDepth(30);
+    // 锦囊窗口打开时的全屏输入拦截层(挡住下层卡片/按钮热区,防点击穿透)
+    this.winBlocker = this.add.zone(240, 135, 480, 270).setInteractive();
+    this.winBlocker.setDepth(29);
+    const wb = this.winBlocker.input;
+    if (wb) wb.enabled = false;
 
     // 背景预览队伍:按当前 party 生成,leader 戴皇冠,在 UI 后面游走
     this.rebuildPreview();
@@ -177,7 +188,7 @@ export class ShopScene extends Phaser.Scene {
           if (p.rightButtonDown()) this.sellItemClick(this.hoverItem);
           else this.buyItemClick(this.hoverItem);
         } else if (this.winCloseHit(p) || (!p.rightButtonDown() && this.outsideWin(p))) {
-          this.itemWin = false;
+          this.setItemWin(false);
         }
         return;
       }
@@ -252,8 +263,11 @@ export class ShopScene extends Phaser.Scene {
     } else {
       this.hoverItem = -1;
       for (let i = 0; i < Math.min(ITEM_N, this.run.passives.length); i++) {
-        const ry = WIN_Y + 30 + i * 15;
-        if (p.x >= WIN_X + 6 && p.x <= WIN_X + WIN_W - 6 && p.y >= ry - 6 && p.y <= ry + 9) {
+        const col = i % WIN_COLS;
+        const row = Math.floor(i / WIN_COLS);
+        const x = WIN_X + 8 + col * (WIN_CELL_W + 4);
+        const y = WIN_Y + 24 + row * (WIN_CELL_H + 2);
+        if (p.x >= x - 2 && p.x <= x + WIN_CELL_W && p.y >= y - 2 && p.y <= y + WIN_CELL_H) {
           this.hoverItem = i;
           break;
         }
@@ -270,7 +284,7 @@ export class ShopScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.THREE)) this.buyCard(2);
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) this.clickBtn(0);
       if (Phaser.Input.Keyboard.JustDown(this.keys.E)) this.clickBtn(1);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.itemWin = !this.itemWin;
+      if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.setItemWin(!this.itemWin);
       if (Phaser.Input.Keyboard.JustDown(this.keys.L) && this.hoverCard >= 0) this.toggleLock(this.hoverCard);
       if (Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) this.clickBtn(3);
     }
@@ -333,6 +347,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** 切换某张卡的锁定(卡下按钮 / L 键锁悬停卡) */
   private toggleLock(i: number): void {
+    if (this.itemWin) return; // 窗口打开时不响应锁定
     sfx("ui");
     if (this.run.lockedCards[i]) {
       this.run.lockedCards[i] = null;
@@ -387,7 +402,7 @@ export class ShopScene extends Phaser.Scene {
     this.rebuildItemTexts();
   }
 
-  /** 锦囊窗口行文本:名字 + 等级(集合变化才重建) */
+  /** 锦囊窗口格文本:名字 + 等级(集合变化才重建);满级灰显 */
   private rebuildItemTexts(): void {
     for (const list of this.itemTexts) for (const t of list) t.destroy();
     const sig = this.run.passives.map((p) => `${p.id}:${p.level}:${p.xp ?? 0}`).join(",");
@@ -395,8 +410,13 @@ export class ShopScene extends Phaser.Scene {
     this.itemTexts = this.run.passives.slice(0, ITEM_N).map((entry, i) => {
       const def = PASSIVES.find((d) => d.id === entry.id);
       const name = def?.name ?? entry.id;
-      const tag = def?.levels ? ` ·${entry.level}` : "";
-      const t = makeText(this, WIN_X + 14, WIN_Y + 30 + i * 15 - 3, name + tag, { color: hex(C.fg(0)) })
+      const tag = def?.levels ? ` Lv${entry.level}` : "";
+      const color = def?.levels ? hex(C.fg(0)) : hex(C.fgAlt(0));
+      const col = i % WIN_COLS;
+      const row = Math.floor(i / WIN_COLS);
+      const x = WIN_X + 8 + col * (WIN_CELL_W + 4) + 6;
+      const y = WIN_Y + 24 + row * (WIN_CELL_H + 2) + 6;
+      const t = makeText(this, x, y, name + tag, { color })
         .setOrigin(0, 0)
         .setDepth(31)
         .setVisible(this.itemWin);
@@ -405,6 +425,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private buyCard(i: number): void {
+    if (this.itemWin) return; // 窗口打开时不响应买卡(防穿透兜底)
     const id = this.cards[i];
     if (!id) return;
     const def = CHARACTER_BY_ID[id];
@@ -436,8 +457,17 @@ export class ShopScene extends Phaser.Scene {
     this.rebuildCardUi();
   }
 
+  /** 锦囊窗口统一开关:同步输入拦截层 */
+  private setItemWin(v: boolean): void {
+    this.itemWin = v;
+    const bi = this.winBlocker?.input; // create 前段尚未创建 blocker
+    if (bi) bi.enabled = v;
+    if (!v) this.hoverItem = -1;
+  }
+
   private clickBtn(i: number): void {
     sfx("ui");
+    if (this.itemWin && i !== 2) return; // 窗口开着时不响应其他按钮/快捷键
     if (i === 0) {
       if (this.run.gold < REROLL_COST) {
         this.flashMsg("金币不足");
@@ -464,8 +494,7 @@ export class ShopScene extends Phaser.Scene {
         hex(C.blue(0)),
       );
     } else if (i === 2) {
-      this.itemWin = !this.itemWin;
-      this.hoverItem = -1;
+      this.setItemWin(!this.itemWin);
     } else {
       if (this.run.party.length === 0) {
         this.flashMsg("至少需要 1 名武将才能出征");
@@ -726,7 +755,7 @@ export class ShopScene extends Phaser.Scene {
     if (itemSig !== this.itemSig) this.rebuildItemTexts();
   }
 
-  /** 锦囊窗口:模态(全屏压暗)+ 面板 + 逐行锦囊(左键升级 5金 / 右键卖出) */
+  /** 锦囊窗口:模态(全屏压暗)+ 2×4 网格(左键升级 5金 / 右键卖出) */
   private drawItemWindow(): void {
     const g = this.winG;
     g.clear();
@@ -737,50 +766,59 @@ export class ShopScene extends Phaser.Scene {
     g.lineStyle(1, C.blue(0), 0.8);
     g.strokeRoundedRect(WIN_X, WIN_Y, WIN_W, WIN_H, 6);
     g.fillStyle(C.blue(0), 0.9);
-    g.fillRect(WIN_X + 8, WIN_Y + 14, WIN_W - 16, 1);
+    g.fillRect(WIN_X + 8, WIN_Y + 16, WIN_W - 16, 1);
     if (!this.winTitle || !this.winTitle.active) {
       this.winTitle = makeText(this, WIN_X + 10, WIN_Y + 5, "锦 囊", { color: hex(C.blue(0)) })
         .setDepth(31)
         .setScale(2);
     }
     this.winTitle.setVisible(true);
+    if (!this.winHint || !this.winHint.active) {
+      this.winHint = makeText(this, WIN_X + WIN_W - 30, WIN_Y + 8, "左键升级 · 右键卖", {
+        color: hex(C.fgAlt(0)),
+      })
+        .setOrigin(1, 0)
+        .setDepth(31);
+    }
+    this.winHint.setVisible(true);
     if (!this.winClose || !this.winClose.active) {
-      this.winClose = makeText(this, WIN_X + WIN_W - 15, WIN_Y + 7, "×", { color: hex(C.red(0)) })
+      this.winClose = makeText(this, WIN_X + WIN_W - 12, WIN_Y + 8, "×", { color: hex(C.red(0)) })
         .setOrigin(0.5)
-        .setDepth(31)
-        .setScale(2);
+        .setDepth(31);
     }
     this.winClose.setVisible(true);
-    // 行底:悬停高亮 + 等级/经验豆
-    g.lineStyle(0, 0, 0);
+    // 2×4 网格:悬停高亮 + 等级/经验豆
     for (let i = 0; i < Math.min(ITEM_N, this.run.passives.length); i++) {
       const entry = this.run.passives[i];
       const def = PASSIVES.find((d) => d.id === entry.id);
-      const ry = WIN_Y + 30 + i * 15;
+      const col = i % WIN_COLS;
+      const row = Math.floor(i / WIN_COLS);
+      const x = WIN_X + 8 + col * (WIN_CELL_W + 4);
+      const y = WIN_Y + 24 + row * (WIN_CELL_H + 2);
       if (this.hoverItem === i) {
         g.fillStyle(0x262626, 1);
-        g.fillRect(WIN_X + 6, ry - 5, WIN_W - 12, 14);
+        g.fillRect(x - 2, y - 2, WIN_CELL_W, WIN_CELL_H);
       }
       if (def?.levels) {
         for (let k = 0; k < entry.level; k++) {
           g.fillStyle(C.yellow(0), 1);
-          g.fillRect(WIN_X + WIN_W - 60 + k * 8, ry + 2, 5, 4);
+          g.fillRect(x + WIN_CELL_W - 22 + k * 8, y + 8, 5, 4);
         }
         const need = itemXpNeeded(entry.level);
         if (entry.level < 3) {
           for (let k = 0; k < Math.min(need, entry.xp ?? 0); k++) {
             g.fillStyle(C.blue(0), 1);
-            g.fillRect(WIN_X + WIN_W - 28 + k * 5, ry + 3, 3, 3);
+            g.fillRect(x + WIN_CELL_W - 22 + k * 6, y + 15, 3, 3);
           }
         }
       } else {
         g.fillStyle(C.fgAlt(0), 0.7);
-        g.fillRect(WIN_X + WIN_W - 58, ry + 3, 5, 3);
+        g.fillRect(x + WIN_CELL_W - 22, y + 9, 5, 3);
       }
     }
-    // 悬停详情
+    // 悬停详情(窗口底部一行)
     if (!this.itemTip) {
-      this.itemTip = makeText(this, WIN_X + 10, WIN_Y + WIN_H - 12, "", { color: hex(C.blue(0)) })
+      this.itemTip = makeText(this, WIN_X + 10, WIN_Y + WIN_H - 8, "", { color: hex(C.blue(0)) })
         .setOrigin(0, 1)
         .setDepth(31);
     }
@@ -788,11 +826,9 @@ export class ShopScene extends Phaser.Scene {
     const hoveredDef = hovered ? PASSIVES.find((d) => d.id === hovered.id) : undefined;
     if (hovered && hoveredDef) {
       const lvTag = hoveredDef.levels ? ` Lv${hovered.level}/3` : " 不可升级";
-      this.itemTip
-        .setText(`${hoveredDef.name}${lvTag} · ${hoveredDef.desc} · 左键升级(5金)/右键卖出`)
-        .setVisible(true);
+      this.itemTip.setText(`${hoveredDef.name}${lvTag} · ${hoveredDef.desc}`).setVisible(true);
     } else {
-      this.itemTip.setVisible(false);
+      this.itemTip.setText("悬停查看详情").setVisible(true).setAlpha(0.5);
     }
     for (const list of this.itemTexts) for (const t of list) t.setVisible(this.itemWin);
   }
