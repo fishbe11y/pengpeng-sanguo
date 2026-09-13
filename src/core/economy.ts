@@ -24,10 +24,10 @@ export interface RunState {
   shopXp: number;
   /** 已出道具(③ 商店可升级/卖出;level 1-3,xp 为升档进度) */
   passives: { id: string; level: number; xp?: number }[];
-  /** 商店锁定(原版 locked_state,buy_screen.lua LockButton):锁定时整排卡片
-   *  跨轮次保留(攒钱买高价卡),重掷不保留(原版重掷照常全换);null = 该卡已被买走 */
+  /** 商店锁定(自走棋语义,2026-09-13 起):lockedCards[i] 非 null = 该卡位锁定,
+   *  重掷与跨轮次都保留该卡;买走即解锁。旧字段 shopLocked(整排锁)仅存档兼容保留 */
   shopLocked?: boolean;
-  lockedCards?: (CharacterId | null)[];
+  lockedCards: (CharacterId | null)[];
 }
 
 export const MAX_UNITS_BASE = 7;
@@ -41,7 +41,16 @@ export function maxUnits(run: RunState): number {
 }
 
 export function freshRun(): RunState {
-  return { level: 1, ngPlus: 0, gold: 3, party: [], shopLevel: 1, shopXp: 0, passives: [] };
+  return {
+    level: 1,
+    ngPlus: 0,
+    gold: 3,
+    party: [],
+    shopLevel: 1,
+    shopXp: 0,
+    passives: [],
+    lockedCards: [],
+  };
 }
 
 /** 星级属性倍率:2^(星级-1)(objects.lua:227-229) */
