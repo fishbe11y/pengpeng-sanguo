@@ -33,6 +33,9 @@ export class Enemy {
   variant?: string;
   bossKind?: string;
   knockResist = 0;
+  /** def 减伤(原版 base_def 25 全体适用,objects.lua:340);未来谋士诅咒可降此值。
+   *  命名 defense 以避开 EnemyDef def 字段 */
+  defense = 25;
   /** 禁咒(李儒):无法启动新技能 */
   silenceT = 0;
   /** 减速(庞统):移速减半 */

@@ -17,6 +17,7 @@ import {
   statScale,
 } from "../content/sanguo/tables";
 import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
+import { BASE_DEF, defMitigation } from "../core/stats";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { type Mods, baseMods } from "../core/mods";
@@ -1295,6 +1296,8 @@ export class ArenaScene extends Phaser.Scene {
     }
     if (opts?.forceCrit) crit = true;
     amount = Math.max(1, Math.round(amount));
+    // def 减伤:×100/(100+def)(原版 base_def 25 全体适用,objects.lua:340)
+    amount = Math.max(1, Math.round(amount * defMitigation(e.defense)));
     e.hp -= amount;
     e.hitFlash = 0.1;
     e.showHpT = 2;
@@ -1494,9 +1497,10 @@ export class ArenaScene extends Phaser.Scene {
 
   private damageUnit(u: Unit, dmg: number, dirX: number, dirY: number): void {
     if (!u.alive) return;
-    // 硬化:武将阵亡后 3 秒减伤窗口(原版 +150% defense 的减伤折算)
-    const harden = this.hardenT > 0 ? 0.4 : 1;
-    const amount = Math.max(1, Math.round(dmg * this.mods.incomingDmgMult * harden));
+    // def 减伤(×100/(100+def))与 incomingDmgMult 修饰合并;
+    // 硬化 = 原版 +150% defense(def ×2.5,objects.lua buff_def 语义)
+    const def = (u.stats.def ?? BASE_DEF) * (this.hardenT > 0 ? 2.5 : 1);
+    const amount = Math.max(1, Math.round(dmg * defMitigation(def) * this.mods.incomingDmgMult));
     // 神佑(糜夫人 3★):下一次致死伤害免死并回满
     if (u.blessing && amount >= u.hp) {
       u.blessing = false;

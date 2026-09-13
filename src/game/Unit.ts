@@ -3,7 +3,7 @@ import { CLASSES } from "../content/sanguo/classes";
 import { C, shade } from "../content/sanguo/palette";
 import { starMult } from "../core/economy";
 import { type Mods, baseMods } from "../core/mods";
-import { calculateStats } from "../core/stats";
+import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
 
 export const UNIT_RADIUS = 6;
@@ -42,9 +42,15 @@ export class Unit {
     mods: Mods = baseMods(),
   ) {
     this.level = level;
-    // 星级倍率作用在基础 hp/dmg 上,再过职业乘数链(对齐 objects.lua:227-229)
+    // 星级倍率作用在基础 hp/dmg 上,再过职业乘数链(对齐 objects.lua:227-229);
+    // def 缺省 25(原版 base_def,objects.lua:340),经职业乘数聚合
     const m = starMult(level);
-    const base = { ...def.stats, hp: def.stats.hp * m, dmg: def.stats.dmg * m };
+    const base = {
+      ...def.stats,
+      hp: def.stats.hp * m,
+      dmg: def.stats.dmg * m,
+      def: def.stats.def ?? BASE_DEF,
+    };
     this.stats = calculateStats(
       base,
       def.classes.map((c) => CLASSES[c].multipliers),

@@ -80,6 +80,9 @@ export interface StatBlock {
   range: number;
   /** px/秒 */
   moveSpeed: number;
+  /** 减伤属性(原版 base_def 25,objects.lua:340);省略时按 25 兜底。
+   *  减伤公式 dmg × 100/(100+def),职业乘数参与聚合(objects.lua:382-383) */
+  def?: number;
 }
 
 export interface ClassDef {

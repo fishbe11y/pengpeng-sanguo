@@ -82,7 +82,12 @@
 7. ~~敌方弹幕误伤敌人 50%~~ ✅ 已完成(原版 enemies.lua:1097 `source=='shooter'` 限定:
    仅射手精英的弹幕命中其他敌人造成 50% 伤害并消失,静默无击退;boss 弹幕/精英死亡环不误伤。
    EnemyProjectile 加 source 标记,stepEnemyProjectiles 走 SpatialHash 判定)
-8. def 减伤属性(原版职业乘数含 def,减伤公式 100/(100+def));我们用 incomingDmgMult 近似,职业表里 def 被省略
+8. ~~def 减伤属性~~ ✅ 已完成(原版公式 dmg × 100/(100+def),stats.ts 提供 defMitigation/BASE_DEF;
+   StatBlock 加可选 def(缺省 25 = objects.lua base_def),CLASSES 补职业 def 乘数
+   (枪1.25/骑0.8/弓0.9/谋0.75/医1.2),Unit 聚合;Enemy 加 defense 25,
+   damageEnemy/damageUnit 统一走减伤(incomingDmgMult 与 def 相乘合并);
+   硬化从 0.4 折算改为原版 +150% defense 语义(def ×2.5)。
+   注意:敌方全体 def 25 → 玩家输出整体 ×0.8,原版对齐,平衡期再调)
 9. ~~碰撞 v3:边沿触发 + 球-球弹性基础规则~~ ✅ 已完成(2026-09-13 拍板,设计稿 design-contact-v3.md:
    接触结算从 attackCd 0.8s/ramCd 0.5s 定时节拍改为"没贴→贴上"边沿触发,弹不开的大个靠
    CONTACT_REARM 1s 再武装保持磨血;敌-敌分离块加法线动量交换(质量∝半径²,弹性 0.8 占位),
