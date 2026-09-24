@@ -1,20 +1,30 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
+import { UI_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
 import { freshRun } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { session } from "../core/session";
 import { loadSettingsInto, saveSettings, settings } from "../core/settings";
 import { Unit } from "../game/Unit";
-import { applyVolumes, sfx } from "../game/audio";
+import { BGM_TRACK_NAMES, applyVolumes, setBgmTrack, sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
+/** 设置行标签 → 图标 key */
+const SETTING_ICON: Record<string, string> = {
+  音效: UI_ICON.sfx,
+  音乐: UI_ICON.bgm,
+  震屏: UI_ICON.shake,
+  伤害数字: UI_ICON.dmgnum,
+  曲目: UI_ICON.track,
+};
+
 // 排版:标题区 22..84;菜单面板 92..186(居中 180 宽);底部留操作提示与记录
 const MENU = { x: 150, y: 92, w: 180, itemH: 28 };
-const SETTINGS = { x: 110, y: 88, w: 260, h: 156, sliderX: 190, sliderW: 120 };
+const SETTINGS = { x: 110, y: 84, w: 260, h: 172, sliderX: 190, sliderW: 120 };
 
 /** 主菜单:标题 + 继续/新开/设置;设置含音量滑条与震屏/伤害数字开关 */
 export class MenuScene extends Phaser.Scene {
@@ -25,6 +35,7 @@ export class MenuScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private menuTexts: Phaser.GameObjects.Text[] = [];
   private settingsTexts: Phaser.GameObjects.Text[] = [];
+  private settingsImgs: Phaser.GameObjects.Image[] = [];
 
   // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
   private preview: Unit[] = [];
@@ -168,7 +179,17 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
     }
-    const backY = top + 4 * 26 + 6;
+    // 曲目行:点击循环切换内置曲目
+    const trackY = top + 4 * 26;
+    if (y >= trackY - 8 && y <= trackY + 10) {
+      settings.bgmTrack = (settings.bgmTrack + 1) % BGM_TRACK_NAMES.length;
+      saveSettings();
+      setBgmTrack();
+      sfx("ui");
+      this.rebuildMenuUi();
+      return;
+    }
+    const backY = top + 5 * 26 + 6;
     if (y >= backY && y < backY + 20) {
       this.toggleSettings();
     }
@@ -177,8 +198,10 @@ export class MenuScene extends Phaser.Scene {
   private rebuildMenuUi(): void {
     for (const t of this.menuTexts) t.destroy();
     for (const t of this.settingsTexts) t.destroy();
+    for (const img of this.settingsImgs) img.destroy();
     this.menuTexts = [];
     this.settingsTexts = [];
+    this.settingsImgs = [];
     if (!this.showSettings) {
       for (const u of this.preview) u.depth = 2;
       this.items.forEach((item, i) => {
@@ -207,9 +230,23 @@ export class MenuScene extends Phaser.Scene {
           value: () => (settings.damageNumbers ? "开" : "关"),
           color: settings.damageNumbers ? C.green(0) : C.red(0),
         },
+        {
+          label: "曲目",
+          value: () => BGM_TRACK_NAMES[settings.bgmTrack % BGM_TRACK_NAMES.length] ?? "出征",
+          color: C.blue(0),
+        },
       ];
       rows.forEach((row, i) => {
         const y = top + i * 26;
+        const iconKey = SETTING_ICON[row.label];
+        if (iconKey) {
+          this.settingsImgs.push(
+            this.add
+              .image(SETTINGS.x + 8, y + 4, iconKey)
+              .setDisplaySize(8, 8)
+              .setDepth(6),
+          );
+        }
         this.settingsTexts.push(
           makeText(this, SETTINGS.x + 16, y, row.label, { color: hex(C.fg(0)) }).setDepth(6),
         );
@@ -302,7 +339,7 @@ export class MenuScene extends Phaser.Scene {
       }
       // 分隔线:开关区与返回之间
       g.lineStyle(1, C.fgAlt(0), 0.25);
-      g.lineBetween(SETTINGS.x + 14, top + 4 * 26 - 2, SETTINGS.x + SETTINGS.w - 14, top + 4 * 26 - 2);
+      g.lineBetween(SETTINGS.x + 14, top + 5 * 26 - 2, SETTINGS.x + SETTINGS.w - 14, top + 5 * 26 - 2);
       return;
     }
     // 菜单面板
