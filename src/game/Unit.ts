@@ -5,6 +5,7 @@ import { starMult } from "../core/economy";
 import { type Mods, baseMods } from "../core/mods";
 import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
+import { drawSigil } from "./heraldry";
 
 export const UNIT_RADIUS = 6;
 
@@ -26,8 +27,9 @@ export class Unit {
   attackFlash = 0;
   /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
   showHpT = 0;
-  /** 蛇身体术冷却:碰到敌人时造成碰撞伤害的节流 */
-  ramCd = 0;
+  /** 上一帧位置(场景每帧写入):碰撞时求我方法向撞击速度用 */
+  px = 0;
+  py = 0;
   /** 神佑(糜夫人 3★):下一次致死伤害免死并回满 */
   blessing = false;
   isLeader = false;
@@ -108,17 +110,9 @@ export class Unit {
     g.fillEllipse(this.x, this.y, w, h);
     g.lineStyle(1, shade(this.def.color, -2), flash ? 0 : 1);
     g.strokeEllipse(this.x, this.y, w, h);
-    if (this.isLeader) {
-      g.fillStyle(flash ? C.bg(0) : C.fg(0), 1);
-      g.fillRect(Math.round(this.x) + UNIT_RADIUS - 3, Math.round(this.y) - 1, 2, 2);
-      // 皇冠:三尖金冠,蛇头的身份标识
-      const top = Math.round(this.y - h / 2);
-      const cx = Math.round(this.x);
-      g.fillStyle(C.yellow(0), 1);
-      g.fillRect(cx - 2, top - 3, 5, 2);
-      g.fillRect(cx - 2, top - 4, 1, 1);
-      g.fillRect(cx, top - 4, 1, 1);
-      g.fillRect(cx + 2, top - 4, 1, 1);
+    // 纹章层:帽 + 全表情(12px 与面板头像同级,眉眼可读),受击闪白时略去以免糊
+    if (!flash) {
+      drawSigil(g, this.def, this.x, this.y, UNIT_RADIUS, { face: true, full: true });
     }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;

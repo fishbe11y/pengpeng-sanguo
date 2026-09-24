@@ -119,6 +119,52 @@ export class FxLayer {
     this.markers.push({ x, y, t });
   }
 
+  /** 命中火花:沿击退方向的 3 条短斜线 + 小闪点(普攻反馈,方向感来源) */
+  spark(x: number, y: number, dirX: number, dirY: number, color = C.fg(0)): void {
+    const base = Math.atan2(dirY, dirX);
+    for (let i = -1; i <= 1; i++) {
+      const a = base + i * 0.45;
+      const len = 5 + Math.random() * 3;
+      this.lines.push({
+        x1: x + Math.cos(a) * 2,
+        y1: y + Math.sin(a) * 2,
+        x2: x + Math.cos(a) * len,
+        y2: y + Math.sin(a) * len,
+        life: 0,
+        ttl: 0.1,
+        color,
+        lw: 1,
+      });
+    }
+    this.circles.push({ x, y, r0: 1, grow: 4, lw: 1, fill: true, life: 0, ttl: 0.1, color: C.white(0) });
+  }
+
+  /** 暴击爆裂:白闪 + 双层冲击环 + 大颗粒抛洒(与普通 burst 拉开两档量级) */
+  critBurst(x: number, y: number, color = C.yellow(0)): void {
+    this.circles.push({ x, y, r0: 2, grow: 13, lw: 3, fill: true, life: 0, ttl: 0.12, color: C.white(0) });
+    this.circles.push({ x, y, r0: 5, grow: 26, lw: 2, fill: false, life: 0, ttl: 0.22, color });
+    this.burst(x, y, color, 22, 115);
+  }
+
+  /** 蓄力满提示:蛇头金色扩散环 + 上蹿小粒子(虚影到达上限的瞬间) */
+  chargeFull(x: number, y: number): void {
+    this.circles.push({ x, y, r0: 6, grow: 20, lw: 2, fill: false, life: 0, ttl: 0.3, color: C.yellow(0) });
+    for (let i = 0; i < 5; i++) {
+      this.parts.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y,
+        px: x,
+        py: y,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -46 - Math.random() * 22,
+        life: 0,
+        ttl: 0.36,
+        color: C.yellow(0),
+        size: 1,
+      });
+    }
+  }
+
   damageText(x: number, y: number, content: string, color = "#dadada", scale = 1): void {
     // 伤害/治疗飘字统一闸门:设置里可关(不受控的非战斗文本不走这里)
     if (!settings.damageNumbers) return;

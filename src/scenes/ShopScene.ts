@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
+import { CLASS_ICON, PASSIVE_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
 import { ITEM_XP_COST, PASSIVES, buyItemXp, itemSellPrice, itemXpNeeded } from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
@@ -28,8 +29,8 @@ import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { webPlatform } from "../platform/web";
 
-// 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;重掷/升级/锦囊三键居中;
-// 英雄栏 2 行 × 6 列全宽展开;出征为右下角圆形按钮;锦囊以窗口形式查看
+// 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
+// 重掷/升级/锦囊(蓝)/出征(黄)四键横排;英雄栏 8 上限单行展开,头像带全表情
 const COL_CX = [110, 240, 370];
 const COL_W = 122;
 const COL_Y = 30;
@@ -39,16 +40,15 @@ const LOCK_W = 52;
 const LOCK_H = 14;
 const BTN_Y = 150;
 const BTN_H = 24;
-const BTN_W = 120;
+const BTN_W = 110;
+/** 四键横排中心:重掷 / 升级 / 锦囊(蓝,被动背包) / 出征(黄,离场) */
+const BTN_CX = [69, 183, 297, 411];
 const HERO_X = 6;
 const HERO_Y = 182;
-const HERO_COLS = 6;
-const HERO_W = 69;
-const HERO_H = 23;
-const HERO_GAP = 3;
-const GO_CX = 456;
-const GO_CY = 244;
-const GO_R = 20;
+const HERO_COLS = 4;
+const HERO_W = 112;
+const HERO_H = 34;
+const HERO_GAP = 4;
 const WIN_X = 60;
 const WIN_Y = 46;
 const WIN_W = 360;
@@ -74,7 +74,9 @@ export class ShopScene extends Phaser.Scene {
   private hoverRow = -1;
   private hoverItem = -1;
   private cardTexts: Phaser.GameObjects.Text[][] = [];
+  private cardIcons: Phaser.GameObjects.Image[][] = [];
   private itemTexts: Phaser.GameObjects.Text[][] = [];
+  private itemImgs: Phaser.GameObjects.Image[] = [];
   private itemSig = "";
   private itemTip?: Phaser.GameObjects.Text;
   private winTitle?: Phaser.GameObjects.Text;
@@ -117,6 +119,7 @@ export class ShopScene extends Phaser.Scene {
     this.hoverItem = -1;
     // 场景关闭时旧对象已被销毁,引用必须一并丢弃,否则重进商店会访问已销毁对象
     this.cardTexts = [];
+    this.cardIcons = [];
     this.btnCache = [];
     this.lockCache = [];
     this.rowTexts = [];
@@ -160,22 +163,13 @@ export class ShopScene extends Phaser.Scene {
       });
       zone.on("pointerdown", () => this.toggleLock(i));
     });
-    // 居中控制按钮热区:重掷 / 升级商店 / 锦囊(与三列卡片对齐)
-    [0, 1, 2].forEach((i) => {
-      const zone = this.add
-        .zone(COL_CX[i], BTN_Y + BTN_H / 2, BTN_W, BTN_H)
-        .setInteractive({ useHandCursor: true });
+    // 按钮行热区:重掷 / 升级 / 锦囊 / 出征
+    BTN_CX.forEach((cx, i) => {
+      const zone = this.add.zone(cx, BTN_Y + BTN_H / 2, BTN_W, BTN_H).setInteractive({ useHandCursor: true });
       zone.on("pointerover", () => (this.hoverBtn = i));
       zone.on("pointerout", () => (this.hoverBtn = -1));
       zone.on("pointerdown", () => this.clickBtn(i));
     });
-    // 出征圆形按钮热区(右下角)
-    const goZone = this.add.zone(GO_CX, GO_CY, GO_R * 2, GO_R * 2).setInteractive({ useHandCursor: true });
-    goZone.on("pointerover", () => (this.hoverBtn = 3));
-    goZone.on("pointerout", () => {
-      if (this.hoverBtn === 3) this.hoverBtn = -1;
-    });
-    goZone.on("pointerdown", () => this.clickBtn(3));
 
     const kb = this.input.keyboard;
     if (kb) {
@@ -245,7 +239,7 @@ export class ShopScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
-    // 英雄栏(2×6)悬停检测;锦囊窗口打开时检测窗口行
+    // 英雄栏(2×4)悬停检测;锦囊窗口打开时检测窗口行
     const p = this.input.activePointer;
     this.hoverRow = -1;
     if (!this.itemWin) {
@@ -253,10 +247,10 @@ export class ShopScene extends Phaser.Scene {
         p.x >= HERO_X &&
         p.x < HERO_X + HERO_COLS * (HERO_W + HERO_GAP) &&
         p.y >= HERO_Y &&
-        p.y < HERO_Y + 2 * (HERO_H + 2);
+        p.y < HERO_Y + 2 * (HERO_H + HERO_GAP);
       if (inGrid) {
         const col = Math.min(HERO_COLS - 1, Math.floor((p.x - HERO_X) / (HERO_W + HERO_GAP)));
-        const row = p.y < HERO_Y + HERO_H + 2 ? 0 : 1;
+        const row = p.y >= HERO_Y + HERO_H + HERO_GAP ? 1 : 0;
         const i = row * HERO_COLS + col;
         if (i >= 0 && i < this.run.party.length) this.hoverRow = i;
       }
@@ -297,7 +291,9 @@ export class ShopScene extends Phaser.Scene {
       this.winG.clear();
       // 关窗时收起窗口文本与提示
       for (const list of this.itemTexts) for (const t of list) t.setVisible(false);
+      for (const img of this.itemImgs) img.setVisible(false);
       if (this.winTitle) this.winTitle.setVisible(false);
+      if (this.winHint) this.winHint.setVisible(false);
       if (this.winClose) this.winClose.setVisible(false);
       if (this.itemTip) this.itemTip.setVisible(false);
     }
@@ -402,11 +398,13 @@ export class ShopScene extends Phaser.Scene {
     this.rebuildItemTexts();
   }
 
-  /** 锦囊窗口格文本:名字 + 等级(集合变化才重建);满级灰显 */
+  /** 锦囊窗口格文本:名字 + 等级(集合变化才重建);满级灰显;行首带锦囊图标 */
   private rebuildItemTexts(): void {
     for (const list of this.itemTexts) for (const t of list) t.destroy();
+    for (const img of this.itemImgs) img.destroy();
     const sig = this.run.passives.map((p) => `${p.id}:${p.level}:${p.xp ?? 0}`).join(",");
     this.itemSig = sig;
+    this.itemImgs = [];
     this.itemTexts = this.run.passives.slice(0, ITEM_N).map((entry, i) => {
       const def = PASSIVES.find((d) => d.id === entry.id);
       const name = def?.name ?? entry.id;
@@ -416,7 +414,18 @@ export class ShopScene extends Phaser.Scene {
       const row = Math.floor(i / WIN_COLS);
       const x = WIN_X + 8 + col * (WIN_CELL_W + 4) + 6;
       const y = WIN_Y + 24 + row * (WIN_CELL_H + 2) + 6;
-      const t = makeText(this, x, y, name + tag, { color })
+      const iconKey = PASSIVE_ICON[entry.id];
+      if (iconKey) {
+        this.itemImgs.push(
+          this.add
+            .image(x + 8, y + 8, iconKey)
+            .setDisplaySize(16, 16)
+            .setDepth(31)
+            .setVisible(this.itemWin),
+        );
+      }
+      const tx = iconKey ? x + 20 : x;
+      const t = makeText(this, tx, y + 4, name + tag, { color })
         .setOrigin(0, 0)
         .setDepth(31)
         .setVisible(this.itemWin);
@@ -536,7 +545,11 @@ export class ShopScene extends Phaser.Scene {
     for (const list of this.cardTexts) {
       for (const t of list) t.destroy();
     }
+    for (const list of this.cardIcons) {
+      for (const img of list) img.destroy();
+    }
     this.cardTexts = this.cards.map((id, i) => {
+      this.cardIcons[i] = [];
       const cx = COL_CX[i];
       const y = COL_Y;
       if (!id) {
@@ -560,17 +573,25 @@ export class ShopScene extends Phaser.Scene {
           .setDepth(7),
       );
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * FONT_SIZE + 10);
+      const widths = cls.map((n) => n.length * FONT_SIZE + 18);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
+      const icons: Phaser.GameObjects.Image[] = [];
       cls.forEach((n, k) => {
+        icons.push(
+          this.add
+            .image(chipX + 8, y + 48, CLASS_ICON[def.classes[k]])
+            .setDisplaySize(8, 8)
+            .setDepth(7),
+        );
         texts.push(
-          makeText(this, chipX + widths[k] / 2, y + 48, n, { color: hex(C.fg(0)) })
+          makeText(this, chipX + 14 + (n.length * FONT_SIZE) / 2, y + 48, n, { color: hex(C.fg(0)) })
             .setOrigin(0.5)
             .setDepth(7),
         );
         chipX += widths[k] + 5;
       });
+      this.cardIcons[i] = icons;
       if (def.lv3Desc) {
         const t = makeText(this, cx, y + 74, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
@@ -597,10 +618,10 @@ export class ShopScene extends Phaser.Scene {
       g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, 5);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
-      // 头像:武将小脸
-      drawPortrait(g, def, cx, COL_Y + 10, 18);
+      // 头像:Q 版大头脸(d=24 → k=2 整数倍缩放,像素零漂移;上缘距卡顶 3px)
+      drawPortrait(g, def, cx, COL_Y + 7, 24);
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * FONT_SIZE + 10);
+      const widths = cls.map((n) => n.length * FONT_SIZE + 18);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
@@ -625,24 +646,25 @@ export class ShopScene extends Phaser.Scene {
 
   private drawButtons(): void {
     const g = this.g;
-    const labels = [`重掷 ${REROLL_COST}金`, `升级 ${XP_COST}金`, `锦囊 ${this.run.passives.length}`, "出征"];
-    // 三个居中矩形按钮(与卡片列对齐)
-    [0, 1, 2].forEach((i) => {
+    // 按钮行:重掷 / 升级(商店动作,米白) · 锦囊(被动背包,蓝) · 出征(离场,黄)
+    const labels = [
+      `重掷 ${REROLL_COST}金`,
+      `升级 ${XP_COST}金`,
+      `锦囊 ${this.run.passives.length}`,
+      "出征 ▶",
+    ];
+    const colors = [hex(C.fg(0)), hex(C.fg(0)), hex(C.blue(0)), hex(C.yellow(0))];
+    BTN_CX.forEach((cx, i) => {
       const hov = this.hoverBtn === i;
       g.fillStyle(hov ? 0x303030 : 0x222222, 1);
-      g.lineStyle(1, i === 2 && this.itemWin ? C.blue(0) : C.fgAlt(0), hov ? 1 : 0.55);
-      g.strokeRoundedRect(COL_CX[i] - BTN_W / 2, BTN_Y, BTN_W, BTN_H, 4);
+      const border = i === 2 ? C.blue(0) : i === 3 ? C.yellow(0) : C.fgAlt(0);
+      g.lineStyle(i === 3 ? 2 : 1, border, hov ? 1 : i === 3 ? 0.9 : 0.55);
+      g.strokeRoundedRect(cx - BTN_W / 2, BTN_Y, BTN_W, BTN_H, 4);
     });
-    // 出征圆形按钮(右下角)
-    const goHov = this.hoverBtn === 3;
-    g.fillStyle(goHov ? 0x4a3a10 : 0x332708, 1);
-    g.lineStyle(2, C.yellow(0), 1);
-    g.strokeCircle(GO_CX, GO_CY, GO_R);
     this.drawTop();
-    [0, 1, 2].forEach((i) => {
-      this.btnLabel(i, labels[i], hex(C.fg(0)), COL_CX[i], BTN_Y + BTN_H / 2);
+    BTN_CX.forEach((cx, i) => {
+      this.btnLabel(i, labels[i], colors[i], cx, BTN_Y + BTN_H / 2);
     });
-    this.btnLabel(3, labels[3], hex(C.yellow(0)), GO_CX, GO_CY);
     // 每张卡下的锁定按钮
     COL_CX.forEach((cx, i) => {
       const locked = !!this.run.lockedCards[i];
@@ -690,9 +712,21 @@ export class ShopScene extends Phaser.Scene {
     const party = this.run.party;
     // 英雄栏面板底(2×6 全宽)
     g.fillStyle(0x1a1a1a, 0.72);
-    g.fillRoundedRect(HERO_X - 4, HERO_Y - 6, HERO_COLS * (HERO_W + HERO_GAP) + 2, 2 * (HERO_H + 2) + 4, 5);
+    g.fillRoundedRect(
+      HERO_X - 4,
+      HERO_Y - 6,
+      HERO_COLS * (HERO_W + HERO_GAP) + 2,
+      2 * (HERO_H + HERO_GAP) + 2,
+      5,
+    );
     g.lineStyle(1, C.fgAlt(0), 0.35);
-    g.strokeRoundedRect(HERO_X - 4, HERO_Y - 6, HERO_COLS * (HERO_W + HERO_GAP) + 2, 2 * (HERO_H + 2) + 4, 5);
+    g.strokeRoundedRect(
+      HERO_X - 4,
+      HERO_Y - 6,
+      HERO_COLS * (HERO_W + HERO_GAP) + 2,
+      2 * (HERO_H + HERO_GAP) + 2,
+      5,
+    );
     g.fillStyle(C.fgAlt(0), 0.85);
     g.fillRect(HERO_X + 2, HERO_Y - 1, 30, 1);
     const sig = party.map((m) => `${m.id}:${m.level}`).join(",");
@@ -712,31 +746,30 @@ export class ShopScene extends Phaser.Scene {
         g.fillStyle(C.black(2), 0.85);
         g.fillRect(x, y, HERO_W, HERO_H);
       }
-      drawPortrait(g, def, x + 10, y + 8, 8, i === 0);
+      drawPortrait(g, def, x + 14, y + 17, 18, i === 0);
       const rt = this.rowTexts[i];
       if (!rt || !rt.active) {
-        this.rowTexts[i] = makeText(this, x + 20, y + 4, "", { color: hex(C.fg(0)) })
+        this.rowTexts[i] = makeText(this, x + 40, y + 7, "", { color: hex(C.fg(0)) })
           .setOrigin(0, 0)
           .setDepth(10);
       }
+      // 名字占第一行(y+7 起),星级豆/卖出价在第二行,两层不重叠
       this.rowTexts[i]
-        .setPosition(x + 20, y + 4)
+        .setPosition(x + 40, y + 7)
         .setText(def.name)
         .setColor(i === 0 ? hex(C.yellow(0)) : hex(C.fg(0)));
-      // 星级豆排在名字右侧
-      const pipX = x + 20 + this.rowTexts[i].width + 4;
       if (!this.sellText || !this.sellText.active) {
         this.sellText = makeText(this, 0, 0, "", { color: hex(C.yellow(0)) }).setDepth(10);
       }
       if (this.hoverRow === i) {
         this.sellText
-          .setPosition(x + 20, y + 4)
-          .setText(`右键卖 +${salePrice(m, def.tier)}金`)
+          .setPosition(x + 40, y + 19)
+          .setText(`右键+${salePrice(m, def.tier)}金`)
           .setVisible(true);
       } else {
         for (let k = 0; k < m.level; k++) {
           g.fillStyle(C.yellow(0), 1);
-          g.fillRect(pipX + k * 5, y + 8, 4, 3);
+          g.fillRect(x + 40 + k * 5, y + 21, 4, 3);
         }
       }
     }
@@ -831,6 +864,7 @@ export class ShopScene extends Phaser.Scene {
       this.itemTip.setText("悬停查看详情").setVisible(true).setAlpha(0.5);
     }
     for (const list of this.itemTexts) for (const t of list) t.setVisible(this.itemWin);
+    for (const img of this.itemImgs) img.setVisible(this.itemWin);
   }
 
   /** 锦囊窗口的关闭按钮/外部点击判定 */
@@ -854,12 +888,13 @@ export class ShopScene extends Phaser.Scene {
         .setDepth(10)
         .setScale(2);
     }
-    this.topTitle.setText(`商店 - 金币 ${this.run.gold}`);
-    this.topRight.setText(
-      `第 ${this.run.level} 关/${LEVELS_PER_LOOP}` +
+    // 左:关卡进度 + 商店等级;右:金币(黄色高亮,土豆兄弟式货币位)
+    this.topTitle.setText(
+      `第 ${this.run.level}/${LEVELS_PER_LOOP} 关` +
         (this.run.ngPlus > 0 ? ` NG+${this.run.ngPlus}` : "") +
-        `  商店 Lv${this.run.shopLevel}`,
+        `  商店 Lv.${this.run.shopLevel}`,
     );
+    this.topRight.setText(`金币 ${this.run.gold}`).setColor(hex(C.yellow(0)));
   }
 
   private flashMsg(text: string, color = hex(C.red(0))): void {

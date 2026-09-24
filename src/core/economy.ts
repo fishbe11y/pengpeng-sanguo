@@ -30,14 +30,14 @@ export interface RunState {
   lockedCards: (CharacterId | null)[];
 }
 
-export const MAX_UNITS_BASE = 7;
+export const MAX_UNITS = 8;
 export const REROLL_COST = 2;
 export const XP_COST = 5;
 /** 商店 Lv1→2 需 3 XP,之后 4/5/6;Lv5 封顶 */
 export const XP_TO_LEVEL = [0, 3, 4, 5, 6];
 
-export function maxUnits(run: RunState): number {
-  return Math.min(MAX_UNITS_BASE + run.ngPlus, 12);
+export function maxUnits(_run: RunState): number {
+  return MAX_UNITS;
 }
 
 export function freshRun(): RunState {

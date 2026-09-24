@@ -1,10 +1,19 @@
 import Phaser from "phaser";
+import { ICON_KEYS } from "../content/sanguo/icons";
 import { loadSettingsInto } from "../core/settings";
 import { FONT_FAMILY, FONT_SIZE } from "../game/text";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("boot");
+  }
+
+  preload(): void {
+    // game-icons 图标(CC BY 3.0):白色单色 SVG → 32×32 贴图;
+    // 展示取整数分频(16/8)保证 nearest 采样不糊,运行时 tint 上色
+    for (const key of ICON_KEYS) {
+      this.load.svg(key, `icons/${key}.svg`, { width: 32, height: 32 });
+    }
   }
 
   create(): void {
