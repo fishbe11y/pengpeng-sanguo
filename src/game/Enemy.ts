@@ -15,12 +15,6 @@ export class Enemy {
   kx = 0;
   ky = 0;
   hitFlash = 0;
-  /** v3 起仅用于敌-敌高速互撞掉血的节流;蛇头/蛇身接触结算走 contactT 边沿 */
-  attackCd = 0;
-  /** v3 接触模型:与本方持续接触时长(边沿触发 + 持续接触再武装),场景维护 */
-  contactT = 0;
-  /** 上一帧是否与本方单位接触(边沿检测用) */
-  touching = false;
   /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
   showHpT = 0;
   dead = false;

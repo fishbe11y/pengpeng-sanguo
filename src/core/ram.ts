@@ -1,7 +1,9 @@
 /**
- * 撞击核心:虚影(Phantom)状态机 + 连续交换结算(v2,见 docs/design-collision-v2.md)。
+ * 撞击核心:虚影(Phantom)状态机(v2,见 docs/design-collision-v2.md)+ 统一碰撞的
+ * 蓄力输入(v4,见 docs/design-contact-v4.md)。
  * 移动即蓄力(速率 ∝ attackSpeed),静止保持,碰撞清零 —— 清零即攻击冷却。
- * 交换:ratio = 虚影/敌半径,≥1 免伤全额;<1 按缺口比例受击、按比例造成与击退。
+ * v4 起伤害与冲量倍率 = phantomMult(蓄力越大越猛),输赢交换公式已删除;
+ * 击退分配统一走 collision.ballImpact(质量 ∝ 半径²)。
  * 纯函数,便于 Vitest 覆盖;场景只负责喂入移动状态与渲染。
  */
 
@@ -12,7 +14,7 @@ export const GROWTH_RATE = 18;
 /** 上限系数:上限 = PHANTOM_BASE + CAP_BASE + range × CAP_PER_RANGE */
 export const CAP_BASE = 8;
 export const CAP_PER_RANGE = 0.3;
-/** 基础击退冲量(px/s),随交换倍率放大;飞行距离 ≈ 冲量/3 */
+/** 基础撞击速度(px/s):球-球碰撞的基准分离速度,蓄力按 phantomMult 放大 */
 export const KNOCK_BASE = 150;
 
 export interface PhantomState {
@@ -32,38 +34,6 @@ export function phantomCap(range: number): number {
 /** 撞击伤害倍率:虚影越大伤害越高(2 倍大 = 1.75 倍伤),不封顶=超蓄奖励 */
 export function phantomMult(phantomR: number): number {
   return 1 + (phantomR / PHANTOM_BASE - 1) * 0.75;
-}
-
-export interface ExchangeResult {
-  /** ratio ≥ 1:免伤吞噬(轮换蛇头);< 1:亏损交换(不轮换) */
-  win: boolean;
-  /** 虚影半径 / 敌人半径 */
-  ratio: number;
-  /** 造成侧倍率 = phantomMult × (win ? 1 : ratio);击退冲量 = KNOCK_BASE × 此值 */
-  dealtMult: number;
-  /** 承受伤害(亏损侧):敌攻 × 缺口比例;头槌冲锋中 ×2。win 恒为 0 */
-  takenDmg: number;
-}
-
-/**
- * 一次蛇头交换的完整判定(伤害/受击/击退三线共用同一 ratio)。
- * 例:敌攻 10、虚影比它小 10% → 受 10 × 0.1 = 1 伤、造成 0.9 × 基础。
- */
-export function resolveExchange(
-  phantomR: number,
-  enemyRadius: number,
-  enemyDmg: number,
-  enemyCharging = false,
-): ExchangeResult {
-  const ratio = phantomR / enemyRadius;
-  const win = ratio >= 1;
-  const dealtMult = phantomMult(phantomR) * (win ? 1 : ratio);
-  return {
-    win,
-    ratio,
-    dealtMult,
-    takenDmg: win ? 0 : enemyDmg * (1 - ratio) * (enemyCharging ? 2 : 1),
-  };
 }
 
 /**

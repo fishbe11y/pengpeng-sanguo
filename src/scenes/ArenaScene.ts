@@ -1,7 +1,18 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
+import { CLASS_ICON } from "../content/sanguo/icons";
 import { ELITES, ENEMIES } from "../content/sanguo/enemies";
 import { C, hex } from "../content/sanguo/palette";
+import type { ClassId } from "../core/types";
+
+/** 羁绊 chip 名 → 职业 */
+const CHIP_CLASS: Record<string, ClassId> = {
+  枪: "spear",
+  骑: "cavalry",
+  弓: "archer",
+  谋: "strategist",
+  医: "healer",
+};
 import {
   type PassiveDef,
   computeMods,
@@ -16,7 +27,7 @@ import {
   roundTimeFor,
   statScale,
 } from "../content/sanguo/tables";
-import { SpatialHash, circleOverlap, knock, stepKnock } from "../core/collision";
+import { SpatialHash, ballImpact, circleOverlap, impactEnemy, knock, stepKnock } from "../core/collision";
 import { BASE_DEF, defMitigation } from "../core/stats";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
@@ -27,7 +38,7 @@ import {
   knockForce,
   newPhantom,
   phantomCap,
-  resolveExchange,
+  phantomMult,
   updatePhantom,
 } from "../core/ram";
 import { Rng } from "../core/rng";
@@ -54,13 +65,10 @@ const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(�
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
 const REGEN_PERIOD = 10;
-/** 蛇身弹开力度倍率:接触弹开在 KNOCK_BASE 上加强(占位,平衡期再调);
- *  只作用于蛇身接触分支,蛇头交换手感不变。1.8 → 黄巾兵弹开约 37→67px */
-const BODY_KNOCK_MULT = 1.8;
-/** v3 接触模型:持续接触(弹不开的大个/boss 贴着不走)多久再武装结算一次 */
-const CONTACT_REARM = 1;
-/** v3 球-球弹性:敌-敌法线动量交换的恢复系数(1 = 完全弹性;占位,太散可调低) */
+/** v4.1 球-球弹性:敌-敌法线动量交换的恢复系数(1 = 完全弹性;占位,太散可调低) */
 const BALL_ELASTIC = 0.8;
+/** v4.1 敌咬蛇身的基准撞退数值:撞退距离 ∝ (此值 + 撞击速度) ÷ 体型(占位) */
+const IMPACT_BASE = 220;
 
 interface PendingSpawn {
   t: number;
@@ -138,6 +146,7 @@ export class ArenaScene extends Phaser.Scene {
   private panelSig = "";
   private synSig = "";
   private synTexts: Phaser.GameObjects.Text[] = [];
+  private synImgs: Phaser.GameObjects.Image[] = [];
   private choiceGfx!: Phaser.GameObjects.Graphics;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
 
@@ -394,7 +403,7 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       const y = 42 + i * 17;
-      drawPortrait(this.panelGfx, u.def, 8, y + 8, 9, u.isLeader);
+      drawPortrait(this.panelGfx, u.def, 7, y + 8, 12, u.isLeader);
       this.panelTexts[i].setPosition(14, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
       this.panelGfx.fillRect(14, y + 14, 48, 1);
@@ -455,21 +464,33 @@ export class ArenaScene extends Phaser.Scene {
     this.pullGfx.strokeCircle(this.pull.x, this.pull.y, 20 + 120 * k);
   }
 
-  /** 羁绊 chips:面板上方一排,只在集合变化时重建文本 */
+  /** 羁绊 chips:面板上方一排,只在集合变化时重建文本;色条后带职业图标 */
   private drawSynergyChips(): void {
     const chips = synergyChips(this.run);
     const sig = chips.map((c) => c.name).join(",");
     if (sig !== this.synSig) {
       for (const t of this.synTexts) t.destroy();
+      for (const img of this.synImgs) img.destroy();
       this.synTexts = chips.map((c) => makeText(this, 0, 0, c.name, { color: hex(c.color) }).setDepth(10));
+      this.synImgs = chips.map((c) => {
+        const cid = CHIP_CLASS[c.name];
+        return this.add
+          .image(0, 0, cid ? CLASS_ICON[cid] : "class-spear")
+          .setDisplaySize(8, 8)
+          .setDepth(10)
+          .setVisible(false);
+      });
       this.synSig = sig;
     }
     let x = 4;
     for (const c of chips) {
       this.panelGfx.fillStyle(c.color, 1);
       this.panelGfx.fillRect(x, 15, 4, 10);
-      this.synTexts[chips.indexOf(c)].setPosition(x + 7, 14);
-      x += 11 + c.name.length * FONT_SIZE + 14;
+      const idx = chips.indexOf(c);
+      this.synImgs[idx]?.setTexture(CHIP_CLASS[c.name] ? CLASS_ICON[CHIP_CLASS[c.name]] : "class-spear");
+      this.synImgs[idx]?.setPosition(x + 9, 20).setVisible(true);
+      this.synTexts[idx].setPosition(x + 14, 14);
+      x += 18 + c.name.length * FONT_SIZE + 12;
     }
   }
 
@@ -487,13 +508,16 @@ export class ArenaScene extends Phaser.Scene {
     }
     const leader = this.units[0];
     this.wallCd = Math.max(0, this.wallCd - dt);
+    for (const u of this.units) {
+      u.px = u.x;
+      u.py = u.y;
+    }
     if (leader) this.stepLeader(leader, dt);
     this.stepFollowers(dt);
     for (const u of this.units) {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
       u.attackFlash = Math.max(0, u.attackFlash - dt);
       u.showHpT = Math.max(0, u.showHpT - dt);
-      u.ramCd = Math.max(0, u.ramCd - dt);
     }
     // 吐纳/悬壶:每 10s 按比例回血
     this.regenT += dt;
@@ -610,6 +634,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     // 虚影蓄力:移动即蓄、方向无关,碰撞清零(v2);
     // 击退漂移不算蓄力(v2.1);鲁肃光环:全队蓄力 ×chargeAuraMult
+    const rBefore = this.phantom.r;
     updatePhantom(
       this.phantom,
       dt,
@@ -617,6 +642,10 @@ export class ArenaScene extends Phaser.Scene {
       leader.stats.attackSpeed * this.mods.chargeAuraMult,
       leader.stats.range,
     );
+    // 蓄力到顶瞬间:蛇头金色扩散环提示(撞击满伤就绪)
+    if (rBefore < phantomCap(leader.stats.range) && this.phantom.r >= phantomCap(leader.stats.range)) {
+      this.fx.chargeFull(leader.x, leader.y);
+    }
   }
 
   private stepFollowers(dt: number): void {
@@ -634,7 +663,6 @@ export class ArenaScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
-      e.attackCd = Math.max(0, e.attackCd - dt);
       e.showHpT = Math.max(0, e.showHpT - dt);
       e.orbCd = Math.max(0, e.orbCd - dt);
       // 震慑:眩晕中只吃击退惯性,不索敌不攻击不施法
@@ -658,12 +686,13 @@ export class ArenaScene extends Phaser.Scene {
           this.randomizerAttack(e);
         }
       }
-      // 索敌最近单位:八向移动下蛇身沿蛇头轨迹直线回放,只追蛇头会变成"平行伴跑"
-      // 永远撞不到身体;追最近让每一节都可能接敌,配合蛇身推挤形成持续弹撞
-      // (原版坦克转向走弧线,身体会抽到追头者,所以原版追蛇头成立)
+      // 规则③(v4):敌优先攻击蛇身 —— 蛇头是武器只负责撞击输出,蛇身才是血条;
+      // 只剩蛇头一人时才咬头。仍取最近的一节,八向移动下蛇身沿轨迹回放,每节都可能接敌
       let target: Unit | null = null;
       let best = Number.POSITIVE_INFINITY;
+      const solo = this.units.length <= 1;
       for (const u of this.units) {
+        if (!solo && u.isLeader) continue;
         const d = (u.x - e.x) ** 2 + (u.y - e.y) ** 2;
         if (d < best) {
           best = d;
@@ -700,41 +729,32 @@ export class ArenaScene extends Phaser.Scene {
           e.x += e.kx * dt;
           e.y += e.ky * dt;
         }
-        const contact = circleOverlap(e.x, e.y, e.radius, target.x, target.y, target.radius);
-        if (contact) {
-          // v3 接触模型(docs/design-contact-v3.md):边沿触发 + 持续接触 1s 再武装。
-          // 弹得动的小怪被弹离后边沿自动重置(一触一结,无定时间隔);
-          // 弹不动的 boss/精英靠再武装保持磨血节奏。attackCd 不再参与接触结算。
-          e.contactT += dt;
-          const settle = !e.touching || e.contactT >= CONTACT_REARM;
-          if (settle) {
-            if (target.isLeader) {
-              // 蛇头:受击由交换公式承担;ramCd 收招期保持待发,一结束立即结算
-              if (target.ramCd <= 0) {
-                e.contactT = 0;
-                this.resolveHeadExchange(target, e, -dx / l, -dy / l);
-              }
-            } else {
-              // 蛇身:一触一结 = 平伤一跳(头槌冲锋中 ×2)+ 弹开,不反击伤害
-              e.contactT = 0;
-              this.damageUnit(target, e.dmg * (e.chargeT > 0 ? 2 : 1), dx / l, dy / l);
-              knock(
-                e,
-                -dx / l,
-                -dy / l,
-                knockForce(
-                  KNOCK_BASE * BODY_KNOCK_MULT,
-                  e.radius,
-                  this.mods.knockDealtMult,
-                  e.knockResist,
-                ),
-              );
-              // 弹开反馈:白闪 + 碎屑 + 闷响,让"弹"在混战里可读
-              e.hitFlash = 0.12;
-              this.fx.burst(e.x, e.y, e.def.color, 4, 40);
-              sfx("bounce");
-            }
+        // 与追咬目标的接触(供精英/boss 技能判定)
+        const contact = l <= e.radius + target.radius;
+        // v4.1 伤害层:碰到了就是撞击 —— 每对重叠直接结算,无记忆无滞回。
+        // 敌人必被撞退(位置分离 + 冲量都只给敌人),撞退距离走多远、走回来多久
+        // 就是天然的"再撞间隔";蛇完全不被撞退
+        for (const u of this.units) {
+          if (!circleOverlap(e.x, e.y, e.radius, u.x, u.y, u.radius)) continue;
+          const ux = u.x - e.x;
+          const uy = u.y - e.y;
+          const ul = Math.hypot(ux, uy) || 1;
+          // 撞击速度:我方这一帧朝敌人的法向速度(操控撞击的"速度"输入)
+          const approach = Math.max(0, -(((u.x - u.px) * ux + (u.y - u.py) * uy) / ul) / dt);
+          if (u.isLeader) {
+            // 规则②:蛇头撞谁谁掉血,蓄力放大伤害与撞退,蛇头自身不掉血不被弹
+            this.resolveHeadRam(u, e, -ux / ul, -uy / ul, approach);
+          } else {
+            // 规则③:敌咬蛇身 = 一击 + 敌被撞退;方向传 0 = 蛇身不吃击退
+            this.damageUnit(u, e.dmg * (e.chargeT > 0 ? 2 : 1), 0, 0);
+            impactEnemy(e, u, IMPACT_BASE + approach);
+            // 弹开反馈:白闪 + 碎屑 + 闷响,让"弹"在混战里可读
+            e.hitFlash = 0.12;
+            this.fx.burst(e.x, e.y, e.def.color, 4, 40);
+            sfx("bounce");
           }
+        }
+        if (contact) {
           // 精英/boss 技能(对齐原作 6 精英 + 5 boss,由场景驱动 Enemy 上的参数)
           e.abilityT = Math.max(0, e.abilityT - dt);
           e.chargeCd = Math.max(0, e.chargeCd - dt);
@@ -807,66 +827,15 @@ export class ArenaScene extends Phaser.Scene {
             }
           }
         }
-        // 边沿状态收尾:脱离接触即重置,下帧重新武装
-        e.touching = contact;
-        if (!contact) e.contactT = 0;
-      }
-      // 蛇身推挤:任何一节蛇身贴着敌人都会把它顶开,蛇能"犁"开人群
-      // (原作为 box2d 持续碰撞,玩家碰敌人即互相推)
-      for (const u of this.units) {
-        const dx = e.x - u.x;
-        const dy = e.y - u.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const min = e.radius + u.radius;
-        if (d < min) {
-          const push = (min - d) / d;
-          e.x += dx * push * 0.5;
-          e.y += dy * push * 0.5;
-          e.kx += (dx / d) * 120 * dt;
-          e.ky += (dy / d) * 120 * dt;
-        }
       }
       stepKnock(e, dt);
-      // 被高速推飞的敌人撞上同类:互伤(对齐原作 enemies.lua:372-421)
-      const spd = Math.hypot(e.kx, e.ky);
-      if (spd > 130 && e.attackCd <= 0) {
-        for (const o of this.hash.query(e.x, e.y, e.radius)) {
-          if (o === e || !o.alive) continue;
-          const d = Math.hypot(e.x - o.x, e.y - o.y);
-          if (d < e.radius + o.radius) {
-            e.attackCd = 0.5;
-            this.damageEnemy(o, spd / 25, (o.x - e.x) / (d || 1), (o.y - e.y) / (d || 1), 60);
-            this.damageEnemy(e, spd / 50, (e.x - o.x) / (d || 1), (e.y - o.y) / (d || 1), 40);
-            break;
-          }
-        }
-      }
-      // 同伴分离 + 弹性动量交换(v3:碰撞是所有小球的基础规则,敌群不堆积)。
-      // 查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨
+      // 敌-敌:同一条碰撞规则(分离 + 法线动量交换,质量 ∝ 半径²)。
+      // 查询半径必须覆盖"边缘相触"(圆心距可达两倍半径),否则敌人会堆成一坨。
+      // 互撞掉血已降级为技能拓展位,基础层纯物理(v4)
       for (const o of this.hash.query(e.x, e.y, e.radius + 16)) {
         if (o === e || !o.alive) continue;
-        const dx = e.x - o.x;
-        const dy = e.y - o.y;
-        const d = Math.hypot(dx, dy);
-        const min = e.radius + o.radius - 2;
-        if (d > 0.01 && d < min) {
-          const push = ((min - d) / d) * 0.35;
-          e.x += dx * push;
-          e.y += dy * push;
-          // 法线动量交换:互相接近才结算(质量 ∝ 半径²,恢复系数 BALL_ELASTIC)。
-          // 弹开的球撞进敌群会连锁撞开;追击移速不参与交换(引导模型),由分离防重叠
-          const nx = dx / d;
-          const ny = dy / d;
-          const vn = (e.kx - o.kx) * nx + (e.ky - o.ky) * ny;
-          if (vn < 0) {
-            const me = e.radius * e.radius;
-            const mo = o.radius * o.radius;
-            const j = (-(1 + BALL_ELASTIC) * vn) / (1 / me + 1 / mo);
-            e.kx += (nx * j) / me;
-            e.ky += (ny * j) / me;
-            o.kx -= (nx * j) / mo;
-            o.ky -= (ny * j) / mo;
-          }
+        if (circleOverlap(e.x, e.y, e.radius, o.x, o.y, o.radius)) {
+          ballImpact(e, o, 0, BALL_ELASTIC);
         }
       }
       // 撞墙后果:wallSlam 标记(张飞/马超)吃 3 倍;道具系对高速被推的敌人生效
@@ -1310,10 +1279,12 @@ export class ArenaScene extends Phaser.Scene {
       crit ? 2 : 1,
     );
     this.fx.burst(e.x, e.y, e.def.color, crit ? 9 : 5, crit ? 70 : 50);
+    // 命中火花:沿击退方向;暴击换成大爆裂(与普击拉开量级)
+    this.fx.spark(e.x, e.y, dirX, dirY, crit ? C.yellow(0) : e.def.color);
     if (crit) {
       sfx("hitCrit");
       this.shakeFx(120, 0.006);
-      this.fx.hitCircle(e.x, e.y, 10, C.yellow(0));
+      this.fx.critBurst(e.x, e.y, C.yellow(0));
     } else if (!opts?.silent) {
       sfx("hit");
     }
@@ -1332,6 +1303,11 @@ export class ArenaScene extends Phaser.Scene {
       // 吃吃吃(v2.1):吃 = 收入,每只 1 金(占位值,平衡期再调)
       this.eaten += 1;
       this.run.gold += 1;
+      // 佣兵羁绊:概率额外 +1 金(原版 mercenary 掉金语义折算)
+      if (this.mods.goldDropChance > 0 && this.rng.bool(this.mods.goldDropChance)) {
+        this.run.gold += 1;
+        this.fx.damageText(e.x, e.y - e.def.radius - 12, "金", hex(C.yellow(0)), 1);
+      }
       // 诅咒死亡(张梁=爆弹 / 贾诩=虚空爆 / 蹋顿=放虫兵)
       if (e.curseT > 0 && e.curseDmg > 0) {
         if (e.curseKind === "void") {
@@ -1600,13 +1576,12 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * v2 连续交换(design-collision-v2.md §1):蛇头接触敌人的一次完整判定。
-   * (hitX, hitY) = 蛇头指向敌人的单位向量(击退方向)。
-   * 赢(ratio≥1):免伤 + 全额倍率;输:按缺口比例受击/造成/击退。
-   * 输赢都清零虚影并轮换蛇头(v2.1)—— 碰撞即重蓄,不存在蹭怪。
+   * v4.1 蛇头撞击:撞谁谁掉血;蛇头自身不掉血不被弹(操控体,冲量只给敌人)。
+   * 撞退 = (撞退数值 + 撞击速度 approach) × 蓄力倍率 ÷ 线性体型(半径/6):
+   * boss 顶得动但顶不多,满蓄高速撞击能把 boss 推出一个身位。
+   * (hitX, hitY) = 蛇头指向敌人的单位向量。
    */
-  private resolveHeadExchange(head: Unit, e: Enemy, hitX: number, hitY: number): void {
-    const ex = resolveExchange(this.phantom.r, e.radius, e.dmg, e.chargeT > 0);
+  private resolveHeadRam(head: Unit, e: Enemy, hitX: number, hitY: number, approach: number): void {
     const impactR = this.phantom.r;
     const wasBig = impactR > PHANTOM_BASE + 0.5;
     this.phantom.r = PHANTOM_BASE;
@@ -1616,9 +1591,10 @@ export class ArenaScene extends Phaser.Scene {
     const rc = head.def.ramCrit;
     const critChance = rc ? (head.level === 3 ? (rc.chance3 ?? rc.chance) : rc.chance) : 0;
     const heroCrit = rc !== undefined && critChance > 0 && this.rng.bool(critChance);
+    const mult = phantomMult(impactR);
     let dealt =
       head.stats.dmg *
-      ex.dealtMult *
+      mult *
       this.mods.ramDmgMult *
       (head.def.ramMult
         ? head.level === 3
@@ -1626,34 +1602,19 @@ export class ArenaScene extends Phaser.Scene {
           : head.def.ramMult
         : 1);
     if (heroCrit && rc) dealt *= rc.mult;
-    this.damageEnemy(
-      e,
-      dealt,
-      hitX,
-      hitY,
-      // 击退力度只带蓄力;击退加成/体型质量/抗性统一在 damageEnemy 内算(此前被重复相乘)
-      KNOCK_BASE * ex.dealtMult,
-      { assassin, forceCrit: heroCrit },
-    );
+    // force=0:击退统一由下方 impactEnemy 结算,damageEnemy 不再自带 knockForce
+    this.damageEnemy(e, dealt, hitX, hitY, 0, { assassin, forceCrit: heroCrit });
     this.onRamHitProcs(e);
-    // 反杀免受击:这一下把敌人打死就不再吃缺口伤
-    if (ex.takenDmg > 0 && e.alive) this.damageUnit(head, ex.takenDmg, -hitX, -hitY);
-    if (ex.win) {
-      sfx(wasBig ? "hitCrit" : "hit");
-      this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
-      head.ramCd = 0.4;
-    } else {
-      head.attackFlash = 0.12;
-      sfx("hit");
-      this.shakeFx(30, 0.002);
-      head.ramCd = 0.5;
-    }
-    // 每次碰撞都轮换(v2.1 试玩反馈):可以不断连撞;不走位硬撞大怪 = 队伍轮着承伤
+    // 撞退:蛇不会被撞退,冲量只给敌人;线性体型 —— boss 不再完全撞不动
+    impactEnemy(e, head, (KNOCK_BASE + approach) * mult * this.mods.knockDealtMult);
+    sfx(wasBig ? "hitCrit" : "hit");
+    this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
+    // 每次碰撞都轮换蛇头(v2.1):可以不断连撞,英雄轮着上
     this.rotatedThisStep = true;
-    // 撞击特效:每次交换都触发,亏损 ×ratio(华佗治疗同规则,见设计稿"统一底层")
-    this.triggerRamEffect(head, e, hitX, hitY, impactR, ex.win ? 1 : ex.ratio, heroCrit);
-    // 死士:吞噬撞击放出自爆体,从撞击点冲向下一个目标
-    if (ex.win && this.mods.bombCountPerRam > 0) {
+    // 撞击特效:每次碰撞都触发,倍率 = 蓄力倍率(华佗治疗同规则,见设计稿"统一底层")
+    this.triggerRamEffect(head, e, hitX, hitY, impactR, mult, heroCrit);
+    // 死士:吞噬级撞击(虚影 ≥ 敌半径)放出自爆体,从撞击点冲向下一个目标
+    if (impactR >= e.radius && this.mods.bombCountPerRam > 0) {
       for (let k = 0; k < this.mods.bombCountPerRam; k++) {
         const a = this.rng.float(0, Math.PI * 2);
         this.constructs.push(

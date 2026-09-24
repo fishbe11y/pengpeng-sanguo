@@ -6,7 +6,6 @@ import {
   newPhantom,
   phantomCap,
   phantomMult,
-  resolveExchange,
   updatePhantom,
 } from "../src/core/ram";
 
@@ -82,46 +81,5 @@ describe("knockForce 击退质量(v2.2:力度 ÷ 体型)", () => {
 
   it("半径小于蛇头的小怪不额外放大", () => {
     expect(knockForce(300, 4)).toBe(300);
-  });
-});
-
-describe("resolveExchange 连续交换(v2)", () => {
-  it("ratio ≥ 1 免伤吞噬,全额倍率(+2 圈已删除)", () => {
-    const even = resolveExchange(6, 6, 10); // 恰好等大 = 赢
-    expect(even.win).toBe(true);
-    expect(even.takenDmg).toBe(0);
-    expect(even.dealtMult).toBeCloseTo(1, 5);
-    expect(resolveExchange(8, 8, 10).win).toBe(true);
-  });
-
-  it("缺口比例受击:敌攻 10、虚影小 10% → 受 1 伤、造成 0.9 倍基础", () => {
-    const ex = resolveExchange(5.4, 6, 10);
-    expect(ex.win).toBe(false);
-    expect(ex.takenDmg).toBeCloseTo(1, 5);
-    expect(ex.dealtMult).toBeCloseTo(phantomMult(5.4) * 0.9, 5);
-  });
-
-  it("体型差越大惩罚越重:精英 r15 时刚撞完(虚影 6)受 60% 攻", () => {
-    const ex = resolveExchange(6, 15, 20);
-    expect(ex.takenDmg).toBeCloseTo(12, 5);
-    expect(ex.dealtMult).toBeCloseTo(0.4, 5);
-  });
-
-  it("亏损时击退也按比例缩水:击退冲量 = 150 × dealtMult", () => {
-    const win = resolveExchange(12, 6, 10);
-    expect(win.dealtMult).toBeCloseTo(phantomMult(12), 5);
-    const lose = resolveExchange(3, 6, 10);
-    expect(KNOCK_BASE * lose.dealtMult).toBeLessThan(KNOCK_BASE); // 几乎推不动
-  });
-
-  it("头槌冲锋中受击 ×2", () => {
-    expect(resolveExchange(3, 6, 10).takenDmg).toBeCloseTo(5, 5);
-    expect(resolveExchange(3, 6, 10, true).takenDmg).toBeCloseTo(10, 5);
-  });
-
-  it("win 时击退吃满 phantomMult(满蓄送飞小怪)", () => {
-    const ex = resolveExchange(19.4, 8, 10);
-    expect(ex.win).toBe(true);
-    expect(ex.dealtMult).toBeCloseTo(phantomMult(19.4), 5);
   });
 });
