@@ -162,51 +162,166 @@ export function sfx(id: SfxId): void {
   RECIPES[id]();
 }
 
-// ---- BGM:A 小调五声 chiptune 循环(可整体替换为 CC0 曲目) --------------
+// ---- BGM:内置曲目表(FC 风格程序合成,零素材零授权;settings.bgmTrack 切换) ----
 
-const BPM = 96;
-const STEP_S = 60 / BPM / 2; // 8 分音符
-/** 相对 A4 半音数(null = 休止) */
-const LEAD: (number | null)[] = [
-  12,
-  null,
-  7,
-  null,
-  10,
-  7,
-  null,
-  5,
-  3,
-  null,
-  5,
-  7,
-  null,
-  null,
-  null,
-  null,
-  12,
-  null,
-  10,
-  null,
-  7,
-  5,
-  null,
-  3,
-  0,
-  null,
-  3,
-  5,
-  null,
-  null,
-  null,
-  null,
-];
-/** 每小节根音(相对 A2):Am / F / C / G */
-const BAR_ROOT = [0, -4, 3, -2];
+/** 一首曲目:旋律 + 和弦根音 + 速度/音色。旋律为相对基准音的半音数,null = 休止 */
+interface BgmTrack {
+  name: string;
+  bpm: number;
+  /** 主旋律(相对 A4 半音),8 分音符步进 */
+  lead: (number | null)[];
+  /** 每 8 步一个和弦根音(相对 A2) */
+  barRoot: number[];
+  leadType: OscillatorType;
+  rootType: OscillatorType;
+}
+
+const TRACK_CHUZHENG: BgmTrack = {
+  name: "出征",
+  bpm: 96,
+  // A 小调五声:Am / F / C / G
+  lead: [
+    12,
+    null,
+    7,
+    null,
+    10,
+    7,
+    null,
+    5,
+    3,
+    null,
+    5,
+    7,
+    null,
+    null,
+    null,
+    null,
+    12,
+    null,
+    10,
+    null,
+    7,
+    5,
+    null,
+    3,
+    0,
+    null,
+    3,
+    5,
+    null,
+    null,
+    null,
+    null,
+  ],
+  barRoot: [0, -4, 3, -2],
+  leadType: "square",
+  rootType: "triangle",
+};
+
+const TRACK_SHIJI: BgmTrack = {
+  name: "市集",
+  bpm: 76,
+  // D 小调五声,慢速悠然:Dm / C / Bb / C
+  lead: [
+    5,
+    null,
+    8,
+    null,
+    10,
+    null,
+    8,
+    null,
+    5,
+    null,
+    3,
+    null,
+    5,
+    null,
+    null,
+    null,
+    5,
+    null,
+    8,
+    null,
+    12,
+    null,
+    10,
+    null,
+    8,
+    null,
+    5,
+    null,
+    3,
+    null,
+    null,
+    null,
+  ],
+  barRoot: [-7, -9, -11, -9],
+  leadType: "triangle",
+  rootType: "triangle",
+};
+
+const TRACK_KAIXUAN: BgmTrack = {
+  name: "凯旋",
+  bpm: 118,
+  // C 宫五声(大调感),明快:C / Am / F / G
+  lead: [
+    3,
+    7,
+    10,
+    7,
+    12,
+    null,
+    10,
+    7,
+    10,
+    null,
+    7,
+    5,
+    3,
+    null,
+    null,
+    null,
+    3,
+    7,
+    10,
+    12,
+    15,
+    null,
+    12,
+    10,
+    7,
+    null,
+    10,
+    7,
+    5,
+    null,
+    null,
+    null,
+  ],
+  barRoot: [3, 0, -4, -2],
+  leadType: "square",
+  rootType: "square",
+};
+
+export const BGM_TRACKS: readonly BgmTrack[] = [TRACK_CHUZHENG, TRACK_SHIJI, TRACK_KAIXUAN];
+/** 曲名列表(设置 UI 显示用) */
+export const BGM_TRACK_NAMES = BGM_TRACKS.map((t) => t.name);
 
 let bgmTimer: ReturnType<typeof setInterval> | null = null;
 let bgmStep = 0;
 let bgmNextTime = 0;
+
+function currentTrack(): BgmTrack {
+  return BGM_TRACKS[settings.bgmTrack % BGM_TRACKS.length] ?? BGM_TRACKS[0];
+}
+
+/** 切换曲目(settings.bgmTrack 已改后调用):从头开始新曲 */
+export function setBgmTrack(): void {
+  bgmStep = 0;
+  if (ctx) bgmNextTime = Math.max(bgmNextTime, ctx.currentTime + 0.05);
+}
 
 function freq(semi: number, base: number): number {
   return base * Math.pow(2, semi / 12);
@@ -227,19 +342,21 @@ function bgmNote(freqHz: number, start: number, dur: number, type: OscillatorTyp
 
 function scheduleBgm(): void {
   if (!ctx) return;
+  const track = currentTrack();
+  const stepS = 60 / track.bpm / 2; // 8 分音符
   while (bgmNextTime < ctx.currentTime + 0.2) {
-    const step = bgmStep % LEAD.length;
-    const lead = LEAD[step];
-    if (lead !== null) bgmNote(freq(lead, 440), bgmNextTime, STEP_S * 1.6, "square", 0.09);
-    if (step % 4 === 0) {
-      const root = BAR_ROOT[Math.floor(step / 8) % BAR_ROOT.length];
-      bgmNote(freq(root, 110), bgmNextTime, STEP_S * 3.6, "triangle", 0.16);
+    const step = bgmStep % track.lead.length;
+    const lead = track.lead[step];
+    if (lead !== null) bgmNote(freq(lead, 440), bgmNextTime, stepS * 1.6, track.leadType, 0.09);
+    if (step % 8 === 0) {
+      const root = track.barRoot[Math.floor(step / 8) % track.barRoot.length];
+      bgmNote(freq(root, 110), bgmNextTime, stepS * 3.6, track.rootType, 0.16);
     }
     if (step % 2 === 0 && ctx && bgmGain) {
       // 简易节拍噪声(音量很轻)
       bgmNote(3000, bgmNextTime, 0.02, "square", 0.015);
     }
-    bgmNextTime += STEP_S;
+    bgmNextTime += stepS;
     bgmStep++;
   }
 }

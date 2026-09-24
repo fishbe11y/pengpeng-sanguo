@@ -29,6 +29,8 @@ export interface Mods {
   interestCapBonus: number;
   /** 过关金币倍率 */
   goldGainMult: number;
+  /** 击杀额外掉金概率(佣兵羁绊,0-1) */
+  goldDropChance: number;
   /** 击杀回复生命(最低血量单位) */
   killHeal: number;
   /** 每阵亡一名武将的全队伤害加成(遗志) */
@@ -100,6 +102,7 @@ export function baseMods(): Mods {
     projSpeedMult: 1,
     interestCapBonus: 0,
     goldGainMult: 1,
+    goldDropChance: 0,
     killHeal: 0,
     deathEmpower: 0,
     enemyVuln: 0,

@@ -4,6 +4,7 @@ import { webPlatform } from "../platform/web";
 export const DEFAULT_SETTINGS: SettingsData = {
   sfxVolume: 0.8,
   bgmVolume: 0.5,
+  bgmTrack: 0,
   screenShake: true,
   damageNumbers: true,
 };
@@ -20,6 +21,10 @@ export function mergeSettings(raw: Partial<SettingsData> | null | undefined): Se
   return {
     sfxVolume: pickVolume(raw.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
     bgmVolume: pickVolume(raw.bgmVolume, DEFAULT_SETTINGS.bgmVolume),
+    bgmTrack:
+      typeof raw.bgmTrack === "number" && Number.isFinite(raw.bgmTrack) && raw.bgmTrack >= 0
+        ? Math.floor(raw.bgmTrack)
+        : DEFAULT_SETTINGS.bgmTrack,
     screenShake: typeof raw.screenShake === "boolean" ? raw.screenShake : DEFAULT_SETTINGS.screenShake,
     damageNumbers:
       typeof raw.damageNumbers === "boolean" ? raw.damageNumbers : DEFAULT_SETTINGS.damageNumbers,

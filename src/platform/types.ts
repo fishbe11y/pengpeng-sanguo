@@ -8,6 +8,8 @@ export interface ProgressData {
 export interface SettingsData {
   sfxVolume: number;
   bgmVolume: number;
+  /** BGM 曲目索引(内置曲目表,循环切换) */
+  bgmTrack: number;
   screenShake: boolean;
   damageNumbers: boolean;
 }

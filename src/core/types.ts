@@ -1,4 +1,13 @@
-export type ClassId = "spear" | "cavalry" | "archer" | "strategist" | "healer";
+export type ClassId =
+  | "spear"
+  | "cavalry"
+  | "archer"
+  | "strategist"
+  | "healer"
+  | "forcer"
+  | "psyker"
+  | "mercenary"
+  | "explorer";
 
 export type CharacterId =
   | "guanping"

@@ -11,7 +11,15 @@ describe("mergeSettings", () => {
   it("合法字段保留", () => {
     expect(
       mergeSettings({ sfxVolume: 0.3, bgmVolume: 0.9, screenShake: false, damageNumbers: false }),
-    ).toEqual({ sfxVolume: 0.3, bgmVolume: 0.9, screenShake: false, damageNumbers: false });
+    ).toEqual({
+      sfxVolume: 0.3,
+      bgmVolume: 0.9,
+      bgmTrack: DEFAULT_SETTINGS.bgmTrack,
+      screenShake: false,
+      damageNumbers: false,
+    });
+    expect(mergeSettings({ bgmTrack: 2 }).bgmTrack).toBe(2);
+    expect(mergeSettings({ bgmTrack: -1 }).bgmTrack).toBe(DEFAULT_SETTINGS.bgmTrack);
   });
 
   it("缺失字段回落默认,非法类型不透传", () => {

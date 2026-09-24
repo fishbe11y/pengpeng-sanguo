@@ -81,7 +81,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "zhugeliang",
     name: "诸葛亮",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 4,
     color: classColor(["strategist"]),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 85, moveSpeed: 75 },
@@ -113,7 +113,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "ganning",
     name: "甘宁",
-    classes: ["cavalry"],
+    classes: ["cavalry", "mercenary"],
     tier: 1,
     color: classColor(["cavalry"]),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -131,7 +131,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "weiyan",
     name: "魏延",
-    classes: ["spear"],
+    classes: ["spear", "explorer"],
     tier: 2,
     color: shade(classColor(["spear"]), -1),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -149,7 +149,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "sunshangxiang",
     name: "孙尚香",
-    classes: ["archer"],
+    classes: ["archer", "explorer"],
     tier: 2,
     color: shade(classColor(["archer"]), -1),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
@@ -167,7 +167,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "xuchu",
     name: "许褚",
-    classes: ["spear"],
+    classes: ["spear", "forcer"],
     tier: 2,
     color: shade(classColor(["spear"]), -2),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
@@ -176,7 +176,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "pangtong",
     name: "庞统",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 2,
     color: shade(classColor(["strategist"]), -2),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -203,7 +203,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "simayi",
     name: "司马懿",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 3,
     color: shade(classColor(["strategist"]), -3),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -239,7 +239,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "lvbu",
     name: "吕布",
-    classes: ["cavalry"],
+    classes: ["cavalry", "forcer"],
     tier: 4,
     color: shade(classColor(["cavalry"]), -2),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -261,7 +261,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "shamoke",
     name: "沙摩柯",
-    classes: ["cavalry"],
+    classes: ["cavalry", "mercenary"],
     tier: 2,
     color: shade(classColor(["cavalry"]), -4),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -307,7 +307,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "xushu",
     name: "徐庶",
-    classes: ["strategist"],
+    classes: ["strategist", "explorer"],
     tier: 3,
     color: shade(classColor(["strategist"]), -6),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -316,7 +316,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "mizhu",
     name: "糜竺",
-    classes: ["archer"],
+    classes: ["archer", "mercenary"],
     tier: 3,
     color: mix(classColor(["archer"]), CLASSES.healer.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
@@ -354,7 +354,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "tadun",
     name: "蹋顿",
-    classes: ["cavalry"],
+    classes: ["cavalry", "mercenary"],
     tier: 3,
     color: mix(classColor(["cavalry"]), CLASSES.spear.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -363,7 +363,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "yuji",
     name: "于吉",
-    classes: ["healer"],
+    classes: ["healer", "psyker"],
     tier: 2,
     color: mix(classColor(["healer"]), CLASSES.strategist.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -372,7 +372,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "zuoci",
     name: "左慈",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.healer.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
@@ -399,7 +399,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "guanyu",
     name: "关羽",
-    classes: ["spear"],
+    classes: ["spear", "forcer"],
     tier: 4,
     color: shade(classColor(["spear"]), -3),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
@@ -427,7 +427,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "zhangxiu",
     name: "张绣",
-    classes: ["cavalry"],
+    classes: ["cavalry", "mercenary"],
     tier: 3,
     color: shade(classColor(["cavalry"]), -5),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -445,7 +445,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "dianwei",
     name: "典韦",
-    classes: ["spear"],
+    classes: ["spear", "forcer"],
     tier: 3,
     color: shade(classColor(["spear"]), -5),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
@@ -456,7 +456,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "zhangjiao",
     name: "张角",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.spear.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
@@ -465,7 +465,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "caoren",
     name: "曹仁",
-    classes: ["spear"],
+    classes: ["spear", "forcer"],
     tier: 3,
     color: shade(classColor(["spear"]), -6),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
@@ -474,7 +474,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "dengai",
     name: "邓艾",
-    classes: ["archer"],
+    classes: ["archer", "explorer"],
     tier: 3,
     color: shade(classColor(["archer"]), -3),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
@@ -483,7 +483,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "dongfeng",
     name: "董奉",
-    classes: ["healer"],
+    classes: ["healer", "explorer"],
     tier: 2,
     color: shade(classColor(["healer"]), -5),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
@@ -492,7 +492,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "xuyou",
     name: "许攸",
-    classes: ["strategist"],
+    classes: ["strategist", "mercenary"],
     tier: 3,
     color: shade(classColor(["strategist"]), -9),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
@@ -501,7 +501,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "hucheer",
     name: "胡车儿",
-    classes: ["cavalry"],
+    classes: ["cavalry", "forcer"],
     tier: 2,
     color: mix(classColor(["cavalry"]), CLASSES.healer.color),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
@@ -510,7 +510,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "xiahouyuan",
     name: "夏侯渊",
-    classes: ["archer"],
+    classes: ["archer", "explorer"],
     tier: 2,
     color: shade(classColor(["archer"]), -4),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
@@ -519,7 +519,7 @@ export const ROSTER: CharacterDef[] = [
   {
     id: "guanlu",
     name: "管辂",
-    classes: ["strategist"],
+    classes: ["strategist", "psyker"],
     tier: 3,
     color: shade(classColor(["strategist"]), -10),
     stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },

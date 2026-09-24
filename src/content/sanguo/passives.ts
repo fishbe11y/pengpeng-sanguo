@@ -4,6 +4,7 @@ import { baseMods } from "../../core/mods";
 import type { Rng } from "../../core/rng";
 import type { CharacterId, ClassId } from "../../core/types";
 import { AURAS, CHARACTER_BY_ID } from "./characters";
+import { CLASSES, SYNERGIES } from "./classes";
 
 /**
  * 职业羁绊 + 道具池(三国内容包)。
@@ -400,68 +401,55 @@ export const PASSIVES: PassiveDef[] = [
   },
 ];
 
-/** 羁绊激活状态 */
-export interface SynergyState {
-  spear: boolean; // 枪 2:击退+50%、体术+50%
-  cavalry1: boolean; // 骑 2:移速+15%
-  cavalry2: boolean; // 骑 4:体术 ×2
-  archer: boolean; // 弓 2:攻速+12%、弹速+25%
-  strategist: boolean; // 谋 1:暴击率+10%
-  healer: boolean; // 医 2:每 10s 回 6%
+/** 按档位求羁绊等级(1 起,0 = 未激活) */
+export function synergyLevel(id: ClassId, count: number): number {
+  const def = SYNERGIES.find((s) => s.id === id);
+  if (!def) return 0;
+  let lv = 0;
+  for (let i = 0; i < def.thresholds.length; i++) {
+    if (count >= def.thresholds[i]) lv = i + 1;
+  }
+  return lv;
 }
 
-export const CLASS_NAMES: Record<ClassId, string> = {
-  spear: "枪",
-  cavalry: "骑",
-  archer: "弓",
-  strategist: "谋",
-  healer: "医",
-};
-
-export function computeSynergies(party: { id: CharacterId }[]): SynergyState {
-  const count: Record<ClassId, number> = { spear: 0, cavalry: 0, archer: 0, strategist: 0, healer: 0 };
+/** 数每个职业的人数 */
+export function countClasses(party: { id: CharacterId }[]): Record<ClassId, number> {
+  const count = {} as Record<ClassId, number>;
+  for (const id of Object.keys(CLASSES) as ClassId[]) count[id] = 0;
   for (const m of party) {
     for (const c of CHARACTER_BY_ID[m.id].classes) count[c] += 1;
   }
-  return {
-    spear: count.spear >= 2,
-    cavalry1: count.cavalry >= 2,
-    cavalry2: count.cavalry >= 4,
-    archer: count.archer >= 2,
-    strategist: count.strategist >= 1,
-    healer: count.healer >= 2,
-  };
+  return count;
+}
+
+/** 各职业羁绊等级(表驱动;0 = 未激活) */
+export function computeSynergies(party: { id: CharacterId }[]): Record<ClassId, number> {
+  const count = countClasses(party);
+  const out = {} as Record<ClassId, number>;
+  for (const id of Object.keys(CLASSES) as ClassId[]) out[id] = synergyLevel(id, count[id]);
+  return out;
 }
 
 /** 战斗内羁绊 chips UI 数据:激活的职业 + 描述 */
 export function synergyChips(run: RunState): { name: string; color: number; desc: string }[] {
-  const s = computeSynergies(run.party);
-  const chips: { name: string; color: number; desc: string }[] = [];
-  if (s.spear) chips.push({ name: "枪", color: 0xe91d39, desc: "破阵:击退+50% 体术+50%" });
-  if (s.cavalry2) chips.push({ name: "骑", color: 0xf07021, desc: "铁蹄·双:体术 ×2" });
-  else if (s.cavalry1) chips.push({ name: "骑", color: 0xf07021, desc: "铁蹄:移速+15%" });
-  if (s.archer) chips.push({ name: "弓", color: 0x8bbf40, desc: "齐射:攻速+12% 弹速+25%" });
-  if (s.strategist) chips.push({ name: "谋", color: 0x019bd6, desc: "奇谋:暴击率+10%" });
-  if (s.healer) chips.push({ name: "医", color: 0xfacf00, desc: "悬壶:每 10s 回 6%" });
-  return chips;
+  const syn = computeSynergies(run.party);
+  return SYNERGIES.filter((s) => syn[s.id] > 0).map((s) => ({
+    name: s.name,
+    color: s.color,
+    desc: s.chip(syn[s.id]),
+  }));
 }
 
 /** 聚合羁绊 + 道具 → 修饰层(道具等级传入 apply) */
 export function computeMods(run: RunState): Mods {
   const m = baseMods();
   const s = computeSynergies(run.party);
-  if (s.spear) {
-    m.knockDealtMult *= 1.5;
-    m.ramDmgMult *= 1.5;
+  // 行者羁绊依赖"激活羁绊总数",先数一遍再逐条 apply(表驱动)
+  const activeCount = Object.values(s).filter((lv) => lv > 0).length;
+  for (const def of SYNERGIES) {
+    const lv = s[def.id];
+    if (lv > 0) def.apply(m, lv, activeCount);
   }
-  if (s.cavalry1) m.moveMult *= 1.15;
-  if (s.cavalry2) m.ramDmgMult *= 2;
-  if (s.archer) {
-    m.aspdMult *= 1.12;
-    m.projSpeedMult *= 1.25;
-  }
-  if (s.strategist) m.critChance += 0.1;
-  if (s.healer) m.regenPct += 0.06;
 
   for (const p of run.passives) {
     const def = PASSIVES.find((d) => d.id === p.id);
