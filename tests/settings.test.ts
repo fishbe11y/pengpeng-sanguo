@@ -14,12 +14,15 @@ describe("mergeSettings", () => {
     ).toEqual({
       sfxVolume: 0.3,
       bgmVolume: 0.9,
+      muted: DEFAULT_SETTINGS.muted,
       bgmTrack: DEFAULT_SETTINGS.bgmTrack,
       screenShake: false,
       damageNumbers: false,
     });
     expect(mergeSettings({ bgmTrack: 2 }).bgmTrack).toBe(2);
     expect(mergeSettings({ bgmTrack: -1 }).bgmTrack).toBe(DEFAULT_SETTINGS.bgmTrack);
+    expect(mergeSettings({ muted: true }).muted).toBe(true);
+    expect(mergeSettings({ muted: "yes" } as never).muted).toBe(DEFAULT_SETTINGS.muted);
   });
 
   it("缺失字段回落默认,非法类型不透传", () => {

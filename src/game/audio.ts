@@ -1,4 +1,4 @@
-import { settings } from "../core/settings";
+import { saveSettings, settings } from "../core/settings";
 
 /**
  * 程序合成 8-bit 音效 + chiptune BGM(Web Audio,零素材零授权)。
@@ -50,8 +50,16 @@ export function unlockAudio(): void {
 /** 音量设置变化/页面显隐时同步增益 */
 export function applyVolumes(): void {
   if (!ctx || !sfxGain || !bgmGain) return;
-  sfxGain.gain.value = settings.sfxVolume;
-  bgmGain.gain.value = document.hidden ? 0 : settings.bgmVolume;
+  sfxGain.gain.value = settings.muted ? 0 : settings.sfxVolume;
+  bgmGain.gain.value = settings.muted || document.hidden ? 0 : settings.bgmVolume;
+}
+
+/** 全局静音开关(M 键/暂停面板):切换 → 持久化 → 同步增益;返回切换后的静音态 */
+export function toggleMuted(): boolean {
+  settings.muted = !settings.muted;
+  saveSettings();
+  applyVolumes();
+  return settings.muted;
 }
 
 // ---- 合成原语 ----------------------------------------------------------
@@ -154,7 +162,7 @@ const lastPlayed = new Map<SfxId, number>();
 const THROTTLE_MS = 30;
 
 export function sfx(id: SfxId): void {
-  if (!ctx || settings.sfxVolume <= 0) return;
+  if (!ctx || settings.muted || settings.sfxVolume <= 0) return;
   const now = performance.now();
   const last = lastPlayed.get(id);
   if (last !== undefined && now - last < THROTTLE_MS) return;

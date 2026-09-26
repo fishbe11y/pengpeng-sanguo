@@ -42,7 +42,7 @@ import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
-import { sfx } from "../game/audio";
+import { sfx, toggleMuted } from "../game/audio";
 import { HERO_PERIODICS, RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
@@ -281,7 +281,7 @@ export class ArenaScene extends Phaser.Scene {
     });
     const kb = this.input.keyboard;
     if (kb) {
-      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R,ONE,TWO,THREE,FOUR,ESC,P") as Record<
+      this.keys = kb.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,R,ONE,TWO,THREE,FOUR,ESC,P,M") as Record<
         string,
         Phaser.Input.Keyboard.Key
       >;
@@ -320,7 +320,7 @@ export class ArenaScene extends Phaser.Scene {
         this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
       });
     }
-    makeText(this, VIEW.W - 8, VIEW.H - 8, "WASD/方向键/左摇杆 移动 · ESC 暂停", {
+    makeText(this, VIEW.W - 8, VIEW.H - 8, "WASD/方向键/左摇杆 移动 · M 静音 · ESC 暂停", {
       color: hex(C.fgAlt(0)),
       size: 12,
     })
@@ -352,6 +352,13 @@ export class ArenaScene extends Phaser.Scene {
         this.pauseNav.pressed(pausePad, 9))
     ) {
       this.togglePause();
+    }
+    // M 全局静音(暂停中也可切)
+    if (this.keys.M && Phaser.Input.Keyboard.JustDown(this.keys.M)) {
+      const m = toggleMuted();
+      this.message(m ? "已静音" : "取消静音", hex(m ? C.red(0) : C.fgAlt(0)));
+      this.updateHud();
+      if (this.paused) this.rebuildPause();
     }
     this.drawPause();
     if (this.gameOver) {
@@ -394,9 +401,9 @@ export class ArenaScene extends Phaser.Scene {
       this.drawPassiveOverlay();
       return;
     }
-    // 左上信息面板(竖排):羁绊 chips + 武将行(色块 + 名字 + 星级 + 血条)共用一块底板
+    // 左上信息面板(竖排):羁绊 chips 行 + 武将行(棋子 + 名字 + 血条)共用一块底板
     this.panelGfx.clear();
-    drawPanel(this.panelGfx, 0, 30, 96, 12 + UI.panel.pad + this.units.length * UI.row.height + 8);
+    drawPanel(this.panelGfx, 0, 30, 96, 22 + this.units.length * 26 + 8);
     this.drawSynergyChips();
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
@@ -414,13 +421,14 @@ export class ArenaScene extends Phaser.Scene {
     }
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const y = 48 + i * 22;
-      this.panelTokens[i].position(10, y + 10).setLeader(u.isLeader);
-      this.panelTexts[i].setPosition(18, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
-      this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(26, y + 17, 62, 1);
-      this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(26, y + 17, 62 * Math.max(0, u.hp / u.maxHp), 1);
+      const y = 52 + i * 26;
+      this.panelTokens[i].position(12, y + 11).setLeader(u.isLeader);
+      this.panelTexts[i].setPosition(24, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
+      // 血条:3px 仪表(暗轨 + 亮填充),不再是 1px 下划线
+      this.panelGfx.fillStyle(0x000000, 0.6);
+      this.panelGfx.fillRect(24, y + 16, 64, 3);
+      this.panelGfx.fillStyle(C.green(0), 1);
+      this.panelGfx.fillRect(24, y + 16, 64 * Math.max(0, u.hp / u.maxHp), 3);
       // 蛇头行显示虚影蓄力条(当前/上限)
       if (u.isLeader) {
         const cap = phantomCap(u.stats.range);
@@ -429,8 +437,10 @@ export class ArenaScene extends Phaser.Scene {
           0,
           1,
         );
+        this.panelGfx.fillStyle(0x000000, 0.5);
+        this.panelGfx.fillRect(24, y + 21, 64, 2);
         this.panelGfx.fillStyle(C.yellow(0), 0.9);
-        this.panelGfx.fillRect(26, y + 19, 62 * ratio, 1);
+        this.panelGfx.fillRect(24, y + 21, 64 * ratio, 2);
       }
     }
     this.drawPhantom();
@@ -485,10 +495,11 @@ export class ArenaScene extends Phaser.Scene {
       this.synTexts = chips.map((c) => makeText(this, 0, 0, c.name, { color: hex(c.color) }).setDepth(10));
       this.synSig = sig;
     }
-    let x = 4;
+    let x = 6;
     for (const c of chips) {
       this.panelGfx.fillStyle(c.color, 1);
-      this.panelGfx.fillRect(x, 36, 4, 10);
+      // 色块与文字同中心:文字 12px 占 y36..48,块 4×10 对齐 y37..47
+      this.panelGfx.fillRect(x, 37, 4, 10);
       const idx = chips.indexOf(c);
       this.synTexts[idx].setPosition(x + 9, 36);
       x += 8 + c.name.length * FONT_SIZE + 10;
@@ -1667,7 +1678,7 @@ export class ArenaScene extends Phaser.Scene {
     this.drawPause();
     if (!this.paused) return;
     this.pauseTexts.push(
-      makeText(this, 320, 145, "已 暂 停", { color: hex(C.fg(0)) })
+      makeText(this, 320, 122, "已 暂 停", { color: hex(C.fg(0)) })
         .setOrigin(0.5)
         .setScale(2)
         .setDepth(31),
@@ -1677,13 +1688,19 @@ export class ArenaScene extends Phaser.Scene {
         label: "震屏",
         value: settings.screenShake ? "开" : "关",
         color: settings.screenShake ? C.green(0) : C.red(0),
-        y: 185,
+        y: 152,
       },
       {
         label: "伤害数字",
         value: settings.damageNumbers ? "开" : "关",
         color: settings.damageNumbers ? C.green(0) : C.red(0),
-        y: 205,
+        y: 174,
+      },
+      {
+        label: "静音",
+        value: settings.muted ? "开" : "关",
+        color: settings.muted ? C.red(0) : C.green(0),
+        y: 196,
       },
     ];
     for (const row of rows) {
@@ -1695,12 +1712,12 @@ export class ArenaScene extends Phaser.Scene {
       );
     }
     this.pauseTexts.push(
-      makeText(this, 320, 235, "继 续 [ESC/Start]", { color: hex(C.yellow(0)) })
+      makeText(this, 320, 224, "继 续 [ESC/Start]", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
     this.pauseTexts.push(
-      makeText(this, 320, 255, "回主菜单", { color: hex(C.fgAlt(0)) })
+      makeText(this, 320, 246, "回主菜单", { color: hex(C.fgAlt(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
@@ -1714,29 +1731,35 @@ export class ArenaScene extends Phaser.Scene {
     g.fillRect(0, 0, VIEW.W, VIEW.H);
     g.lineStyle(1, C.fgAlt(0), 0.5);
     g.strokeRect(160, 105, 320, 160);
-    // 两个快捷开关的可点区域下划线
+    // 三个快捷开关的可点区域下划线(行 y+13)
     g.lineStyle(1, C.fgAlt(0), 0.3);
-    g.lineBetween(180, 197, 460, 197);
-    g.lineBetween(180, 217, 460, 217);
+    for (const ry of [165, 187, 209]) g.lineBetween(180, ry, 460, ry);
   }
 
   private handlePauseClick(x: number, y: number): void {
     const inPanel = x >= 160 && x <= 480;
-    if (inPanel && y >= 179 && y <= 201) {
+    if (inPanel && y >= 142 && y <= 162) {
       settings.screenShake = !settings.screenShake;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (inPanel && y >= 205 && y <= 227) {
+    if (inPanel && y >= 164 && y <= 184) {
       settings.damageNumbers = !settings.damageNumbers;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (x >= 200 && x <= 440 && y >= 250 && y <= 274) {
+    if (inPanel && y >= 186 && y <= 206) {
+      toggleMuted();
+      sfx("ui");
+      this.updateHud();
+      this.rebuildPause();
+      return;
+    }
+    if (x >= 200 && x <= 440 && y >= 240 && y <= 262) {
       this.paused = false;
       this.pauseGfx.clear();
       for (const t of this.pauseTexts) t.destroy();
@@ -2023,8 +2046,8 @@ export class ArenaScene extends Phaser.Scene {
 
   private updateHud(): void {
     const secs = Math.max(0, Math.ceil(this.roundT));
-    this.hudWave.setText(`第 ${this.run.level}关 剩${secs}s · 吃${this.eaten}`);
-    this.hudGold.setText(`金币 ${this.run.gold}`);
+    this.hudWave.setText(`第 ${this.run.level} 关 · 剩 ${secs}s · 吃 ${this.eaten}`);
+    this.hudGold.setText(`金币 ${this.run.gold}${settings.muted ? " · 已静音" : ""}`);
   }
 
   private endGame(): void {

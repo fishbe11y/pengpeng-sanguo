@@ -22,7 +22,7 @@ import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
-import { sfx } from "../game/audio";
+import { sfx, toggleMuted } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { GamepadNav } from "../game/gamepad";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
@@ -187,7 +187,7 @@ export class ShopScene extends Phaser.Scene {
 
     const kb = this.input.keyboard;
     if (kb) {
-      this.keys = kb.addKeys("ONE,TWO,THREE,R,L,E,C,ENTER") as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = kb.addKeys("ONE,TWO,THREE,R,L,E,C,ENTER,M") as Record<string, Phaser.Input.Keyboard.Key>;
     }
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       // 锦囊窗口打开时:点窗口外关闭,点行内升级/右键卖出
@@ -296,6 +296,10 @@ export class ShopScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.setItemWin(!this.itemWin);
       if (Phaser.Input.Keyboard.JustDown(this.keys.L) && this.hoverCard >= 0) this.toggleLock(this.hoverCard);
       if (Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) this.clickBtn(3);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.M)) {
+        const m = toggleMuted();
+        this.flashMsg(m ? "已静音" : "取消静音", hex(m ? C.red(0) : C.fgAlt(0)));
+      }
     }
     // 手柄:十字键/左摇杆选卡,A 买 · X 重掷 · Y 锁定 · B 升级 · Select 锦囊 · Start 出征
     const pad = this.input.gamepad?.getPad(0) ?? null;

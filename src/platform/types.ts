@@ -10,6 +10,8 @@ export interface ProgressData {
 export interface SettingsData {
   sfxVolume: number;
   bgmVolume: number;
+  /** 一键静音(战斗中 M 键/暂停面板):压过两条音量,增益直接置 0 */
+  muted: boolean;
   /** BGM 曲目索引(内置曲目表,循环切换) */
   bgmTrack: number;
   screenShake: boolean;

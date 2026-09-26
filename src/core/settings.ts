@@ -4,6 +4,7 @@ import type { SettingsData } from "../platform/types";
 export const DEFAULT_SETTINGS: SettingsData = {
   sfxVolume: 0.8,
   bgmVolume: 0.5,
+  muted: false,
   bgmTrack: 0,
   screenShake: true,
   damageNumbers: true,
@@ -21,6 +22,7 @@ export function mergeSettings(raw: Partial<SettingsData> | null | undefined): Se
   return {
     sfxVolume: pickVolume(raw.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
     bgmVolume: pickVolume(raw.bgmVolume, DEFAULT_SETTINGS.bgmVolume),
+    muted: typeof raw.muted === "boolean" ? raw.muted : DEFAULT_SETTINGS.muted,
     bgmTrack:
       typeof raw.bgmTrack === "number" && Number.isFinite(raw.bgmTrack) && raw.bgmTrack >= 0
         ? Math.floor(raw.bgmTrack)
