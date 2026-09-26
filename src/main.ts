@@ -30,8 +30,11 @@ function applyScale(): void {
 }
 
 // 内部逻辑分辨率 640×360 + 整数像素渲染(原版 SNKRX 为 480×270,v6 起切 640×360 对齐主流分辨率)
+// ?canvas 强制 Canvas 渲染器:验收/截图用(WebGL 画布无法被页面截图捕获)
+const forceCanvas = new URLSearchParams(location.search).has("canvas");
+
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: forceCanvas ? Phaser.CANVAS : Phaser.AUTO,
   parent: "app",
   width: BASE_W,
   height: BASE_H,

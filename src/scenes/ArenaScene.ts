@@ -308,7 +308,7 @@ export class ArenaScene extends Phaser.Scene {
     this.path.push({ x: 240, y: 135 });
 
     this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
-    this.hudGold = makeText(this, 150, 4, "", { color: hex(C.yellow(0)) }).setDepth(10);
+    this.hudGold = makeText(this, VIEW.W - 6, 4, "", { color: hex(C.yellow(0)) }).setOrigin(1, 0).setDepth(10);
     this.panelGfx = this.add.graphics().setDepth(9);
     this.panelTexts = [];
     this.panelSig = "";
@@ -1700,9 +1700,9 @@ export class ArenaScene extends Phaser.Scene {
       },
     ];
     for (const row of rows) {
-      this.pauseTexts.push(makeText(this, 130, row.y, row.label, { color: hex(C.fg(0)) }).setDepth(31));
+      this.pauseTexts.push(makeText(this, 210, row.y, row.label, { color: hex(C.fg(0)) }).setDepth(31));
       this.pauseTexts.push(
-        makeText(this, 330, row.y, row.value, { color: hex(row.color) })
+        makeText(this, 430, row.y, row.value, { color: hex(row.color) })
           .setOrigin(1, 0)
           .setDepth(31),
       );
@@ -2003,7 +2003,7 @@ export class ArenaScene extends Phaser.Scene {
       const hov = hot === i;
       this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
       this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
-      this.choiceGfx.strokeRoundedRect(cx - 50, 100, 100, 74, 5);
+      this.choiceGfx.strokeRoundedRect(cx - 50, 145, 100, 78, 5);
     });
   }
 
@@ -2085,6 +2085,6 @@ export class ArenaScene extends Phaser.Scene {
     }
     // 四周墙
     g.lineStyle(1, C.fgAlt(0), 0.4);
-    g.strokeRect(1, 1, 478, 268);
+    g.strokeRect(1, 1, VIEW.W - 2, VIEW.H - 2);
   }
 }

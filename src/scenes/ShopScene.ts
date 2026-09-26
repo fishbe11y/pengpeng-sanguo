@@ -335,8 +335,8 @@ export class ShopScene extends Phaser.Scene {
     const d = Math.hypot(dx, dy);
     if (d < 12 || this.previewTimer <= 0) {
       this.previewTarget = {
-        x: 60 + Math.random() * 360,
-        y: 40 + Math.random() * 200,
+        x: 60 + Math.random() * 520,
+        y: 40 + Math.random() * 280,
       };
       this.previewTimer = 2 + Math.random() * 3;
     } else {

@@ -308,7 +308,7 @@ export class MenuScene extends Phaser.Scene {
     const d = Math.hypot(dx, dy);
     if (d < 12 || this.previewTimer <= 0) {
       // 只在底部条带走,不穿标题与面板
-      this.previewTarget = { x: 50 + Math.random() * 380, y: 200 + Math.random() * 55 };
+      this.previewTarget = { x: 50 + Math.random() * 540, y: 245 + Math.random() * 55 };
       this.previewTimer = 2 + Math.random() * 3;
     } else {
       leader.x += (dx / d) * 42 * dt;
