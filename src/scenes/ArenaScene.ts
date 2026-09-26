@@ -58,8 +58,8 @@ import { HERO_PERIODICS, RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
 import { GamepadNav } from "../game/gamepad";
-import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
+import { HeroToken } from "../game/token";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
@@ -152,6 +152,7 @@ export class ArenaScene extends Phaser.Scene {
   private hudGold!: Phaser.GameObjects.Text;
   private panelGfx!: Phaser.GameObjects.Graphics;
   private panelTexts: Phaser.GameObjects.Text[] = [];
+  private panelTokens: HeroToken[] = [];
   private panelSig = "";
   private synSig = "";
   private synTexts: Phaser.GameObjects.Text[] = [];
@@ -308,7 +309,9 @@ export class ArenaScene extends Phaser.Scene {
     this.path.push({ x: 320, y: 180 });
 
     this.hudWave = makeText(this, 8, 6, "", { color: hex(C.fg(0)), size: 12 }).setDepth(10);
-    this.hudGold = makeText(this, VIEW.W - 8, 6, "", { color: hex(C.yellow(0)), size: 12 }).setOrigin(1, 0).setDepth(10);
+    this.hudGold = makeText(this, VIEW.W - 8, 6, "", { color: hex(C.yellow(0)), size: 12 })
+      .setOrigin(1, 0)
+      .setDepth(10);
     this.panelGfx = this.add.graphics().setDepth(9);
     this.panelTexts = [];
     this.panelSig = "";
@@ -328,7 +331,10 @@ export class ArenaScene extends Phaser.Scene {
         this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
       });
     }
-    makeText(this, VIEW.W - 8, VIEW.H - 8, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)), size: 12 })
+    makeText(this, VIEW.W - 8, VIEW.H - 8, "WASD/方向键/左摇杆 移动 · ESC 暂停", {
+      color: hex(C.fgAlt(0)),
+      size: 12,
+    })
       .setOrigin(1, 1)
       .setDepth(10)
       .setAlpha(0.55);
@@ -407,17 +413,21 @@ export class ArenaScene extends Phaser.Scene {
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
+      for (const t of this.panelTokens) t.destroy();
       this.panelTexts = this.units.map((u) =>
         makeText(this, 0, 0, u.level > 1 ? `${u.def.name}·${u.level}` : u.def.name, {
           color: hex(C.fg(0)),
         }).setDepth(10),
+      );
+      this.panelTokens = this.units.map(
+        (u) => new HeroToken(this, u.def, 10, 0, { d: 14, charSize: 8, depth: 10.2 }),
       );
       this.panelSig = sig;
     }
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       const y = 58 + i * 22;
-      drawPortrait(this.panelGfx, u.def, 10, y + 10, 12, u.isLeader);
+      this.panelTokens[i].position(10, y + 10).setLeader(u.isLeader);
       this.panelTexts[i].setPosition(18, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
       this.panelGfx.fillRect(26, y + 17, 62, 1);

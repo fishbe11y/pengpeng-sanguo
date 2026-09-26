@@ -105,6 +105,7 @@
 | `src/content/sanguo/passives.ts` | 50 锦囊池 + computeMods 聚合 + 4 选 1 抽取 |
 | `src/game/behaviors/index.ts` | RAM_EFFECTS(54 将撞击特效)+ HERO_PERIODICS(周期动作)+ CombatWorld 接口 |
 | `src/game/Construct.ts` | 召唤物:turret 炮台 / bomb 自爆体 / critter 虫兵 / healtree 治疗树 |
+| `src/game/token.ts` | **HeroToken 武将棋子唯一模型**(F1 圆内字):身份色圆+内圈环+名末字;战斗/商店/侧栏/拖拽共用 |
 | `src/game/Projectile.ts` | 弹幕(穿透/追踪/spin 螺旋/aoe) |
 | `src/game/Enemy.ts` | 敌人 + 精英/boss 行为参数(silenceT/slowT/curseT/wallSlamT 等状态) |
 | `src/scenes/ArenaScene.ts` | 战斗主场景:时限轮次刷怪、交换结算、特效钩子、毒圈/爆点/幻影 |

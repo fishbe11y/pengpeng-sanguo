@@ -1,12 +1,11 @@
 import type Phaser from "phaser";
-import { heroGlyph } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
-import { C, hex, shade } from "../content/sanguo/palette";
+import { C } from "../content/sanguo/palette";
 import { starMult } from "../core/economy";
 import { type Mods, baseMods } from "../core/mods";
 import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
-import { makeText } from "./text";
+import { HeroToken } from "./token";
 
 export const UNIT_RADIUS = 10;
 
@@ -35,9 +34,8 @@ export class Unit {
   blessing = false;
   isLeader = false;
   private readonly gfx: Phaser.GameObjects.Graphics;
-  private readonly sceneRef: Phaser.Scene;
-  /** 圆内字(F1):懒创建,随单位移动;受击闪白帧隐藏 */
-  private charText: Phaser.GameObjects.Text | null = null;
+  /** 圆内字棋子(唯一模型,战斗态:压扁/闪白/蛇首色) */
+  readonly token: HeroToken;
 
   constructor(
     scene: Phaser.Scene,
@@ -75,8 +73,12 @@ export class Unit {
     this.hp = this.stats.hp;
     this.x = x;
     this.y = y;
-    this.sceneRef = scene;
     this.gfx = scene.add.graphics().setDepth(3);
+    this.token = new HeroToken(scene, def, x, y, {
+      d: UNIT_RADIUS * 2,
+      charSize: 10,
+      depth: 3.2,
+    });
   }
 
   get radius(): number {
@@ -86,7 +88,7 @@ export class Unit {
   /** 预览等场景需要调整单位渲染层级 */
   set depth(v: number) {
     this.gfx.setDepth(v);
-    this.charText?.setDepth(v + 0.1);
+    this.token.setDepth(v + 0.1);
   }
 
   get alive(): boolean {
@@ -105,35 +107,15 @@ export class Unit {
     const sx = this.attackFlash > 0 ? 1.2 : 1;
     const sy = this.attackFlash > 0 ? 0.8 : 1;
     const w = UNIT_RADIUS * 2 * sx;
-    const h = UNIT_RADIUS * 2 * sy;
     // 双层软影子(接地感)
     g.fillStyle(0x000000, 0.14);
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 2, w * 1.3, 4);
     g.fillStyle(0x000000, 0.22);
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 1, w * 0.8, 3);
-    // 本体 + 深色描边
-    g.fillStyle(flash ? C.fg(0) : this.def.color, 1);
-    g.fillEllipse(this.x, this.y, w, h);
-    g.lineStyle(1, shade(this.def.color, -2), flash ? 0 : 1);
-    g.strokeEllipse(this.x, this.y, w, h);
-    // 圆内字(美术方向 F1,2026-09-26 用户拍板):内圈环 + 名末字,蛇首黄字;
-    // 8px 原生点阵字号塞进 12px 圆;受击闪白帧略去以免糊
-    g.lineStyle(1, shade(this.def.color, -70), flash ? 0 : 1);
-    g.strokeEllipse(this.x, this.y, w - 2, h - 2);
-    if (!flash) {
-      this.charText ??= makeText(this.sceneRef, this.x, this.y, heroGlyph(this.def), {
-        color: hex(C.fg(0)),
-        size: 8,
-      });
-      this.charText
-        .setVisible(true)
-        .setOrigin(0.5)
-        .setPosition(Math.round(this.x), Math.round(this.y) - 1)
-        .setDepth(this.gfx.depth + 0.1)
-        .setColor(hex(this.isLeader ? C.yellow(0) : C.fg(0)));
-    } else {
-      this.charText?.setVisible(false);
-    }
+    // 本体(圆内字棋子,HeroToken 唯一模型):压扁/闪白由 token 绘制
+    this.token.setLeader(this.isLeader);
+    this.token.redraw(sx, sy, flash);
+    this.token.position(this.x, this.y);
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;
       g.fillStyle(C.black(2), 1);
@@ -144,7 +126,7 @@ export class Unit {
   }
 
   destroy(): void {
-    this.charText?.destroy();
+    this.token.destroy();
     this.gfx.destroy();
   }
 }
