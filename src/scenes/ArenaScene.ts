@@ -1,18 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
 import { ELITES, ENEMIES } from "../content/sanguo/enemies";
-import { CLASS_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
-import type { ClassId } from "../core/types";
-
-/** 羁绊 chip 名 → 职业 */
-const CHIP_CLASS: Record<string, ClassId> = {
-  枪: "spear",
-  骑: "cavalry",
-  弓: "archer",
-  谋: "strategist",
-  医: "healer",
-};
 import {
   type PassiveDef,
   computeMods,
@@ -156,7 +145,6 @@ export class ArenaScene extends Phaser.Scene {
   private panelSig = "";
   private synSig = "";
   private synTexts: Phaser.GameObjects.Text[] = [];
-  private synImgs: Phaser.GameObjects.Image[] = [];
   private choiceGfx!: Phaser.GameObjects.Graphics;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
 
@@ -405,11 +393,11 @@ export class ArenaScene extends Phaser.Scene {
       this.drawPassiveOverlay();
       return;
     }
-    // 左侧小队面板(竖排):羁绊 chips + 色块 + 名字 + 星级 + 血条 + 冷却线
+    // 左上信息面板(竖排):羁绊 chips + 武将行(色块 + 名字 + 星级 + 血条)共用一块底板
     this.panelGfx.clear();
-    this.drawSynergyChips();
     this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 46, 96, this.units.length * 22 + 8);
+    this.panelGfx.fillRect(0, 30, 96, 12 + 6 + this.units.length * 22 + 8);
+    this.drawSynergyChips();
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
@@ -426,7 +414,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const y = 58 + i * 22;
+      const y = 48 + i * 22;
       this.panelTokens[i].position(10, y + 10).setLeader(u.isLeader);
       this.panelTexts[i].setPosition(18, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
@@ -488,33 +476,22 @@ export class ArenaScene extends Phaser.Scene {
     this.pullGfx.strokeCircle(this.pull.x, this.pull.y, 20 + 120 * k);
   }
 
-  /** 羁绊 chips:面板上方一排,只在集合变化时重建文本;色条后带职业图标 */
+  /** 羁绊 chips:面板首行,纯"色块+文字"(8px 图标不可辨认已移除);只在集合变化时重建文本 */
   private drawSynergyChips(): void {
     const chips = synergyChips(this.run);
     const sig = chips.map((c) => c.name).join(",");
     if (sig !== this.synSig) {
       for (const t of this.synTexts) t.destroy();
-      for (const img of this.synImgs) img.destroy();
       this.synTexts = chips.map((c) => makeText(this, 0, 0, c.name, { color: hex(c.color) }).setDepth(10));
-      this.synImgs = chips.map((c) => {
-        const cid = CHIP_CLASS[c.name];
-        return this.add
-          .image(0, 0, cid ? CLASS_ICON[cid] : "class-spear")
-          .setDisplaySize(8, 8)
-          .setDepth(10)
-          .setVisible(false);
-      });
       this.synSig = sig;
     }
     let x = 4;
     for (const c of chips) {
       this.panelGfx.fillStyle(c.color, 1);
-      this.panelGfx.fillRect(x, 26, 4, 10);
+      this.panelGfx.fillRect(x, 36, 4, 10);
       const idx = chips.indexOf(c);
-      this.synImgs[idx]?.setTexture(CHIP_CLASS[c.name] ? CLASS_ICON[CHIP_CLASS[c.name]] : "class-spear");
-      this.synImgs[idx]?.setPosition(x + 9, 27).setVisible(true);
-      this.synTexts[idx].setPosition(x + 14, 26);
-      x += 18 + c.name.length * FONT_SIZE + 12;
+      this.synTexts[idx].setPosition(x + 9, 36);
+      x += 8 + c.name.length * FONT_SIZE + 10;
     }
   }
 
