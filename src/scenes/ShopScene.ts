@@ -49,7 +49,7 @@ const HERO_X = 6;
 const HERO_Y = 265;
 const HERO_COLS = 4;
 const HERO_W = 130;
-const HERO_H = 36;
+const HERO_H = 30;
 const HERO_GAP = 4;
 const WIN_X = 90;
 const WIN_Y = 86;
@@ -74,7 +74,6 @@ export class ShopScene extends Phaser.Scene {
   private hoverCard = -1;
   /** 手柄边沿导航(商店卡选择与四键动作) */
   private gp = new GamepadNav();
-  private gpHint?: Phaser.GameObjects.Text;
   private hoverBtn = -1;
   private hoverRow = -1;
   private hoverItem = -1;
@@ -97,6 +96,8 @@ export class ShopScene extends Phaser.Scene {
   /** 三张卡片的棋子(与 cardTexts 同批重建) */
   private cardTokens: (HeroToken | null)[] = [null, null, null];
   private sellText!: Phaser.GameObjects.Text;
+  /** 底部操作提示(接手柄时切换为手柄键位,单行不叠放) */
+  private hintT?: Phaser.GameObjects.Text;
   private rowSig = "";
   private msgT!: Phaser.GameObjects.Text;
   private topTitle!: Phaser.GameObjects.Text;
@@ -224,10 +225,11 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(10)
       .setScale(2);
-    makeText(
+    // 底部操作提示:单行贴 hero 栏下方,距底边 9px;接手柄时整体换成手柄键位
+    this.hintT = makeText(
       this,
       320,
-      354,
+      345,
       "左键买卡 · 卡下按钮/L 锁定(重掷保留) · R 重掷 · E 升级 · C 锦囊 · 右键卖 · 拖拽排序 · Enter 出征",
       {
         color: hex(C.fgAlt(0)),
@@ -236,11 +238,6 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setDepth(10)
       .setAlpha(0.55);
-    // 手柄接入时显示的第二行提示(无手柄为空串)
-    this.gpHint = makeText(this, 320, 344, "", { color: hex(C.fgAlt(0)) })
-      .setOrigin(0.5, 0.5)
-      .setDepth(10)
-      .setAlpha(0.45);
 
     // 锁定恢复(自走棋语义):锁定槽保留原卡跨轮次,未锁槽重抽
     if (this.run.lockedCards?.some((c) => c)) {
@@ -312,8 +309,12 @@ export class ShopScene extends Phaser.Scene {
     if (this.gp.pressed(pad, 3) && this.hoverCard >= 0) this.toggleLock(this.hoverCard);
     if (this.gp.pressed(pad, 8)) this.setItemWin(!this.itemWin);
     if (this.gp.pressed(pad, 9)) this.clickBtn(3);
-    if (this.gpHint) {
-      this.gpHint.setText(pad ? "手柄:A 买 · X 重掷 · Y 锁定 · B 升级 · Select 锦囊 · Start 出征" : "");
+    if (this.hintT) {
+      this.hintT.setText(
+        pad
+          ? "手柄:A 买 · X 重掷 · Y 锁定 · B 升级 · Select 锦囊 · Start 出征"
+          : "左键买卡 · 卡下按钮/L 锁定(重掷保留) · R 重掷 · E 升级 · C 锦囊 · 右键卖 · 拖拽排序 · Enter 出征",
+      );
     }
     this.updatePreview(dt);
     this.drawCards();
@@ -586,13 +587,13 @@ export class ShopScene extends Phaser.Scene {
       if (!id) {
         this.cardTokens[i] = null;
         return [
-          makeText(this, cx, y + COL_H / 2 - 6, "已 购 入", { color: hex(C.fgAlt(0)) })
+          makeText(this, cx, y + COL_H / 2 - 8, "已 购 入", { color: hex(C.fgAlt(0)) })
             .setOrigin(0.5)
             .setDepth(7),
         ];
       }
       const def = CHARACTER_BY_ID[id];
-      this.cardTokens[i] = new HeroToken(this, def, cx, y + 16, { d: 24, charSize: 12, depth: 6.5 });
+      this.cardTokens[i] = new HeroToken(this, def, cx, y + 8, { d: 24, charSize: 12, depth: 6.5 });
       const texts: Phaser.GameObjects.Text[] = [];
       texts.push(
         makeText(this, cx - COL_W / 2 + 5, COL_Y - 5, `${def.tier}金`, { color: hex(C.yellow(0)) }).setDepth(
@@ -600,7 +601,7 @@ export class ShopScene extends Phaser.Scene {
         ),
       );
       texts.push(
-        makeText(this, cx, y + 44, def.name, { color: hex(def.color) })
+        makeText(this, cx, y + 36, def.name, { color: hex(def.color) })
           .setOrigin(0.5)
           .setScale(2)
           .setDepth(7),
@@ -612,14 +613,14 @@ export class ShopScene extends Phaser.Scene {
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
         texts.push(
-          makeText(this, chipX + widths[k] / 2, COL_Y + 62, n, { color: hex(C.fg(0)) })
+          makeText(this, chipX + widths[k] / 2, COL_Y + 59, n, { color: hex(C.fg(0)) })
             .setOrigin(0.5)
             .setDepth(7),
         );
         chipX += widths[k] + 5;
       });
       if (def.lv3Desc) {
-        const t = makeText(this, cx, y + 100, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
+        const t = makeText(this, cx, y + 94, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
           .setDepth(7);
         wrapText(t, COL_W - 14);
@@ -651,15 +652,15 @@ export class ShopScene extends Phaser.Scene {
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
         g.fillStyle(0x2a2a2a, 1);
-        g.fillRect(chipX, COL_Y + 56, widths[k], UI.chip.boxH);
+        g.fillRect(chipX, COL_Y + 53, widths[k], UI.chip.boxH);
         g.lineStyle(1, C.fgAlt(0), 0.4);
-        g.strokeRect(chipX, COL_Y + 56, widths[k], UI.chip.boxH);
+        g.strokeRect(chipX, COL_Y + 53, widths[k], UI.chip.boxH);
         chipX += widths[k] + 5;
       });
       const owned = this.run.party.find((m) => m.id === id);
       if (owned) {
         let dx = cx - 14;
-        const dy = COL_Y + 78;
+        const dy = COL_Y + 71;
         for (let k = 0; k < owned.level; k++) {
           g.fillStyle(def.color, 1);
           g.fillRect(dx, dy, 6, 6);
@@ -783,13 +784,13 @@ export class ShopScene extends Phaser.Scene {
       this.rowTokens[i]?.position(x + 14, y + 17).setLeader(i === 0);
       const rt = this.rowTexts[i];
       if (!rt || !rt.active) {
-        this.rowTexts[i] = makeText(this, x + 40, y + 7, "", { color: hex(C.fg(0)) })
+        this.rowTexts[i] = makeText(this, x + 40, y + 6, "", { color: hex(C.fg(0)) })
           .setOrigin(0, 0)
           .setDepth(10);
       }
-      // 名字占第一行(y+7 起),星级豆/卖出价在第二行,两层不重叠
+      // 名字占第一行(y+6 起),星级豆/卖出价在第二行,两层不重叠
       this.rowTexts[i]
-        .setPosition(x + 40, y + 7)
+        .setPosition(x + 40, y + 6)
         .setText(def.name)
         .setColor(i === 0 ? hex(C.yellow(0)) : hex(C.fg(0)));
       if (!this.sellText || !this.sellText.active) {
@@ -797,7 +798,7 @@ export class ShopScene extends Phaser.Scene {
       }
       if (this.hoverRow === i) {
         this.sellText
-          .setPosition(x + 40, y + 19)
+          .setPosition(x + 40, y + 17)
           .setText(`右键+${salePrice(m, def.tier)}金`)
           .setVisible(true);
       } else {
