@@ -32,26 +32,26 @@ import { platform } from "../platform";
 
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
 // 重掷/升级/锦囊(蓝)/出征(黄)四键横排;英雄栏 8 上限单行展开,头像带全表情
-const COL_CX = [110, 240, 370];
+const COL_CX = [150, 320, 490];
 const COL_W = 122;
-const COL_Y = 30;
+const COL_Y = 75;
 const COL_H = 100;
-const LOCK_Y = 126;
+const LOCK_Y = 171;
 const LOCK_W = 52;
 const LOCK_H = 14;
-const BTN_Y = 150;
+const BTN_Y = 195;
 const BTN_H = 24;
 const BTN_W = 110;
 /** 四键横排中心:重掷 / 升级 / 锦囊(蓝,被动背包) / 出征(黄,离场) */
-const BTN_CX = [69, 183, 297, 411];
+const BTN_CX = [149, 263, 377, 491];
 const HERO_X = 6;
-const HERO_Y = 182;
+const HERO_Y = 227;
 const HERO_COLS = 4;
 const HERO_W = 112;
 const HERO_H = 34;
 const HERO_GAP = 4;
-const WIN_X = 60;
-const WIN_Y = 46;
+const WIN_X = 140;
+const WIN_Y = 91;
 const WIN_W = 360;
 const WIN_H = 158;
 const WIN_COLS = 2;
@@ -106,7 +106,7 @@ export class ShopScene extends Phaser.Scene {
   // 背景游走的队伍预览(对齐原作商店里蛇到处爬的点睛细节)
   private preview: Unit[] = [];
   private previewPath = new PathHistory();
-  private previewTarget = { x: 240, y: 200 };
+  private previewTarget = { x: 320, y: 245 };
   private previewTimer = 0;
 
   constructor() {
@@ -142,7 +142,7 @@ export class ShopScene extends Phaser.Scene {
     this.panelG = this.add.graphics().setDepth(6);
     this.winG = this.add.graphics().setDepth(30);
     // 锦囊窗口打开时的全屏输入拦截层(挡住下层卡片/按钮热区,防点击穿透)
-    this.winBlocker = this.add.zone(240, 135, 480, 270).setInteractive();
+    this.winBlocker = this.add.zone(320, 180, 640, 360).setInteractive();
     this.winBlocker.setDepth(29);
     const wb = this.winBlocker.input;
     if (wb) wb.enabled = false;
@@ -207,19 +207,19 @@ export class ShopScene extends Phaser.Scene {
     this.topTitle = makeText(this, 8, 5, "", { color: hex(C.fg(0)) })
       .setDepth(10)
       .setScale(2);
-    this.topRight = makeText(this, 474, 5, "", { color: hex(C.fg(0)) })
+    this.topRight = makeText(this, 634, 5, "", { color: hex(C.fg(0)) })
       .setOrigin(1, 0)
       .setDepth(10)
       .setScale(2);
     this.sellText = makeText(this, 0, 0, "", { color: hex(C.yellow(0)) }).setDepth(10);
-    this.msgT = makeText(this, 240, 14, "", { color: hex(C.red(0)) })
+    this.msgT = makeText(this, 320, 14, "", { color: hex(C.red(0)) })
       .setOrigin(0.5)
       .setDepth(10)
       .setScale(2);
     makeText(
       this,
-      210,
-      264,
+      320,
+      354,
       "左键买卡 · 卡下按钮/L 锁定(重掷保留) · R 重掷 · E 升级 · C 锦囊 · 右键卖 · 拖拽排序 · Enter 出征",
       {
         color: hex(C.fgAlt(0)),
@@ -229,7 +229,7 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(10)
       .setAlpha(0.55);
     // 手柄接入时显示的第二行提示(无手柄为空串)
-    this.gpHint = makeText(this, 240, 254, "", { color: hex(C.fgAlt(0)) })
+    this.gpHint = makeText(this, 320, 344, "", { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5, 0.5)
       .setDepth(10)
       .setAlpha(0.45);
@@ -244,7 +244,7 @@ export class ShopScene extends Phaser.Scene {
       this.rollCards();
     }
     this.drawTop();
-    circleReveal(this, 240, 135);
+    circleReveal(this, 320, 180);
   }
 
   update(_time: number, delta: number): void {
@@ -536,7 +536,7 @@ export class ShopScene extends Phaser.Scene {
       }
       this.syncLockedCards();
       platform.saveRun(this.run);
-      circleTransition(this, 240, 135, () => this.scene.start("arena"));
+      circleTransition(this, 320, 180, () => this.scene.start("arena"));
     }
   }
 
@@ -558,12 +558,12 @@ export class ShopScene extends Phaser.Scene {
     this.preview = [];
     this.previewPath.clear();
     this.run.party.forEach((m, i) => {
-      const u = new Unit(this, CHARACTER_BY_ID[m.id], 240 - i * 14, 210, m.level);
+      const u = new Unit(this, CHARACTER_BY_ID[m.id], 320 - i * 14, 255, m.level);
       u.isLeader = i === 0;
       u.depth = 1;
       this.preview.push(u);
     });
-    this.previewPath.push({ x: 240, y: 210 });
+    this.previewPath.push({ x: 320, y: 255 });
   }
 
   private rebuildCardUi(): void {
@@ -908,7 +908,7 @@ export class ShopScene extends Phaser.Scene {
         .setScale(2);
     }
     if (!this.topRight || !this.topRight.active) {
-      this.topRight = makeText(this, 474, 5, "", { color: hex(C.fg(0)) })
+      this.topRight = makeText(this, 634, 5, "", { color: hex(C.fg(0)) })
         .setOrigin(1, 0)
         .setDepth(10)
         .setScale(2);

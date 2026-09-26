@@ -47,6 +47,7 @@ import { session } from "../core/session";
 import { saveSettings, settings } from "../core/settings";
 import { BASE_DEF, defMitigation } from "../core/stats";
 import type { CharacterDef, EnemyDef } from "../core/types";
+import { VIEW, VIEW_CENTER } from "../core/view";
 import { Construct } from "../game/Construct";
 import { Enemy } from "../game/Enemy";
 import { EnemyProjectile } from "../game/EnemyProjectile";
@@ -320,14 +321,14 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) {
       this.time.delayedCall(i * 700, () => {
         if (this.gameOver || this.clearing || this.choosing) return;
-        const t = makeText(this, 240, 120, String(3 - i), { color: hex(C.fg(0)) })
+        const t = makeText(this, 320, 165, String(3 - i), { color: hex(C.fg(0)) })
           .setOrigin(0.5)
           .setScale(3)
           .setDepth(21);
         this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
       });
     }
-    makeText(this, 474, 264, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)) })
+    makeText(this, 634, 352, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)) })
       .setOrigin(1, 1)
       .setDepth(10)
       .setAlpha(0.55);
@@ -341,7 +342,7 @@ export class ArenaScene extends Phaser.Scene {
       sfx("bossSpawn");
     }
     this.updateHud();
-    circleReveal(this, 240, 135);
+    circleReveal(this, VIEW_CENTER.x, VIEW_CENTER.y);
   }
 
   update(_time: number, delta: number): void {
@@ -854,8 +855,8 @@ export class ArenaScene extends Phaser.Scene {
       // 撞墙后果:wallSlam 标记(张飞/马超)吃 3 倍;道具系对高速被推的敌人生效
       // (heavy_impact 反冲 / tremor 震波 / fracture 碎裂,原版 enemies.lua:375-408)
       e.wallSlamT = Math.max(0, e.wallSlamT - dt);
-      const cx = Phaser.Math.Clamp(e.x, MARGIN + e.radius, 480 - MARGIN - e.radius);
-      const cy = Phaser.Math.Clamp(e.y, MARGIN + e.radius, 270 - MARGIN - e.radius);
+      const cx = Phaser.Math.Clamp(e.x, MARGIN + e.radius, VIEW.W - MARGIN - e.radius);
+      const cy = Phaser.Math.Clamp(e.y, MARGIN + e.radius, VIEW.H - MARGIN - e.radius);
       const hitWall = cx !== e.x || cy !== e.y;
       const pushSpd = Math.hypot(e.kx, e.ky);
       if (hitWall && e.wallSlamT > 0) {
@@ -981,7 +982,7 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       }
-      if (!p.dead && (p.x < MARGIN || p.x > 480 - MARGIN || p.y < MARGIN || p.y > 270 - MARGIN)) {
+      if (!p.dead && (p.x < MARGIN || p.x > VIEW.W - MARGIN || p.y < MARGIN || p.y > VIEW.H - MARGIN)) {
         p.dead = true;
       }
       if (!p.dead) alive.push(p);
@@ -1092,7 +1093,7 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       }
-      if (!p.dead && (p.x < MARGIN || p.x > 480 - MARGIN || p.y < MARGIN || p.y > 270 - MARGIN)) {
+      if (!p.dead && (p.x < MARGIN || p.x > VIEW.W - MARGIN || p.y < MARGIN || p.y > VIEW.H - MARGIN)) {
         p.dead = true;
       }
       if (!p.dead) alive.push(p);
@@ -1247,13 +1248,13 @@ export class ArenaScene extends Phaser.Scene {
 
   private findSpawnPos(leader: Unit | undefined): { x: number; y: number } {
     for (let tries = 0; tries < 12; tries++) {
-      const x = this.rng.float(MARGIN + 20, 480 - MARGIN - 20);
-      const y = this.rng.float(MARGIN + 20, 270 - MARGIN - 20);
+      const x = this.rng.float(MARGIN + 20, VIEW.W - MARGIN - 20);
+      const y = this.rng.float(MARGIN + 20, VIEW.H - MARGIN - 20);
       if (!leader || Math.hypot(x - leader.x, y - leader.y) > 70) return { x, y };
     }
     return {
-      x: this.rng.float(MARGIN + 20, 480 - MARGIN - 20),
-      y: this.rng.float(MARGIN + 20, 270 - MARGIN - 20),
+      x: this.rng.float(MARGIN + 20, VIEW.W - MARGIN - 20),
+      y: this.rng.float(MARGIN + 20, VIEW.H - MARGIN - 20),
     };
   }
 
@@ -1378,7 +1379,7 @@ export class ArenaScene extends Phaser.Scene {
       if (boss) {
         // boss 死亡演出:白闪 + 居中大字 + 深慢动作
         this.cameras.main.flash(180, 250, 245, 220);
-        this.popup("渠帅授首", hex(C.red(0)), 110, 3);
+        this.popup("渠帅授首", hex(C.red(0)), 155, 3);
         this.slowMo(0.35, 0.9);
         this.unlockAch(ACH.SLAY_BOSS);
       }
@@ -1679,7 +1680,7 @@ export class ArenaScene extends Phaser.Scene {
     this.drawPause();
     if (!this.paused) return;
     this.pauseTexts.push(
-      makeText(this, 240, 100, "已 暂 停", { color: hex(C.fg(0)) })
+      makeText(this, 320, 145, "已 暂 停", { color: hex(C.fg(0)) })
         .setOrigin(0.5)
         .setScale(2)
         .setDepth(31),
@@ -1689,13 +1690,13 @@ export class ArenaScene extends Phaser.Scene {
         label: "震屏",
         value: settings.screenShake ? "开" : "关",
         color: settings.screenShake ? C.green(0) : C.red(0),
-        y: 140,
+        y: 185,
       },
       {
         label: "伤害数字",
         value: settings.damageNumbers ? "开" : "关",
         color: settings.damageNumbers ? C.green(0) : C.red(0),
-        y: 160,
+        y: 205,
       },
     ];
     for (const row of rows) {
@@ -1707,12 +1708,12 @@ export class ArenaScene extends Phaser.Scene {
       );
     }
     this.pauseTexts.push(
-      makeText(this, 240, 190, "继 续 [ESC/Start]", { color: hex(C.yellow(0)) })
+      makeText(this, 320, 235, "继 续 [ESC/Start]", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
     this.pauseTexts.push(
-      makeText(this, 240, 210, "回主菜单", { color: hex(C.fgAlt(0)) })
+      makeText(this, 320, 255, "回主菜单", { color: hex(C.fgAlt(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
@@ -1723,38 +1724,38 @@ export class ArenaScene extends Phaser.Scene {
     g.clear();
     if (!this.paused) return;
     g.fillStyle(0x1a1a1a, 0.85);
-    g.fillRect(0, 0, 480, 270);
+    g.fillRect(0, 0, VIEW.W, VIEW.H);
     g.lineStyle(1, C.fgAlt(0), 0.5);
-    g.strokeRect(110, 84, 260, 150);
+    g.strokeRect(190, 105, 260, 150);
     // 两个快捷开关的可点区域下划线
     g.lineStyle(1, C.fgAlt(0), 0.3);
-    g.lineBetween(130, 152, 330, 152);
-    g.lineBetween(130, 172, 330, 172);
+    g.lineBetween(210, 197, 430, 197);
+    g.lineBetween(210, 217, 430, 217);
   }
 
   private handlePauseClick(x: number, y: number): void {
-    const inPanel = x >= 110 && x <= 370;
-    if (inPanel && y >= 134 && y <= 152) {
+    const inPanel = x >= 190 && x <= 450;
+    if (inPanel && y >= 179 && y <= 197) {
       settings.screenShake = !settings.screenShake;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (inPanel && y >= 154 && y <= 172) {
+    if (inPanel && y >= 199 && y <= 217) {
       settings.damageNumbers = !settings.damageNumbers;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (x >= 180 && x <= 300 && y >= 202 && y <= 226) {
+    if (x >= 220 && x <= 420 && y >= 247 && y <= 271) {
       this.paused = false;
       this.pauseGfx.clear();
       for (const t of this.pauseTexts) t.destroy();
       this.pauseTexts = [];
       platform.saveRun(this.run);
-      circleTransition(this, 240, 135, () => this.scene.start("menu"));
+      circleTransition(this, VIEW_CENTER.x, VIEW_CENTER.y, () => this.scene.start("menu"));
     }
   }
 
@@ -1802,7 +1803,7 @@ export class ArenaScene extends Phaser.Scene {
 
   /** 居中大字弹出(结算/演出用):轻微放大后渐隐 */
   private popup(text: string, color: string, y: number, scale: number): void {
-    const t = makeText(this, 240, y, text, { color }).setOrigin(0.5).setDepth(21).setScale(scale);
+    const t = makeText(this, 320, y, text, { color }).setOrigin(0.5).setDepth(21).setScale(scale);
     this.tweens.add({
       targets: t,
       scale: scale * 1.12,
@@ -1824,7 +1825,7 @@ export class ArenaScene extends Phaser.Scene {
   private achToast(id: AchievementId): void {
     const y = 10 + this.achToasts * 14;
     this.achToasts++;
-    const t = makeText(this, 240, y, `成就解锁 · ${ACH_DEFS[id].name}`, { color: hex(C.yellow(0)) })
+    const t = makeText(this, 320, y, `成就解锁 · ${ACH_DEFS[id].name}`, { color: hex(C.yellow(0)) })
       .setOrigin(0.5)
       .setDepth(31)
       .setAlpha(0);
@@ -1853,17 +1854,17 @@ export class ArenaScene extends Phaser.Scene {
     if (this.run.level % 2 === 0) addShopXp(this.run, xpGain);
     this.updateHud();
     sfx("coin");
-    this.popup(`第 ${this.run.level} 关 克复`, hex(C.yellow(0)), 112, 2);
+    this.popup(`第 ${this.run.level} 关 克复`, hex(C.yellow(0)), 157, 2);
     this.unlockAch(ACH.FIRST_CLEAR);
     if (this.run.level >= 10) this.unlockAch(ACH.REACH_10);
     this.time.delayedCall(650, () => {
       sfx("coin");
-      this.popup(`金币 +${income}${interest > 0 ? ` · 利息 +${interest}` : ""}`, hex(C.yellow(0)), 146, 1);
+      this.popup(`金币 +${income}${interest > 0 ? ` · 利息 +${interest}` : ""}`, hex(C.yellow(0)), 191, 1);
     });
     this.time.delayedCall(1300, () => {
       if (xpGain > 0) {
         sfx("ui");
-        this.popup(`商店经验 +${xpGain}`, hex(C.blue(0)), 170, 1);
+        this.popup(`商店经验 +${xpGain}`, hex(C.blue(0)), 215, 1);
       }
     });
     const won = this.run.level >= LEVELS_PER_LOOP;
@@ -1883,20 +1884,20 @@ export class ArenaScene extends Phaser.Scene {
       this.run.level = 1;
       const ng = this.run.ngPlus;
       this.unlockAch(ACH.CLEAR_GAME);
-      const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
+      const t = makeText(this, 320, 155, "通 关", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setScale(3)
         .setDepth(21);
       this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 500 });
-      this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 150);
+      this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 195);
       this.time.delayedCall(1900, () => {
         platform.saveRun(this.run);
-        circleTransition(this, 240, 135, () => this.scene.start("shop"));
+        circleTransition(this, VIEW_CENTER.x, VIEW_CENTER.y, () => this.scene.start("shop"));
       });
     } else {
       this.run.level += 1;
       platform.saveRun(this.run);
-      circleTransition(this, 240, 135, () => this.scene.start("shop"));
+      circleTransition(this, VIEW_CENTER.x, VIEW_CENTER.y, () => this.scene.start("shop"));
     }
   }
 
@@ -1907,7 +1908,7 @@ export class ArenaScene extends Phaser.Scene {
     sfx("starup");
     this.choiceGfx.setVisible(true);
     this.rebuildChoiceUi();
-    const hint = makeText(this, 240, 240, "点击或按 1-4 选择 · R 重掷 [5金]", {
+    const hint = makeText(this, 320, 285, "点击或按 1-4 选择 · R 重掷 [5金]", {
       color: hex(C.fgAlt(0)),
     })
       .setOrigin(0.5)
@@ -1918,33 +1919,33 @@ export class ArenaScene extends Phaser.Scene {
   private rebuildChoiceUi(): void {
     for (const t of this.choiceTexts) t.destroy();
     this.choiceTexts = [];
-    const title = makeText(this, 240, 60, "军 师 锦 囊", { color: hex(C.yellow(0)) })
+    const title = makeText(this, 320, 105, "军 师 锦 囊", { color: hex(C.yellow(0)) })
       .setOrigin(0.5)
       .setScale(2)
       .setDepth(31);
     this.choiceTexts.push(title);
     this.choices.forEach((p, i) => {
-      const cx = 75 + i * 110;
+      const cx = 125 + i * 130;
       this.choiceTexts.push(
-        makeText(this, cx, 120, p.name, { color: hex(C.green(0)) })
+        makeText(this, cx, 165, p.name, { color: hex(C.green(0)) })
           .setOrigin(0.5)
           .setDepth(31)
           .setScale(2),
       );
       this.choiceTexts.push(
-        makeText(this, cx, 145, p.desc, { color: hex(C.fg(0)) })
+        makeText(this, cx, 190, p.desc, { color: hex(C.fg(0)) })
           .setOrigin(0.5)
           .setDepth(31),
       );
       wrapText(this.choiceTexts[this.choiceTexts.length - 1], 92);
       this.choiceTexts.push(
-        makeText(this, cx, 168, String(i + 1), { color: hex(C.fgAlt(0)) })
+        makeText(this, cx, 213, String(i + 1), { color: hex(C.fgAlt(0)) })
           .setOrigin(0.5)
           .setDepth(31),
       );
     });
     this.choiceTexts.push(
-      makeText(this, 240, 196, `重掷 [5金]  (R)`, { color: hex(C.yellow(0)) })
+      makeText(this, 320, 241, `重掷 [5金]  (R)`, { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
@@ -1977,7 +1978,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private flashPassiveGot(name: string): void {
-    const t = makeText(this, 240, 120, `锦囊:${name}`, { color: hex(C.green(0)) })
+    const t = makeText(this, 320, 165, `锦囊:${name}`, { color: hex(C.green(0)) })
       .setOrigin(0.5)
       .setDepth(31)
       .setScale(2);
@@ -1986,7 +1987,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private flashPassiveMsg(text: string): void {
-    const t = makeText(this, 240, 196, text, { color: hex(C.red(0)) })
+    const t = makeText(this, 320, 241, text, { color: hex(C.red(0)) })
       .setOrigin(0.5)
       .setDepth(31);
     this.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 300, onComplete: () => t.destroy() });
@@ -1995,10 +1996,10 @@ export class ArenaScene extends Phaser.Scene {
   private drawPassiveOverlay(): void {
     this.choiceGfx.clear();
     this.choiceGfx.fillStyle(0x1a1a1a, 0.82);
-    this.choiceGfx.fillRect(0, 0, 480, 270);
+    this.choiceGfx.fillRect(0, 0, VIEW.W, VIEW.H);
     const hot = this.hoverChoice;
     this.choices.forEach((p, i) => {
-      const cx = 75 + i * 110;
+      const cx = 125 + i * 130;
       const hov = hot === i;
       this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
       this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
@@ -2013,8 +2014,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private clampUnit(u: Unit): boolean {
-    const nx = Phaser.Math.Clamp(u.x, MARGIN + UNIT_RADIUS, 480 - MARGIN - UNIT_RADIUS);
-    const ny = Phaser.Math.Clamp(u.y, MARGIN + UNIT_RADIUS, 270 - MARGIN - UNIT_RADIUS);
+    const nx = Phaser.Math.Clamp(u.x, MARGIN + UNIT_RADIUS, VIEW.W - MARGIN - UNIT_RADIUS);
+    const ny = Phaser.Math.Clamp(u.y, MARGIN + UNIT_RADIUS, VIEW.H - MARGIN - UNIT_RADIUS);
     const hit = nx !== u.x || ny !== u.y;
     u.x = nx;
     u.y = ny;
@@ -2022,7 +2023,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private message(text: string, color: string, y = 26): void {
-    const t = makeText(this, 240, y, text, { color }).setOrigin(0.5, 0.5).setDepth(10);
+    const t = makeText(this, 320, y, text, { color }).setOrigin(0.5, 0.5).setDepth(10);
     this.tweens.add({
       targets: t,
       alpha: 0,
@@ -2048,20 +2049,20 @@ export class ArenaScene extends Phaser.Scene {
     platform.clearRun();
     const g = this.add.graphics().setDepth(20);
     g.fillStyle(0x1a1a1a, 0.78);
-    g.fillRect(0, 0, 480, 270);
-    makeText(this, 240, 100, "全 灭", { color: hex(C.fg(0)) })
+    g.fillRect(0, 0, VIEW.W, VIEW.H);
+    makeText(this, 320, 145, "全 灭", { color: hex(C.fg(0)) })
       .setOrigin(0.5)
       .setScale(3)
       .setDepth(21);
-    makeText(this, 240, 140, `倒在第 ${this.run.level} 关 · 金币 ${this.run.gold}`, {
+    makeText(this, 320, 185, `倒在第 ${this.run.level} 关 · 金币 ${this.run.gold}`, {
       color: hex(C.fg(0)),
     })
       .setOrigin(0.5)
       .setDepth(21);
-    makeText(this, 240, 156, `历史最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
+    makeText(this, 320, 201, `历史最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5)
       .setDepth(21);
-    makeText(this, 240, 184, "按 R 重新开始", { color: hex(C.yellow(0)) })
+    makeText(this, 320, 229, "按 R 重新开始", { color: hex(C.yellow(0)) })
       .setOrigin(0.5)
       .setDepth(21);
   }
@@ -2070,15 +2071,15 @@ export class ArenaScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(0);
     // 近黑的深灰棋盘格:压暗环境,让彩色单位跳出来(对齐原作对比度策略)
     g.fillStyle(0x232323, 1);
-    for (let i = 0; i < Math.ceil(480 / 22); i++) {
-      for (let j = 0; j < Math.ceil(270 / 22); j++) {
+    for (let i = 0; i < Math.ceil(VIEW.W / 22); i++) {
+      for (let j = 0; j < Math.ceil(VIEW.H / 22); j++) {
         if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
       }
     }
     // 暗星点:15px 网格(对齐原作星星行距)
     g.fillStyle(0x2a2a2a, 1);
-    for (let x = 0; x < 480; x += 15) {
-      for (let y = 0; y < 270; y += 15) {
+    for (let x = 0; x < VIEW.W; x += 15) {
+      for (let y = 0; y < VIEW.H; y += 15) {
         g.fillRect(x + 7, y + 7, 1, 1);
       }
     }

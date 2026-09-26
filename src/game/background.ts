@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { VIEW } from "../core/view";
 
 /**
  * 棋盘格 + 星点背景(对应原作 buy/arena 共用的底纹):
@@ -7,19 +8,19 @@ import type Phaser from "phaser";
 export function drawCheckerBackground(scene: Phaser.Scene): void {
   const g = scene.add.graphics().setDepth(0);
   g.fillStyle(0x232323, 1);
-  for (let i = 0; i < Math.ceil(480 / 22); i++) {
-    for (let j = 0; j < Math.ceil(270 / 22); j++) {
+  for (let i = 0; i < Math.ceil(VIEW.W / 22); i++) {
+    for (let j = 0; j < Math.ceil(VIEW.H / 22); j++) {
       if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
     }
   }
   g.fillStyle(0x2a2a2a, 1);
-  for (let x = 0; x < 480; x += 15) {
-    for (let y = 0; y < 270; y += 15) {
+  for (let x = 0; x < VIEW.W; x += 15) {
+    for (let y = 0; y < VIEW.H; y += 15) {
       g.fillRect(x + 7, y + 7, 1, 1);
     }
   }
   g.lineStyle(1, 0xb0a89f, 0.4);
-  g.strokeRect(1, 1, 478, 268);
+  g.strokeRect(1, 1, VIEW.W - 2, VIEW.H - 2);
   drawInkVignette(scene);
 }
 
@@ -31,11 +32,11 @@ export function drawCheckerBackground(scene: Phaser.Scene): void {
 function drawInkVignette(scene: Phaser.Scene): void {
   const g = scene.add.graphics().setDepth(0.5);
   const cell = 6;
-  const maxDist = Math.hypot(240, 135);
-  for (let x = 0; x < 480; x += cell) {
-    for (let y = 0; y < 270; y += cell) {
+  const maxDist = Math.hypot(VIEW.W / 2, VIEW.H / 2);
+  for (let x = 0; x < VIEW.W; x += cell) {
+    for (let y = 0; y < VIEW.H; y += cell) {
       // 取格子中心,归一化距离 0(中心)~1(角落)
-      const d = Math.hypot(x + cell / 2 - 240, y + cell / 2 - 135) / maxDist;
+      const d = Math.hypot(x + cell / 2 - VIEW.W / 2, y + cell / 2 - VIEW.H / 2) / maxDist;
       const alpha = d > 0.96 ? 0.22 : d > 0.86 ? 0.15 : d > 0.72 ? 0.08 : d > 0.55 ? 0.04 : 0;
       if (alpha > 0) {
         g.fillStyle(0x000000, alpha);
@@ -46,9 +47,9 @@ function drawInkVignette(scene: Phaser.Scene): void {
   // 四角墨渍:两格错位加深,晕开感
   const corners: [number, number][] = [
     [0, 0],
-    [480 - cell * 3, 0],
-    [0, 270 - cell * 3],
-    [480 - cell * 3, 270 - cell * 3],
+    [VIEW.W - cell * 3, 0],
+    [0, VIEW.H - cell * 3],
+    [VIEW.W - cell * 3, VIEW.H - cell * 3],
   ];
   for (const [x, y] of corners) {
     g.fillStyle(0x000000, 0.1);

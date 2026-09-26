@@ -1,15 +1,17 @@
 import Phaser from "phaser";
+import { VIEW } from "./core/view";
 import { playBgm, unlockAudio } from "./game/audio";
 import { ArenaScene } from "./scenes/ArenaScene";
 import { BootScene } from "./scenes/BootScene";
 import { MenuScene } from "./scenes/MenuScene";
 import { ShopScene } from "./scenes/ShopScene";
 
-const BASE_W = 480;
-const BASE_H = 270;
+const BASE_W = VIEW.W;
+const BASE_H = VIEW.H;
 
 // 整数倍缩放:像素游戏的大忌是非整数拉伸(笔画粗细不一,字体发糊)。
 // 按窗口尺寸取最大整数倍,窗口变化时重算。
+// 640×360 基准下 720p/1080p/4K 均为整数倍,铺满无黑边(v6,2026-09-26)。
 function fitZoom(): number {
   return Math.max(1, Math.floor(Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H)));
 }
@@ -27,7 +29,7 @@ function applyScale(): void {
   c.style.marginTop = `${Math.max(0, Math.floor((window.innerHeight - BASE_H * z) / 2))}px`;
 }
 
-// 内部逻辑分辨率 480×270 + 整数像素渲染:SNKRX 的核心风格参数之一
+// 内部逻辑分辨率 640×360 + 整数像素渲染(原版 SNKRX 为 480×270,v6 起切 640×360 对齐主流分辨率)
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "app",

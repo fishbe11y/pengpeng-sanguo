@@ -24,8 +24,8 @@ const SETTING_ICON: Record<string, string> = {
 };
 
 // 排版:标题区 22..84;菜单面板 92..186(居中 180 宽);底部留操作提示与记录
-const MENU = { x: 150, y: 92, w: 180, itemH: 28 };
-const SETTINGS = { x: 110, y: 84, w: 260, h: 172, sliderX: 190, sliderW: 120 };
+const MENU = { x: 230, y: 137, w: 180, itemH: 28 };
+const SETTINGS = { x: 190, y: 129, w: 260, h: 172, sliderX: 270, sliderW: 120 };
 
 /** 主菜单:标题 + 继续/新开/设置;设置含音量滑条与震屏/伤害数字开关 */
 export class MenuScene extends Phaser.Scene {
@@ -45,7 +45,7 @@ export class MenuScene extends Phaser.Scene {
   // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
   private preview: Unit[] = [];
   private previewPath = new PathHistory();
-  private previewTarget = { x: 240, y: 225 };
+  private previewTarget = { x: 320, y: 270 };
   private previewTimer = 0;
 
   constructor() {
@@ -60,16 +60,16 @@ export class MenuScene extends Phaser.Scene {
     this.buildPreview();
 
     // 标题区
-    makeText(this, 240, 24, "碰碰三国", { color: hex(C.fg(0)) })
+    makeText(this, 320, 69, "碰碰三国", { color: hex(C.fg(0)) })
       .setOrigin(0.5, 0)
       .setScale(4)
       .setDepth(5);
-    makeText(this, 240, 70, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
+    makeText(this, 320, 115, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5, 0)
       .setDepth(5);
     const best = platform.loadProgress()?.bestWave ?? 0;
     if (best > 0) {
-      makeText(this, 474, 6, `最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
+      makeText(this, 634, 6, `最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
         .setOrigin(1, 0)
         .setDepth(5)
         .setAlpha(0.8);
@@ -79,7 +79,7 @@ export class MenuScene extends Phaser.Scene {
     this.rebuildMenuUi();
 
     // 底部操作提示
-    makeText(this, 240, 262, "↑↓/十字键 选择 · Enter/A 确认 · 鼠标点击", {
+    makeText(this, 320, 352, "↑↓/十字键 选择 · Enter/A 确认 · 鼠标点击", {
       color: hex(C.fgAlt(0)),
     })
       .setOrigin(0.5)
@@ -107,7 +107,7 @@ export class MenuScene extends Phaser.Scene {
       Phaser.Input.Keyboard.Key
     >;
 
-    circleReveal(this, 240, 135);
+    circleReveal(this, 320, 180);
   }
 
   private hasSave(): boolean {
@@ -146,7 +146,7 @@ export class MenuScene extends Phaser.Scene {
     } else {
       session.run = platform.loadRun() ?? freshRun();
     }
-    circleTransition(this, 240, 135, () => this.scene.start("shop"));
+    circleTransition(this, 320, 180, () => this.scene.start("shop"));
   }
 
   private toggleSettings(): void {
@@ -283,7 +283,7 @@ export class MenuScene extends Phaser.Scene {
         );
       });
       this.settingsTexts.push(
-        makeText(this, 240, top + 5 * 26 + 6, "返 回", {
+        makeText(this, 320, top + 5 * 26 + 6, "返 回", {
           color: hex(this.gpCursor === 5 ? C.yellow(0) : C.fgAlt(0)),
         })
           .setOrigin(0.5, 0)
@@ -294,9 +294,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildPreview(): void {
-    this.preview = Object.values(CHARACTER_BY_ID).map((def, i) => new Unit(this, def, 240 - i * 14, 225, 1));
+    this.preview = Object.values(CHARACTER_BY_ID).map((def, i) => new Unit(this, def, 320 - i * 14, 270, 1));
     for (const u of this.preview) u.depth = 2;
-    this.previewPath.push({ x: 240, y: 225 });
+    this.previewPath.push({ x: 320, y: 270 });
   }
 
   private updatePreview(dt: number): void {
