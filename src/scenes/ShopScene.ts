@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
-import { CLASS_ICON, PASSIVE_ICON } from "../content/sanguo/icons";
+import { PASSIVE_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
 import { ITEM_XP_COST, PASSIVES, buyItemXp, itemSellPrice, itemXpNeeded } from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
@@ -78,7 +78,6 @@ export class ShopScene extends Phaser.Scene {
   private hoverRow = -1;
   private hoverItem = -1;
   private cardTexts: Phaser.GameObjects.Text[][] = [];
-  private cardIcons: Phaser.GameObjects.Image[][] = [];
   private itemTexts: Phaser.GameObjects.Text[][] = [];
   private itemImgs: Phaser.GameObjects.Image[] = [];
   private itemSig = "";
@@ -130,7 +129,6 @@ export class ShopScene extends Phaser.Scene {
     this.hoverItem = -1;
     // 场景关闭时旧对象已被销毁,引用必须一并丢弃,否则重进商店会访问已销毁对象
     this.cardTexts = [];
-    this.cardIcons = [];
     this.btnCache = [];
     this.lockCache = [];
     this.rowTexts = [];
@@ -579,13 +577,9 @@ export class ShopScene extends Phaser.Scene {
     for (const list of this.cardTexts) {
       for (const t of list) t.destroy();
     }
-    for (const list of this.cardIcons) {
-      for (const img of list) img.destroy();
-    }
     for (const t of this.cardTokens) t?.destroy();
     this.cardTokens = [null, null, null];
     this.cardTexts = this.cards.map((id, i) => {
-      this.cardIcons[i] = [];
       const cx = COL_CX[i];
       const y = COL_Y;
       if (!id) {
@@ -611,25 +605,18 @@ export class ShopScene extends Phaser.Scene {
           .setDepth(7),
       );
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * FONT_SIZE + 18);
+      // 纯文字标签:8px 图标不可辨认,去掉后文字整框居中,无对齐问题
+      const widths = cls.map((n) => n.length * FONT_SIZE + 14);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
-      const icons: Phaser.GameObjects.Image[] = [];
       cls.forEach((n, k) => {
-        icons.push(
-          this.add
-            .image(chipX + 8, y + 58, CLASS_ICON[def.classes[k]])
-            .setDisplaySize(8, 8)
-            .setDepth(7),
-        );
         texts.push(
-          makeText(this, chipX + 14 + (n.length * FONT_SIZE) / 2, y + 62, n, { color: hex(C.fg(0)) })
+          makeText(this, chipX + widths[k] / 2, COL_Y + 62, n, { color: hex(C.fg(0)) })
             .setOrigin(0.5)
             .setDepth(7),
         );
         chipX += widths[k] + 5;
       });
-      this.cardIcons[i] = icons;
       if (def.lv3Desc) {
         const t = makeText(this, cx, y + 96, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
@@ -658,7 +645,7 @@ export class ShopScene extends Phaser.Scene {
       const def = CHARACTER_BY_ID[id];
       // 圆内字棋子由 cardTokens 子对象渲染(HeroToken),此处只画卡片框与职业标签
       const cls = def.classes.map((c) => CLASSES[c].name);
-      const widths = cls.map((n) => n.length * FONT_SIZE + 18);
+      const widths = cls.map((n) => n.length * FONT_SIZE + 14);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
