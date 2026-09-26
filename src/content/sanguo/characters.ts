@@ -551,3 +551,8 @@ export const CHARACTER_BY_ID = Object.fromEntries(ROSTER.map((c) => [c.id, c])) 
   CharacterId,
   CharacterDef
 >;
+
+/** 圆内字(美术方向 F1,2026-09-26 用户拍板):取名的末字(赵云→云、黄月英→英) */
+export function heroGlyph(def: CharacterDef): string {
+  return def.name.slice(-1);
+}

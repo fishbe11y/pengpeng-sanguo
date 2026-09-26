@@ -131,17 +131,16 @@ function sageCrown(x, hx, hy, r, color) { x.fillStyle = "#5b8bd0"; x.fillRect(hx
   px(0, 0, 16, 14, "#7fb069"); px(0, 0, 16, 4, "#c8553d"); px(3, 6, 3, 3, "#fff"); px(10, 6, 3, 3, "#fff"); px(4, 7, 1, 1, "#111"); px(11, 7, 1, 1, "#111"); px(5, 11, 6, 1, shade("#7fb069", -60)); px(1, 14, 14, 1, shade("#7fb069", -50)); }
 
 // E 圆内字:游戏同款像素字体(FP10 = fusion-pixel-10px),等字体就绪后重绘
-// 居中修正:按 measureText 墨迹包围盒(ascent/descent)精确居中,修正 pixel font 基线偏移
+// 居中 v2:等宽点阵字体的前进宽度是对称的,直接 textAlign:center + middle 基线
+// (与敌方"渠"同法)。之前按墨迹包围盒算反而左偏——actualBoundingBoxLeft
+// 的语义是从对齐点向左量,公式把它当右向用了
 function charHead(x, hx, hy, r, color, chars, fontPx) {
   ellipseHead(x, hx, hy, r, color);
   x.fillStyle = FG;
   x.font = `${fontPx}px FP10`;
-  x.textAlign = "left";
-  x.textBaseline = "alphabetic";
-  const m = x.measureText(chars);
-  const inkW = m.actualBoundingBoxRight + m.actualBoundingBoxLeft;
-  const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-  x.fillText(chars, hx - inkW / 2 - m.actualBoundingBoxLeft, hy - inkH / 2 + m.actualBoundingBoxAscent);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(chars, hx, hy + 1);
 }
 function enemyHead(x, hx, hy, r, color, chars) {
   x.fillStyle = color; x.beginPath(); x.arc(hx, hy, r, 0, 7); x.fill();

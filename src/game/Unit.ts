@@ -1,18 +1,19 @@
 import type Phaser from "phaser";
+import { heroGlyph } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
-import { C, shade } from "../content/sanguo/palette";
+import { C, hex, shade } from "../content/sanguo/palette";
 import { starMult } from "../core/economy";
 import { type Mods, baseMods } from "../core/mods";
 import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
-import { drawSigil } from "./heraldry";
+import { makeText } from "./text";
 
 export const UNIT_RADIUS = 6;
 
 /**
  * 武将单位:原版式小圆单位,紧密相连成一条蛇;
  * 脚下阴影 + 受击闪白 + 攻击瞬间压扁拉伸(对应原作 hfx.hit / hfx.shoot)。
- * 名字由 ArenaScene 的蛇头名牌统一显示,不在每个单位上绘制。
+ * 圆内字 = 名的末字(F1 象棋风:内圈环 + 居中字,蛇首黄字)。
  */
 export class Unit {
   readonly stats: StatBlock;
@@ -34,6 +35,9 @@ export class Unit {
   blessing = false;
   isLeader = false;
   private readonly gfx: Phaser.GameObjects.Graphics;
+  private readonly sceneRef: Phaser.Scene;
+  /** 圆内字(F1):懒创建,随单位移动;受击闪白帧隐藏 */
+  private charText: Phaser.GameObjects.Text | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -71,6 +75,7 @@ export class Unit {
     this.hp = this.stats.hp;
     this.x = x;
     this.y = y;
+    this.sceneRef = scene;
     this.gfx = scene.add.graphics().setDepth(3);
   }
 
@@ -81,6 +86,7 @@ export class Unit {
   /** 预览等场景需要调整单位渲染层级 */
   set depth(v: number) {
     this.gfx.setDepth(v);
+    this.charText?.setDepth(v + 0.1);
   }
 
   get alive(): boolean {
@@ -110,9 +116,23 @@ export class Unit {
     g.fillEllipse(this.x, this.y, w, h);
     g.lineStyle(1, shade(this.def.color, -2), flash ? 0 : 1);
     g.strokeEllipse(this.x, this.y, w, h);
-    // 纹章层:帽 + 全表情(12px 与面板头像同级,眉眼可读),受击闪白时略去以免糊
+    // 圆内字(美术方向 F1,2026-09-26 用户拍板):内圈环 + 名末字,蛇首黄字;
+    // 8px 原生点阵字号塞进 12px 圆;受击闪白帧略去以免糊
+    g.lineStyle(1, shade(this.def.color, -70), flash ? 0 : 1);
+    g.strokeEllipse(this.x, this.y, w - 2, h - 2);
     if (!flash) {
-      drawSigil(g, this.def, this.x, this.y, UNIT_RADIUS, { face: true, full: true });
+      this.charText ??= makeText(this.sceneRef, this.x, this.y, heroGlyph(this.def), {
+        color: hex(C.fg(0)),
+        size: 8,
+      });
+      this.charText
+        .setVisible(true)
+        .setOrigin(0.5)
+        .setPosition(Math.round(this.x), Math.round(this.y) - 1)
+        .setDepth(this.gfx.depth + 0.1)
+        .setColor(hex(this.isLeader ? C.yellow(0) : C.fg(0)));
+    } else {
+      this.charText?.setVisible(false);
     }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;
@@ -124,6 +144,7 @@ export class Unit {
   }
 
   destroy(): void {
+    this.charText?.destroy();
     this.gfx.destroy();
   }
 }

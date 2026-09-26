@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
-import { C, shade } from "../content/sanguo/palette";
+import { C, hex, shade } from "../content/sanguo/palette";
 import type { EnemyDef } from "../core/types";
+import { makeText } from "./text";
 
 /**
  * 黄巾兵系敌人:灰白有机 blob(衬托彩色单位,对齐原作 Seeker 观感),
@@ -58,6 +59,9 @@ export class Enemy {
   dmg: number;
   mvspd: number;
   private readonly gfx: Phaser.GameObjects.Graphics;
+  private readonly sceneRef: Phaser.Scene;
+  /** 圆内字(F1):懒创建,随单位移动;受击/充能白身帧隐藏 */
+  private charText: Phaser.GameObjects.Text | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -72,7 +76,15 @@ export class Enemy {
     this.mvspd = def.moveSpeed;
     this.x = x;
     this.y = y;
+    this.sceneRef = scene;
     this.gfx = scene.add.graphics().setDepth(2);
+  }
+
+  /** 圆内字:boss 渠 / 精英变体 贼 / 杂兵 兵 */
+  private get glyph(): string {
+    if (this.def.id === "huangjinBoss") return "渠";
+    if (this.variant) return "贼";
+    return "兵";
   }
 
   /** 碰撞半径:boss 会呼吸(±9%,周期约 3s)——判定随之涨缩,玩家需按时机切入 */
@@ -117,13 +129,24 @@ export class Enemy {
       g.lineStyle(1, shade(body, -3), 1);
       g.strokeCircle(this.x, this.y, r);
     }
-    // 眼睛看向移动方向(充能时瞪大)
-    g.fillStyle(flash ? C.bg(0) : C.bg(2), 1);
-    const ex = Math.round(this.x + this.lookX * 2);
-    const ey = Math.round(this.y + this.lookY * 2);
-    const eyeH = charging ? 2 : 1;
-    g.fillRect(ex - 2, ey - eyeH, 1, eyeH + 1);
-    g.fillRect(ex + 2, ey - eyeH, 1, eyeH + 1);
+    // 圆内字(F1,2026-09-26):内圈环 + 兵/贼/渠,墨字;中心眼睛随之退役(字即脸);
+    // 受击/充能白身帧略去,白色团身本身就是预警
+    g.lineStyle(1, shade(body, -60), 1);
+    g.strokeCircle(this.x, this.y, Math.max(r - 1.5, 3));
+    if (!flash && !charging) {
+      const fs = this.def.radius >= 18 ? 12 : this.def.radius >= 10 ? 10 : 8;
+      this.charText ??= makeText(this.sceneRef, this.x, this.y, this.glyph, {
+        color: hex(C.black(2)),
+        size: fs,
+      });
+      this.charText
+        .setVisible(true)
+        .setOrigin(0.5)
+        .setPosition(Math.round(this.x), Math.round(this.y) - 1)
+        .setDepth(this.gfx.depth + 0.1);
+    } else {
+      this.charText?.setVisible(false);
+    }
     // 疾风 buff:头顶绿色小三角
     if (this.speedBuffT > 0) {
       g.fillStyle(C.green(0), 1);
@@ -146,6 +169,7 @@ export class Enemy {
   }
 
   destroy(): void {
+    this.charText?.destroy();
     this.gfx.destroy();
   }
 }
