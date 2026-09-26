@@ -8,14 +8,14 @@
  */
 
 /** 与蛇头等大的基础半径 */
-export const PHANTOM_BASE = 6;
+export const PHANTOM_BASE = 8;
 /** 增长速率系数:增速 = GROWTH_RATE × attackSpeed(px/s) */
-export const GROWTH_RATE = 18;
+export const GROWTH_RATE = 24;
 /** 上限系数:上限 = PHANTOM_BASE + CAP_BASE + range × CAP_PER_RANGE */
-export const CAP_BASE = 8;
+export const CAP_BASE = 10;
 export const CAP_PER_RANGE = 0.3;
 /** 基础撞击速度(px/s):球-球碰撞的基准分离速度,蓄力按 phantomMult 放大 */
-export const KNOCK_BASE = 150;
+export const KNOCK_BASE = 200;
 
 export interface PhantomState {
   /** 当前虚影半径 */

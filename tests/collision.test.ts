@@ -57,11 +57,11 @@ describe("impactEnemy 敌-我碰撞(v4.1:冲量只给敌人)", () => {
     expect(e.kx).toBeCloseTo(150, 0); // 等大质量:全额撞退
   });
 
-  it("线性体型:boss(r22)顶得动但只拿 6/22 的撞退,不再完全撞不动", () => {
-    const head = ball(0, 0, 6);
+  it("线性体型:boss(r20)顶得动但只拿 8/20 的撞退,不再完全撞不动", () => {
+    const head = ball(0, 0, 8);
     const boss = ball(25, 0, 20);
     impactEnemy(boss, head, 270);
-    expect(boss.kx).toBeCloseTo((270 * 6) / 20, 0); // ≈ 81,可见位移
+    expect(boss.kx).toBeCloseTo((270 * 8) / 20, 0); // ≈ 108,可见位移
     expect(head.kx).toBe(0);
   });
 

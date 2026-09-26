@@ -133,7 +133,7 @@ export class Enemy {
     // 受击/充能白身帧略去,白色团身本身就是预警
     g.lineStyle(1, shade(body, -60), 1);
     g.strokeCircle(this.x, this.y, Math.max(r - 1.5, 3));
-    if (!flash && !charging) {
+    if (!flash && !charging && this.def.radius >= 8) {
       const fs = this.def.radius >= 18 ? 12 : this.def.radius >= 10 ? 10 : 8;
       this.charText ??= makeText(this.sceneRef, this.x, this.y, this.glyph, {
         color: hex(C.black(2)),

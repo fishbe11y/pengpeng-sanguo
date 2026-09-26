@@ -65,7 +65,7 @@ import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
+const FOLLOW_SPACING = 18; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
@@ -73,7 +73,7 @@ const REGEN_PERIOD = 10;
 /** v4.1 球-球弹性:敌-敌法线动量交换的恢复系数(1 = 完全弹性;占位,太散可调低) */
 const BALL_ELASTIC = 0.8;
 /** v4.1 敌咬蛇身的基准撞退数值:撞退距离 ∝ (此值 + 撞击速度) ÷ 体型(占位) */
-const IMPACT_BASE = 220;
+const IMPACT_BASE = 290;
 
 interface PendingSpawn {
   t: number;
@@ -299,13 +299,13 @@ export class ArenaScene extends Phaser.Scene {
 
     // 队伍由 run.party 组建(商店购买/合成的结果),顺序即蛇身顺序
     this.run.party.forEach((m, i) => {
-      this.addUnit(CHARACTER_BY_ID[m.id], 240 - i * FOLLOW_SPACING, 135, m.level);
+      this.addUnit(CHARACTER_BY_ID[m.id], 320 - i * FOLLOW_SPACING, 180, m.level);
     });
     if (this.units[0]) this.units[0].isLeader = true;
     // 预置虚拟路径历史(蛇头"从左往右走来"),待机时队伍在蛇头左侧保持间距
-    this.path.push({ x: 240 - FOLLOW_SPACING * 2, y: 135 });
-    this.path.push({ x: 240 - FOLLOW_SPACING, y: 135 });
-    this.path.push({ x: 240, y: 135 });
+    this.path.push({ x: 320 - FOLLOW_SPACING * 2, y: 180 });
+    this.path.push({ x: 320 - FOLLOW_SPACING, y: 180 });
+    this.path.push({ x: 320, y: 180 });
 
     this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
     this.hudGold = makeText(this, VIEW.W - 6, 4, "", { color: hex(C.yellow(0)) }).setOrigin(1, 0).setDepth(10);
@@ -336,8 +336,8 @@ export class ArenaScene extends Phaser.Scene {
     if (isBossLevel(this.run.level)) {
       // boss 关:开场刷放大头目(呼吸碰撞盒,按时机切入),时限内小怪持续供应
       const t0 = this.betweenTimer + SPAWN_WARN;
-      this.spawnQueue.push({ t: t0, def: ENEMIES.huangjinBoss, x: 240, y: 104 });
-      this.fx.spawnMarker(240, 104, t0);
+      this.spawnQueue.push({ t: t0, def: ENEMIES.huangjinBoss, x: 320, y: 140 });
+      this.fx.spawnMarker(320, 140, t0);
       this.message("黄巾渠帅 出阵", hex(C.red(0)), 54);
       sfx("bossSpawn");
     }

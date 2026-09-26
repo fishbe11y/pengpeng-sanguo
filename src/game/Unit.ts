@@ -8,7 +8,7 @@ import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
 import { makeText } from "./text";
 
-export const UNIT_RADIUS = 6;
+export const UNIT_RADIUS = 8;
 
 /**
  * 武将单位:原版式小圆单位,紧密相连成一条蛇;

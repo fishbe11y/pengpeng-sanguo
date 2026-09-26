@@ -19,10 +19,10 @@ describe("phantom 虚影状态机(v2:移动即蓄,碰撞清零)", () => {
     expect(p.r).toBeGreaterThan(PHANTOM_BASE); // 0.5s 已增长(v1 有 0.6s 阈值)
   });
 
-  it("增长速率 = 18 × attackSpeed", () => {
+  it("增长速率 = 24 × attackSpeed(v6)", () => {
     const p = newPhantom();
     updatePhantom(p, 1, input(), 1, 95);
-    expect(p.r).toBeCloseTo(PHANTOM_BASE + 18, 5);
+    expect(p.r).toBeCloseTo(PHANTOM_BASE + 24, 5);
   });
 
   it("增长受上限钳制", () => {
@@ -64,41 +64,41 @@ describe("phantom 虚影状态机(v2:移动即蓄,碰撞清零)", () => {
   });
 });
 
-describe("knockForce 击退质量(v2.2:力度 ÷ 体型)", () => {
-  it("等大基础:满力度 150 冲量(飞行 ≈ 50px)", () => {
-    expect(knockForce(KNOCK_BASE, 6)).toBeCloseTo(150, 5);
+describe("knockForce 击退质量(v2.2:力度 ÷ 体型;v6 半径 ×4/3)", () => {
+  it("等大基础:满力度 200 冲量(飞行 ≈ 67px)", () => {
+    expect(knockForce(KNOCK_BASE, 8)).toBeCloseTo(200, 5);
   });
 
-  it("体型越大越难推:精英 r15 ×0.4,boss r22 ×0.27", () => {
-    expect(knockForce(KNOCK_BASE, 15)).toBeCloseTo(60, 5);
-    expect(knockForce(KNOCK_BASE, 22)).toBeCloseTo(150 / (22 / 6), 3);
-    expect(knockForce(KNOCK_BASE, 8)).toBeCloseTo(112.5, 5);
+  it("体型越大越难推:精英 r20 ×0.4,boss r29 ×0.275", () => {
+    expect(knockForce(KNOCK_BASE, 20)).toBeCloseTo(80, 5);
+    expect(knockForce(KNOCK_BASE, 29)).toBeCloseTo(200 / (29 / 8), 3);
+    expect(knockForce(KNOCK_BASE, 11)).toBeCloseTo(200 * (8 / 11), 5);
   });
 
-  it("boss 高抗性叠加后几乎纹丝不动(满蓄 ×3 也只有 ≈25 冲量,飞行 ≈8px)", () => {
-    const v = knockForce(KNOCK_BASE * 3, 22, 1, 0.8);
-    expect(v).toBeLessThan(30);
+  it("boss 高抗性叠加后几乎纹丝不动(满蓄 ×3 也只有 ≈33 冲量,飞行 ≈11px)", () => {
+    const v = knockForce(KNOCK_BASE * 3, 29, 1, 0.8);
+    expect(v).toBeLessThan(35);
   });
 
   it("半径小于蛇头的小怪不额外放大", () => {
-    expect(knockForce(300, 4)).toBe(300);
+    expect(knockForce(300, 5)).toBe(300);
   });
 });
 
-describe("canOverpower 撞过判定(v5 轮换门控)", () => {
+describe("canOverpower 撞过判定(v5 轮换门控;v6 数值)", () => {
   it("虚影 ≥ 敌体型才算撞过(等大即撞过)", () => {
-    expect(canOverpower(6, 4)).toBe(true);
-    expect(canOverpower(8, 8)).toBe(true);
+    expect(canOverpower(8, 5)).toBe(true);
+    expect(canOverpower(11, 11)).toBe(true);
   });
 
-  it("体型小撞不过:近战上限(range20 → 20)顶不动 boss(22)", () => {
-    expect(canOverpower(20, 22)).toBe(false);
-    // 远程高 range(上限 32)吃得下 boss
-    expect(canOverpower(32, 22)).toBe(true);
+  it("体型小撞不过:近战上限(range20 → 24)顶不动 boss(29)", () => {
+    expect(canOverpower(24, 29)).toBe(false);
+    // 远程高 range(上限 46)吃得下 boss
+    expect(canOverpower(46, 29)).toBe(true);
   });
 
-  it("蓄力成长后可翻盘:6 顶不过头目 15,涨到 15 就能撞过", () => {
-    expect(canOverpower(6, 15)).toBe(false);
-    expect(canOverpower(15, 15)).toBe(true);
+  it("蓄力成长后可翻盘:8 顶不过头目 20,涨到 20 就能撞过", () => {
+    expect(canOverpower(8, 20)).toBe(false);
+    expect(canOverpower(20, 20)).toBe(true);
   });
 });

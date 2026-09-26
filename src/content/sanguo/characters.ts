@@ -25,7 +25,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear"],
     tier: 1,
     color: classColor(["spear"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3: { rangeMult: 1.4 },
     lv3Desc: "虚影上限 +40%",
   },
@@ -35,7 +35,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 2,
     color: classColor(["healer"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3: { healMult: 2 },
     lv3Desc: "治疗脉冲 ×2",
   },
@@ -45,7 +45,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "cavalry"],
     tier: 3,
     color: classColor(["spear", "cavalry"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3: { rangeMult: 1.5 },
     lv3Desc: "震波范围 +50%",
   },
@@ -55,7 +55,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "archer"],
     tier: 3,
     color: classColor(["cavalry", "archer"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "撞击箭雨 10 枚",
   },
   {
@@ -64,7 +64,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer"],
     tier: 3,
     color: classColor(["archer"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 95, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 95, moveSpeed: 100 },
     lv3: { aspdMult: 1.5 },
     lv3Desc: "蓄力速度 +50%",
   },
@@ -74,7 +74,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry"],
     tier: 2,
     color: classColor(["cavalry"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3: { moveMult: 1.3, aspdMult: 1.25 },
     lv3Desc: "移速 +30%,蓄力 +25%",
   },
@@ -84,7 +84,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 4,
     color: classColor(["strategist"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 85, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 85, moveSpeed: 100 },
     lv3: { rangeMult: 1.6 },
     lv3Desc: "虚影上限 +60%",
   },
@@ -94,7 +94,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "healer"],
     tier: 2,
     color: classColor(["cavalry", "healer"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "光环:全队撞击伤害 +30%",
   },
 
@@ -105,7 +105,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear"],
     tier: 1,
     color: classColor(["spear"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     ramMult: 2,
     ramMult3: 3,
     lv3Desc: "撞击伤害 ×3",
@@ -116,7 +116,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "mercenary"],
     tier: 1,
     color: classColor(["cavalry"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3Desc: "连锁飞刀 6 枚",
   },
   {
@@ -125,7 +125,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 1,
     color: classColor(["strategist"]),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "爆裂 2 处",
   },
   {
@@ -134,7 +134,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "explorer"],
     tier: 2,
     color: shade(classColor(["spear"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3Desc: "扇形飞刀 8 枚",
   },
   {
@@ -143,7 +143,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 2,
     color: shade(classColor(["strategist"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "延时炸弹 2 枚",
   },
   {
@@ -152,7 +152,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer", "explorer"],
     tier: 2,
     color: shade(classColor(["archer"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "环形 6 连射",
   },
   {
@@ -161,7 +161,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "archer"],
     tier: 2,
     color: shade(classColor(["spear", "archer"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 60, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 60, moveSpeed: 100 },
     lv3Desc: "部署 2 座炮台",
   },
   {
@@ -170,7 +170,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "forcer"],
     tier: 2,
     color: shade(classColor(["spear"]), -2),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3Desc: "眩晕 2 秒",
   },
   {
@@ -179,7 +179,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 2,
     color: shade(classColor(["strategist"]), -2),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "爆裂 3 处",
   },
   {
@@ -188,7 +188,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "healer"],
     tier: 2,
     color: shade(classColor(["strategist", "healer"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "光环:全队蓄力 +50%",
   },
   {
@@ -197,7 +197,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 2,
     color: shade(classColor(["healer"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "受击 50% 转治疗",
   },
   {
@@ -206,7 +206,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 3,
     color: shade(classColor(["strategist"]), -3),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "引力内爆 ×2",
   },
   {
@@ -215,7 +215,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer", "cavalry"],
     tier: 3,
     color: shade(classColor(["archer", "cavalry"]), -1),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "强推箭 5 枚",
   },
   {
@@ -224,7 +224,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: shade(classColor(["strategist"]), -4),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "禁咒 5 秒",
   },
   {
@@ -233,7 +233,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.archer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "连环火山 6 处",
   },
   {
@@ -242,7 +242,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "forcer"],
     tier: 4,
     color: shade(classColor(["cavalry"]), -2),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     ramMult: 1.2,
     ramCrit: { chance: 0.3, mult: 4, chance3: 0.5 },
     lv3Desc: "暴击率 50%",
@@ -255,7 +255,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry"],
     tier: 2,
     color: shade(classColor(["cavalry"]), -3),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3Desc: "每 2 秒放出虫兵",
   },
   {
@@ -264,7 +264,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "mercenary"],
     tier: 2,
     color: shade(classColor(["cavalry"]), -4),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     ramCrit: { chance: 0.25, mult: 2, chance3: 0.4 },
     lv3Desc: "暴击放出 3 虫兵",
   },
@@ -274,7 +274,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer"],
     tier: 2,
     color: shade(classColor(["archer"]), -2),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "击杀放出 2 虫兵",
   },
   {
@@ -283,7 +283,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 1,
     color: shade(classColor(["strategist"]), -5),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "法球穿透 5 人",
   },
   {
@@ -292,7 +292,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.healer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "诅咒 5 名敌人",
   },
   {
@@ -301,7 +301,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.spear.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "冰缓范围 55",
   },
   {
@@ -310,7 +310,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "explorer"],
     tier: 3,
     color: shade(classColor(["strategist"]), -6),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "引力每 3.5 秒",
   },
   {
@@ -319,7 +319,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer", "mercenary"],
     tier: 3,
     color: mix(classColor(["archer"]), CLASSES.healer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "金币伤害 ×0.5",
   },
   {
@@ -328,7 +328,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 3,
     color: shade(classColor(["healer"]), -2),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "3★ 附带神佑",
   },
 
@@ -339,7 +339,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 4,
     color: shade(classColor(["strategist"]), -7),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "螺旋火刀 5 枚",
   },
   {
@@ -348,7 +348,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.cavalry.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "毒爆伤害 ×2",
   },
   {
@@ -357,7 +357,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "mercenary"],
     tier: 3,
     color: mix(classColor(["cavalry"]), CLASSES.spear.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3Desc: "诅咒死亡放 3 虫兵",
   },
   {
@@ -366,7 +366,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer", "psyker"],
     tier: 2,
     color: mix(classColor(["healer"]), CLASSES.strategist.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "毒圈 6 秒",
   },
   {
@@ -375,7 +375,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.healer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "毒圈每 4 秒",
   },
   {
@@ -384,7 +384,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 2,
     color: shade(classColor(["strategist"]), -8),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "爆裂 3 处",
   },
   {
@@ -393,7 +393,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.archer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "炮台每 4.5 秒",
   },
   {
@@ -402,7 +402,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "forcer"],
     tier: 4,
     color: shade(classColor(["spear"]), -3),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     ramMult: 2,
     lv3Desc: "撞击伤害 ×2.5",
   },
@@ -412,7 +412,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear"],
     tier: 4,
     color: shade(classColor(["spear"]), -4),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3Desc: "齐射伤害 ×1.5",
   },
   {
@@ -421,7 +421,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 4,
     color: shade(classColor(["healer"]), -3),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "全队治疗 ×1.2",
   },
   {
@@ -430,7 +430,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "mercenary"],
     tier: 3,
     color: shade(classColor(["cavalry"]), -5),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "击杀 +2 金",
   },
   {
@@ -439,7 +439,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer"],
     tier: 3,
     color: shade(classColor(["healer"]), -4),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "利息上限 +20",
   },
   {
@@ -448,7 +448,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "forcer"],
     tier: 3,
     color: shade(classColor(["spear"]), -5),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3Desc: "每次叠层 +10%",
   },
 
@@ -459,7 +459,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 3,
     color: mix(classColor(["strategist"]), CLASSES.spear.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "连锁闪电 5 跳",
   },
   {
@@ -468,7 +468,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["spear", "forcer"],
     tier: 3,
     color: shade(classColor(["spear"]), -6),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 18, moveSpeed: 100 },
     lv3Desc: "力场推离范围 60",
   },
   {
@@ -477,7 +477,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer", "explorer"],
     tier: 3,
     color: shade(classColor(["archer"]), -3),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "矿镐每 3 秒 2 发",
   },
   {
@@ -486,7 +486,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["healer", "explorer"],
     tier: 2,
     color: shade(classColor(["healer"]), -5),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 80, moveSpeed: 100 },
     lv3Desc: "治疗树双棵",
   },
   {
@@ -495,7 +495,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "mercenary"],
     tier: 3,
     color: shade(classColor(["strategist"]), -9),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "债务伤害 ×5/诅咒",
   },
   {
@@ -504,7 +504,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["cavalry", "forcer"],
     tier: 2,
     color: mix(classColor(["cavalry"]), CLASSES.healer.color),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 20, moveSpeed: 100 },
     lv3Desc: "自爆体 3 枚",
   },
   {
@@ -513,7 +513,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["archer", "explorer"],
     tier: 2,
     color: shade(classColor(["archer"]), -4),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
     lv3Desc: "猎刃 6 枚",
   },
   {
@@ -522,7 +522,7 @@ export const ROSTER: CharacterDef[] = [
     classes: ["strategist", "psyker"],
     tier: 3,
     color: shade(classColor(["strategist"]), -10),
-    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 75 },
+    stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 70, moveSpeed: 100 },
     lv3Desc: "幻影 4 秒",
   },
 ];
