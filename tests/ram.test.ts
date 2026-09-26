@@ -66,18 +66,18 @@ describe("phantom 虚影状态机(v2:移动即蓄,碰撞清零)", () => {
 
 describe("knockForce 击退质量(v2.2:力度 ÷ 体型;v6 半径 ×4/3)", () => {
   it("等大基础:满力度 200 冲量(飞行 ≈ 67px)", () => {
-    expect(knockForce(KNOCK_BASE, 8)).toBeCloseTo(200, 5);
+    expect(knockForce(KNOCK_BASE, 10)).toBeCloseTo(200, 5);
   });
 
   it("体型越大越难推:精英 r20 ×0.4,boss r29 ×0.275", () => {
-    expect(knockForce(KNOCK_BASE, 20)).toBeCloseTo(80, 5);
-    expect(knockForce(KNOCK_BASE, 29)).toBeCloseTo(200 / (29 / 8), 3);
-    expect(knockForce(KNOCK_BASE, 11)).toBeCloseTo(200 * (8 / 11), 5);
+    expect(knockForce(KNOCK_BASE, 20)).toBeCloseTo(100, 5);
+    expect(knockForce(KNOCK_BASE, 29)).toBeCloseTo(200 / (29 / 10), 3);
+    expect(knockForce(KNOCK_BASE, 11)).toBeCloseTo(200 * (10 / 11), 5);
   });
 
   it("boss 高抗性叠加后几乎纹丝不动(满蓄 ×3 也只有 ≈33 冲量,飞行 ≈11px)", () => {
     const v = knockForce(KNOCK_BASE * 3, 29, 1, 0.8);
-    expect(v).toBeLessThan(35);
+    expect(v).toBeLessThan(45);
   });
 
   it("半径小于蛇头的小怪不额外放大", () => {
@@ -87,18 +87,18 @@ describe("knockForce 击退质量(v2.2:力度 ÷ 体型;v6 半径 ×4/3)", () =>
 
 describe("canOverpower 撞过判定(v5 轮换门控;v6 数值)", () => {
   it("虚影 ≥ 敌体型才算撞过(等大即撞过)", () => {
-    expect(canOverpower(8, 5)).toBe(true);
+    expect(canOverpower(10, 5)).toBe(true);
     expect(canOverpower(11, 11)).toBe(true);
   });
 
-  it("体型小撞不过:近战上限(range20 → 24)顶不动 boss(29)", () => {
-    expect(canOverpower(24, 29)).toBe(false);
+  it("体型小撞不过:近战上限(range20 → 26)顶不动 boss(29)", () => {
+    expect(canOverpower(26, 29)).toBe(false);
     // 远程高 range(上限 46)吃得下 boss
-    expect(canOverpower(46, 29)).toBe(true);
+    expect(canOverpower(48, 29)).toBe(true);
   });
 
   it("蓄力成长后可翻盘:8 顶不过头目 20,涨到 20 就能撞过", () => {
-    expect(canOverpower(8, 20)).toBe(false);
+    expect(canOverpower(10, 20)).toBe(false);
     expect(canOverpower(20, 20)).toBe(true);
   });
 });

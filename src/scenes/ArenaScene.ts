@@ -65,7 +65,7 @@ import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 18; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
+const FOLLOW_SPACING = 22; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
@@ -307,8 +307,8 @@ export class ArenaScene extends Phaser.Scene {
     this.path.push({ x: 320 - FOLLOW_SPACING, y: 180 });
     this.path.push({ x: 320, y: 180 });
 
-    this.hudWave = makeText(this, 6, 4, "", { color: hex(C.fg(0)) }).setDepth(10);
-    this.hudGold = makeText(this, VIEW.W - 6, 4, "", { color: hex(C.yellow(0)) }).setOrigin(1, 0).setDepth(10);
+    this.hudWave = makeText(this, 8, 6, "", { color: hex(C.fg(0)), size: 12 }).setDepth(10);
+    this.hudGold = makeText(this, VIEW.W - 8, 6, "", { color: hex(C.yellow(0)), size: 12 }).setOrigin(1, 0).setDepth(10);
     this.panelGfx = this.add.graphics().setDepth(9);
     this.panelTexts = [];
     this.panelSig = "";
@@ -328,7 +328,7 @@ export class ArenaScene extends Phaser.Scene {
         this.tweens.add({ targets: t, alpha: 0, duration: 620, onComplete: () => t.destroy() });
       });
     }
-    makeText(this, 634, 352, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)) })
+    makeText(this, VIEW.W - 8, VIEW.H - 8, "WASD/方向键/左摇杆 移动 · ESC 暂停", { color: hex(C.fgAlt(0)), size: 12 })
       .setOrigin(1, 1)
       .setDepth(10)
       .setAlpha(0.55);
@@ -403,7 +403,7 @@ export class ArenaScene extends Phaser.Scene {
     this.panelGfx.clear();
     this.drawSynergyChips();
     this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 30, 80, this.units.length * 17 + 6);
+    this.panelGfx.fillRect(0, 46, 96, this.units.length * 22 + 8);
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
@@ -416,13 +416,13 @@ export class ArenaScene extends Phaser.Scene {
     }
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
-      const y = 42 + i * 17;
-      drawPortrait(this.panelGfx, u.def, 8, y + 8, 12, u.isLeader);
+      const y = 58 + i * 22;
+      drawPortrait(this.panelGfx, u.def, 10, y + 10, 12, u.isLeader);
       this.panelTexts[i].setPosition(18, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(18, y + 14, 56, 1);
+      this.panelGfx.fillRect(26, y + 17, 62, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(18, y + 14, 56 * Math.max(0, u.hp / u.maxHp), 1);
+      this.panelGfx.fillRect(26, y + 17, 62 * Math.max(0, u.hp / u.maxHp), 1);
       // 蛇头行显示虚影蓄力条(当前/上限)
       if (u.isLeader) {
         const cap = phantomCap(u.stats.range);
@@ -432,7 +432,7 @@ export class ArenaScene extends Phaser.Scene {
           1,
         );
         this.panelGfx.fillStyle(C.yellow(0), 0.9);
-        this.panelGfx.fillRect(18, y + 16, 56 * ratio, 1);
+        this.panelGfx.fillRect(26, y + 19, 62 * ratio, 1);
       }
     }
     this.drawPhantom();
@@ -499,7 +499,7 @@ export class ArenaScene extends Phaser.Scene {
     let x = 4;
     for (const c of chips) {
       this.panelGfx.fillStyle(c.color, 1);
-      this.panelGfx.fillRect(x, 15, 4, 10);
+      this.panelGfx.fillRect(x, 26, 4, 10);
       const idx = chips.indexOf(c);
       this.synImgs[idx]?.setTexture(CHIP_CLASS[c.name] ? CLASS_ICON[CHIP_CLASS[c.name]] : "class-spear");
       this.synImgs[idx]?.setPosition(x + 9, 20).setVisible(true);

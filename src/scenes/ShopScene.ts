@@ -346,7 +346,7 @@ export class ShopScene extends Phaser.Scene {
     this.previewPath.push({ x: leader.x, y: leader.y });
     for (let i = 1; i < this.preview.length; i++) {
       const u = this.preview[i];
-      const target = this.previewPath.sample(i * 14);
+      const target = this.previewPath.sample(i * 22);
       const f = Math.min(1, dt * 10);
       u.x += (target.x - u.x) * f;
       u.y += (target.y - u.y) * f;
@@ -558,7 +558,7 @@ export class ShopScene extends Phaser.Scene {
     this.preview = [];
     this.previewPath.clear();
     this.run.party.forEach((m, i) => {
-      const u = new Unit(this, CHARACTER_BY_ID[m.id], 320 - i * 14, 255, m.level);
+      const u = new Unit(this, CHARACTER_BY_ID[m.id], 320 - i * 22, 255, m.level);
       u.isLeader = i === 0;
       u.depth = 1;
       this.preview.push(u);
