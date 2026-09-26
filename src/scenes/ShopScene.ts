@@ -592,7 +592,7 @@ export class ShopScene extends Phaser.Scene {
         ];
       }
       const def = CHARACTER_BY_ID[id];
-      this.cardTokens[i] = new HeroToken(this, def, cx, y + 18, { d: 24, charSize: 12, depth: 6.5 });
+      this.cardTokens[i] = new HeroToken(this, def, cx, y + 16, { d: 24, charSize: 12, depth: 6.5 });
       const texts: Phaser.GameObjects.Text[] = [];
       texts.push(
         makeText(this, cx - COL_W / 2 + 5, COL_Y - 5, `${def.tier}金`, { color: hex(C.yellow(0)) }).setDepth(
@@ -619,7 +619,7 @@ export class ShopScene extends Phaser.Scene {
         chipX += widths[k] + 5;
       });
       if (def.lv3Desc) {
-        const t = makeText(this, cx, y + 96, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
+        const t = makeText(this, cx, y + 100, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
           .setDepth(7);
         wrapText(t, COL_W - 14);
@@ -659,7 +659,7 @@ export class ShopScene extends Phaser.Scene {
       const owned = this.run.party.find((m) => m.id === id);
       if (owned) {
         let dx = cx - 14;
-        const dy = COL_Y + 74;
+        const dy = COL_Y + 78;
         for (let k = 0; k < owned.level; k++) {
           g.fillStyle(def.color, 1);
           g.fillRect(dx, dy, 6, 6);
