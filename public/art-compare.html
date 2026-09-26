@@ -11,6 +11,7 @@
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
   .cell { text-align: center; }
   .cell .cap { color: #aaa; font-size: 12px; margin-top: 4px; }
+  @font-face { font-family: "FP10"; src: url("/fonts/fusion-pixel-10px-monospaced-zh_hans.woff2") format("woff2"); }
 </style>
 </head>
 <body>
@@ -42,6 +43,21 @@
 <h2>D · 像素贴图头像 —— 打破程序同质感,需素材管线</h2>
 <p class="note">16×16 手绘像素头像铺进蛇头(下图为程序模拟效果示意),与上架美术包的武将头像合并制作,量最大。</p>
 <div class="row"><div class="cell"><canvas id="cd1" width="200" height="90"></canvas><div class="cap">贴图像素头(示意)</div></div></div>
+
+<h2>E · 圆内字(用户提案)—— 去盔饰,名入圆</h2>
+<p class="note">所有圆统一"圆内一个字":武将取<b>名的末字</b>(赵云→云、诸葛亮→亮、黄月英→英),敌人配字(兵/渠)。
+游戏同款 10px Fusion Pixel 字体渲染。关键问题:双字名直接塞圆里会不会太挤?下图并排比较。</p>
+<div class="row">
+<div class="cell"><canvas id="ce0" width="200" height="90"></canvas><div class="cap">现状对照(帽+脸)</div></div>
+<div class="cell"><canvas id="ce1" width="200" height="90"></canvas><div class="cap">单字"云"(推荐)</div></div>
+<div class="cell"><canvas id="ce2" width="200" height="90"></canvas><div class="cap">双字"月英"(10px 挤)</div></div>
+<div class="cell"><canvas id="ce3" width="200" height="90"></canvas><div class="cap">双字缩小(6px 更糊)</div></div>
+<div class="cell"><canvas id="ce4" width="200" height="90"></canvas><div class="cap">取末字"英"(双字名解法)</div></div>
+</div>
+<div class="row">
+<div class="cell"><canvas id="ce5" width="200" height="90"></canvas><div class="cap">敌人也配字:兵 / 渠(boss)</div></div>
+<div class="cell"><canvas id="ce6" width="260" height="90"></canvas><div class="cap">整队观感:云·平·飞 字圆蛇</div></div>
+</div>
 
 <script>
 const PX = 3; // 1 画布像素 = 3 屏幕像素(近距离看细节)
@@ -100,6 +116,37 @@ function sageCrown(x, hx, hy, r, color) { x.fillStyle = "#5b8bd0"; x.fillRect(hx
 // D 像素贴图(程序模拟 16×16)
 { const x = scene("cd1"); body(x, CX + 12, CY, "#7fb069"); const px = (dx, dy, w, h, col) => { x.fillStyle = col; x.fillRect(CX - 8 + dx, CY - 10 + dy, w, h); };
   px(0, 0, 16, 14, "#7fb069"); px(0, 0, 16, 4, "#c8553d"); px(3, 6, 3, 3, "#fff"); px(10, 6, 3, 3, "#fff"); px(4, 7, 1, 1, "#111"); px(11, 7, 1, 1, "#111"); px(5, 11, 6, 1, shade("#7fb069", -60)); px(1, 14, 14, 1, shade("#7fb069", -50)); }
+
+// E 圆内字:游戏同款像素字体(FP10 = fusion-pixel-10px),等字体就绪后重绘
+function charHead(x, hx, hy, r, color, chars, fontPx) {
+  ellipseHead(x, hx, hy, r, color);
+  x.fillStyle = FG;
+  x.font = `${fontPx}px FP10`;
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText(chars, hx, hy + 1);
+}
+function enemyHead(x, hx, hy, r, color, chars) {
+  x.fillStyle = color; x.beginPath(); x.arc(hx, hy, r, 0, 7); x.fill();
+  x.strokeStyle = shade(color, -50); x.stroke();
+  x.fillStyle = DARK; x.font = `${r + 1}px FP10`; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(chars, hx, hy + 1);
+}
+function drawE() {
+  { const x = scene("ce0"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, R, "#7fb069"); bandana(x, CX, CY, R, "#7fb069"); face(x, CX, CY, R); }
+  { const x = scene("ce1"); body(x, CX + 10, CY, "#7fb069"); charHead(x, CX, CY, R, "#7fb069", "云", 10); }
+  { const x = scene("ce2"); body(x, CX + 10, CY, "#b58ad0"); charHead(x, CX, CY, R, "#b58ad0", "月英", 10); }
+  { const x = scene("ce3"); body(x, CX + 10, CY, "#b58ad0"); charHead(x, CX, CY, R, "#b58ad0", "月英", 6); }
+  { const x = scene("ce4"); body(x, CX + 10, CY, "#b58ad0"); charHead(x, CX, CY, R, "#b58ad0", "英", 10); }
+  { const x = scene("ce5"); enemyHead(x, CX, CY, 8, "#c8553d", "兵"); enemyHead(x, CX + 34, CY + 2, 11, "#8a3033", "渠"); }
+  { const x = scene("ce6");
+    charHead(x, 24, CY, R, "#7fb069", "云", 10);
+    charHead(x, 50, CY + 3, 7.4, "#7fb069", "平", 9);
+    charHead(x, 70, CY + 6, 6.6, "#c8b26b", "飞", 8);
+    charHead(x, 88, CY + 8, 5.8, "#c8b26b", "备", 7); }
+}
+if (document.fonts.load('10px FP10', "云月英平飞备兵渠").then(() => document.fonts.ready).then(() => true)) drawE(); else drawE();
+document.fonts.ready.then(drawE);
 </script>
 </body>
 </html>
