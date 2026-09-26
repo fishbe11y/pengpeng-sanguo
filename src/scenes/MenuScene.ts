@@ -24,8 +24,8 @@ const SETTING_ICON: Record<string, string> = {
 };
 
 // 排版:标题区 22..84;菜单面板 92..186(居中 180 宽);底部留操作提示与记录
-const MENU = { x: 210, y: 137, w: 220, itemH: 34 };
-const SETTINGS = { x: 160, y: 125, w: 320, h: 190, sliderX: 240, sliderW: 160 };
+const MENU = { x: 210, y: 146, w: 220, itemH: 34 };
+const SETTINGS = { x: 160, y: 146, w: 320, h: 190, sliderX: 240, sliderW: 160 };
 
 /** 主菜单:标题 + 继续/新开/设置;设置含音量滑条与震屏/伤害数字开关 */
 export class MenuScene extends Phaser.Scene {
@@ -45,7 +45,7 @@ export class MenuScene extends Phaser.Scene {
   // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
   private preview: Unit[] = [];
   private previewPath = new PathHistory();
-  private previewTarget = { x: 320, y: 270 };
+  private previewTarget = { x: 320, y: 300 };
   private previewTimer = 0;
 
   constructor() {
@@ -60,11 +60,11 @@ export class MenuScene extends Phaser.Scene {
     this.buildPreview();
 
     // 标题区
-    makeText(this, 320, 69, "碰碰三国", { color: hex(C.fg(0)) })
+    makeText(this, 320, 58, "碰碰三国", { color: hex(C.fg(0)) })
       .setOrigin(0.5, 0)
       .setScale(4)
       .setDepth(5);
-    makeText(this, 320, 115, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
+    makeText(this, 320, 116, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5, 0)
       .setDepth(5);
     const best = platform.loadProgress()?.bestWave ?? 0;
@@ -308,7 +308,7 @@ export class MenuScene extends Phaser.Scene {
     const d = Math.hypot(dx, dy);
     if (d < 12 || this.previewTimer <= 0) {
       // 只在底部条带走,不穿标题与面板
-      this.previewTarget = { x: 50 + Math.random() * 540, y: 245 + Math.random() * 55 };
+      this.previewTarget = { x: 50 + Math.random() * 540, y: 272 + Math.random() * 58 };
       this.previewTimer = 2 + Math.random() * 3;
     } else {
       leader.x += (dx / d) * 42 * dt;
