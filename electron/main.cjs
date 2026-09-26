@@ -141,9 +141,12 @@ function setRichPresence(status) {
 }
 
 function createWindow() {
+  // 画布 480×270 整数倍缩放:1920×1080 = 恰好 4× 全屏铺满;小屏钳到工作区(整数倍逻辑由渲染层自算)
+  const { screen } = require("electron");
+  const wa = screen.getPrimaryDisplay().workAreaSize;
   const win = new BrowserWindow({
-    width: 960,
-    height: 540,
+    width: Math.min(1920, wa.width),
+    height: Math.min(1080, wa.height),
     useContentSize: true,
     minWidth: 480,
     minHeight: 270,

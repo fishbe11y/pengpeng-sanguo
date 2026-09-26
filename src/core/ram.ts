@@ -37,6 +37,15 @@ export function phantomMult(phantomR: number): number {
 }
 
 /**
+ * 撞过判定(v5,见 docs/design-rotation-v5.md):虚影半径 ≥ 敌人半径才算"撞过"。
+ * 撞过 → 清零蓄力并轮换蛇头;撞不过 → 蛇头不换、蓄力保留(继续长大),
+ * 虚影上限也撞不过的(近战 vs boss)靠带蓄力撞墙换头(自伤代价)。
+ */
+export function canOverpower(impactR: number, enemyRadius: number): boolean {
+  return impactR >= enemyRadius;
+}
+
+/**
  * 撞击击退冲量(px/s):力度 × 击退加成 × 减抗,再除以体型质量。
  * 质量 = 敌人半径 / 蛇头基础半径 —— 半径越大越难推动:小怪被满蓄送飞,
  * 精英显著抗推,boss 几乎纹丝不动(配合高 knockResist)。

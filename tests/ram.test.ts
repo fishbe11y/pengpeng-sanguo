@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   KNOCK_BASE,
   PHANTOM_BASE,
+  canOverpower,
   knockForce,
   newPhantom,
   phantomCap,
@@ -81,5 +82,23 @@ describe("knockForce 击退质量(v2.2:力度 ÷ 体型)", () => {
 
   it("半径小于蛇头的小怪不额外放大", () => {
     expect(knockForce(300, 4)).toBe(300);
+  });
+});
+
+describe("canOverpower 撞过判定(v5 轮换门控)", () => {
+  it("虚影 ≥ 敌体型才算撞过(等大即撞过)", () => {
+    expect(canOverpower(6, 4)).toBe(true);
+    expect(canOverpower(8, 8)).toBe(true);
+  });
+
+  it("体型小撞不过:近战上限(range20 → 20)顶不动 boss(22)", () => {
+    expect(canOverpower(20, 22)).toBe(false);
+    // 远程高 range(上限 32)吃得下 boss
+    expect(canOverpower(32, 22)).toBe(true);
+  });
+
+  it("蓄力成长后可翻盘:6 顶不过头目 15,涨到 15 就能撞过", () => {
+    expect(canOverpower(6, 15)).toBe(false);
+    expect(canOverpower(15, 15)).toBe(true);
   });
 });

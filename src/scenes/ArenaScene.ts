@@ -35,6 +35,7 @@ import { type Mods, baseMods } from "../core/mods";
 import {
   KNOCK_BASE,
   PHANTOM_BASE,
+  canOverpower,
   knockForce,
   newPhantom,
   phantomCap,
@@ -1589,7 +1590,9 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * v4.1 蛇头撞击:撞谁谁掉血;蛇头自身不掉血不被弹(操控体,冲量只给敌人)。
+   * v5 蛇头撞击:撞谁谁掉血;蛇头自身不掉血不被弹(操控体,冲量只给敌人)。
+   * 轮换条件 = 撞过(v5,canOverpower:虚影 ≥ 敌体型):撞过才清零蓄力并轮换;
+   * 撞不过 → 蛇头不换、蓄力保留继续长大,上限也撞不过的靠带蓄力撞墙换头(自伤代价)。
    * 撞退 = (撞退数值 + 撞击速度 approach) × 蓄力倍率 ÷ 线性体型(半径/6):
    * boss 顶得动但顶不多,满蓄高速撞击能把 boss 推出一个身位。
    * (hitX, hitY) = 蛇头指向敌人的单位向量。
@@ -1597,7 +1600,12 @@ export class ArenaScene extends Phaser.Scene {
   private resolveHeadRam(head: Unit, e: Enemy, hitX: number, hitY: number, approach: number): void {
     const impactR = this.phantom.r;
     const wasBig = impactR > PHANTOM_BASE + 0.5;
-    this.phantom.r = PHANTOM_BASE;
+    const overpowered = canOverpower(impactR, e.radius);
+    if (overpowered) {
+      // 撞过:蓄力清零(清零即攻击冷却)+ 轮换蛇头
+      this.phantom.r = PHANTOM_BASE;
+      this.rotatedThisStep = true;
+    }
     // 刺杀道具:骑系蛇头的撞击走刺客结算(普撞减半,暴击 ×8/10/12)
     const assassin = this.mods.assassinCritMult > 0 && head.def.classes.includes("cavalry");
     // 英雄专属倍率/暴击(廖化 ×2 / 吕布暴击,def.ramMult / def.ramCrit)
@@ -1622,12 +1630,11 @@ export class ArenaScene extends Phaser.Scene {
     impactEnemy(e, head, (KNOCK_BASE + approach) * mult * this.mods.knockDealtMult);
     sfx(wasBig ? "hitCrit" : "hit");
     this.shakeFx(wasBig ? 90 : 45, wasBig ? 0.005 : 0.003);
-    // 每次碰撞都轮换蛇头(v2.1):可以不断连撞,英雄轮着上
-    this.rotatedThisStep = true;
+    // 轮换已按"撞过"门控(见方法头注释);v2.1 的无条件轮换退役
     // 撞击特效:每次碰撞都触发,倍率 = 蓄力倍率(华佗治疗同规则,见设计稿"统一底层")
     this.triggerRamEffect(head, e, hitX, hitY, impactR, mult, heroCrit);
-    // 死士:吞噬级撞击(虚影 ≥ 敌半径)放出自爆体,从撞击点冲向下一个目标
-    if (impactR >= e.radius && this.mods.bombCountPerRam > 0) {
+    // 死士:吞噬级撞击(撞过:虚影 ≥ 敌半径)放出自爆体,从撞击点冲向下一个目标
+    if (overpowered && this.mods.bombCountPerRam > 0) {
       for (let k = 0; k < this.mods.bombCountPerRam; k++) {
         const a = this.rng.float(0, Math.PI * 2);
         this.constructs.push(
