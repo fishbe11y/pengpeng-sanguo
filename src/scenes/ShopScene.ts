@@ -27,21 +27,22 @@ import { drawCheckerBackground } from "../game/background";
 import { GamepadNav } from "../game/gamepad";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { HeroToken } from "../game/token";
+import { UI } from "../game/ui";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
 
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
 // 重掷/升级/锦囊(蓝)/出征(黄)四键横排;英雄栏 8 上限单行展开,头像带全表情
 const COL_CX = [150, 320, 490];
-const COL_W = 150;
+const COL_W = UI.card.w;
 const COL_Y = 75;
-const COL_H = 122;
+const COL_H = UI.card.h;
 const LOCK_Y = 195;
 const LOCK_W = 64;
 const LOCK_H = 16;
 const BTN_Y = 225;
-const BTN_H = 28;
-const BTN_W = 130;
+const BTN_H = UI.button.h;
+const BTN_W = UI.button.w;
 /** 四键横排中心:重掷 / 升级 / 锦囊(蓝,被动背包) / 出征(黄,离场) */
 const BTN_CX = [95, 245, 395, 545];
 const HERO_X = 6;
@@ -638,9 +639,9 @@ export class ShopScene extends Phaser.Scene {
       const id = this.cards[i];
       const hov = this.hoverCard === i && !!id;
       const lockOn = !!this.run.lockedCards[i];
-      g.fillStyle(hov ? 0x232323 : 0x1c1c1c, 1);
+      g.fillStyle(hov ? UI.color.cardBgHover : UI.color.cardBg, 1);
       g.lineStyle(1, lockOn ? C.yellow(0) : hov ? C.fg(0) : C.fgAlt(0), lockOn ? 0.8 : hov ? 0.9 : 0.4);
-      g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, 5);
+      g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, UI.card.radius);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
       // 圆内字棋子由 cardTokens 子对象渲染(HeroToken),此处只画卡片框与职业标签
@@ -650,9 +651,9 @@ export class ShopScene extends Phaser.Scene {
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
         g.fillStyle(0x2a2a2a, 1);
-        g.fillRect(chipX, COL_Y + 56, widths[k], 13);
+        g.fillRect(chipX, COL_Y + 56, widths[k], UI.chip.boxH);
         g.lineStyle(1, C.fgAlt(0), 0.4);
-        g.strokeRect(chipX, COL_Y + 56, widths[k], 13);
+        g.strokeRect(chipX, COL_Y + 56, widths[k], UI.chip.boxH);
         chipX += widths[k] + 5;
       });
       const owned = this.run.party.find((m) => m.id === id);
@@ -680,10 +681,10 @@ export class ShopScene extends Phaser.Scene {
     const colors = [hex(C.fg(0)), hex(C.fg(0)), hex(C.blue(0)), hex(C.yellow(0))];
     BTN_CX.forEach((cx, i) => {
       const hov = this.hoverBtn === i;
-      g.fillStyle(hov ? 0x303030 : 0x222222, 1);
+      g.fillStyle(hov ? 0x303030 : UI.color.panelBg, 1);
       const border = i === 2 ? C.blue(0) : i === 3 ? C.yellow(0) : C.fgAlt(0);
       g.lineStyle(i === 3 ? 2 : 1, border, hov ? 1 : i === 3 ? 0.9 : 0.55);
-      g.strokeRoundedRect(cx - BTN_W / 2, BTN_Y, BTN_W, BTN_H, 4);
+      g.strokeRoundedRect(cx - BTN_W / 2, BTN_Y, BTN_W, BTN_H, UI.button.radius);
     });
     this.drawTop();
     BTN_CX.forEach((cx, i) => {

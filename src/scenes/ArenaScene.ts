@@ -49,12 +49,13 @@ import { FxLayer } from "../game/fx";
 import { GamepadNav } from "../game/gamepad";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { HeroToken } from "../game/token";
+import { UI, drawPanel } from "../game/ui";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 26; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
+const FOLLOW_SPACING = UI.spacing.follow; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
@@ -395,8 +396,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     // 左上信息面板(竖排):羁绊 chips + 武将行(色块 + 名字 + 星级 + 血条)共用一块底板
     this.panelGfx.clear();
-    this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 30, 96, 12 + 6 + this.units.length * 22 + 8);
+    drawPanel(this.panelGfx, 0, 30, 96, 12 + UI.panel.pad + this.units.length * UI.row.height + 8);
     this.drawSynergyChips();
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
@@ -1710,7 +1710,7 @@ export class ArenaScene extends Phaser.Scene {
     const g = this.pauseGfx;
     g.clear();
     if (!this.paused) return;
-    g.fillStyle(0x1a1a1a, 0.85);
+    g.fillStyle(UI.color.modalBg, UI.panel.alphaModal);
     g.fillRect(0, 0, VIEW.W, VIEW.H);
     g.lineStyle(1, C.fgAlt(0), 0.5);
     g.strokeRect(160, 105, 320, 160);
@@ -1982,7 +1982,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private drawPassiveOverlay(): void {
     this.choiceGfx.clear();
-    this.choiceGfx.fillStyle(0x1a1a1a, 0.82);
+    this.choiceGfx.fillStyle(UI.color.modalBg, UI.panel.alphaModal);
     this.choiceGfx.fillRect(0, 0, VIEW.W, VIEW.H);
     const hot = this.hoverChoice;
     this.choices.forEach((p, i) => {
@@ -2035,7 +2035,7 @@ export class ArenaScene extends Phaser.Scene {
     platform.saveProgress({ bestWave: best, achievements: prev?.achievements });
     platform.clearRun();
     const g = this.add.graphics().setDepth(20);
-    g.fillStyle(0x1a1a1a, 0.78);
+    g.fillStyle(UI.color.modalBg, UI.panel.alphaModal);
     g.fillRect(0, 0, VIEW.W, VIEW.H);
     makeText(this, 320, 145, "全 灭", { color: hex(C.fg(0)) })
       .setOrigin(0.5)
