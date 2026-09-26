@@ -2,6 +2,8 @@ import type { RunState } from "../core/economy";
 
 export interface ProgressData {
   bestWave: number;
+  /** 已解锁成就 id 集(本地记录;Steam 上线后 activate 幂等对账) */
+  achievements?: string[];
 }
 
 /** 玩家设置:主菜单可改,即时生效并持久化 */

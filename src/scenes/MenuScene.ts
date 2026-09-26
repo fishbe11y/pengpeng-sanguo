@@ -9,6 +9,7 @@ import { loadSettingsInto, saveSettings, settings } from "../core/settings";
 import { Unit } from "../game/Unit";
 import { BGM_TRACK_NAMES, applyVolumes, setBgmTrack, sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
+import { GamepadNav } from "../game/gamepad";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
@@ -36,6 +37,10 @@ export class MenuScene extends Phaser.Scene {
   private menuTexts: Phaser.GameObjects.Text[] = [];
   private settingsTexts: Phaser.GameObjects.Text[] = [];
   private settingsImgs: Phaser.GameObjects.Image[] = [];
+  /** 手柄边沿导航 */
+  private gp = new GamepadNav();
+  /** 设置面板手柄焦点行 0..5(0/1 滑条 2/3 开关 4 曲目 5 返回;-1 未用) */
+  private gpCursor = -1;
 
   // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
   private preview: Unit[] = [];
@@ -74,7 +79,9 @@ export class MenuScene extends Phaser.Scene {
     this.rebuildMenuUi();
 
     // 底部操作提示
-    makeText(this, 240, 262, "↑↓ 选择 · Enter 确认 · 鼠标点击", { color: hex(C.fgAlt(0)) })
+    makeText(this, 240, 262, "↑↓/十字键 选择 · Enter/A 确认 · 鼠标点击", {
+      color: hex(C.fgAlt(0)),
+    })
       .setOrigin(0.5)
       .setDepth(5)
       .setAlpha(0.55);
@@ -145,7 +152,29 @@ export class MenuScene extends Phaser.Scene {
   private toggleSettings(): void {
     sfx("ui");
     this.showSettings = !this.showSettings;
+    this.gpCursor = -1;
     this.rebuildMenuUi();
+  }
+
+  /** 设置行激活(手柄 A 或点击);行 0/1 是滑条,交给左右调,不在本方法 */
+  private activateSettingsRow(row: number): void {
+    if (row === 2 || row === 3) {
+      const key = row === 2 ? "screenShake" : "damageNumbers";
+      settings[key] = !settings[key];
+      saveSettings();
+      applyVolumes();
+      this.rebuildMenuUi();
+    } else if (row === 4) {
+      settings.bgmTrack = (settings.bgmTrack + 1) % BGM_TRACK_NAMES.length;
+      saveSettings();
+      setBgmTrack();
+      this.rebuildMenuUi();
+    } else if (row === 5) {
+      this.toggleSettings();
+    } else {
+      return;
+    }
+    sfx("ui");
   }
 
   /** 设置面板交互:两条音量滑条 + 两个开关;ESC/返回关闭 */
@@ -166,33 +195,26 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
     }
-    // 开关行
-    for (const [row, key] of [
-      [2, "screenShake"],
-      [3, "damageNumbers"],
-    ] as const) {
-      const sy = top + row * 26;
-      if (y >= sy - 8 && y <= sy + 10) {
-        settings[key] = !settings[key];
-        saveSettings();
-        applyVolumes();
-        this.rebuildMenuUi();
-        return;
-      }
+    // 开关行(与手柄 A 共用动作)
+    const toggleRow =
+      y >= top + 2 * 26 - 8 && y <= top + 2 * 26 + 10
+        ? 2
+        : y >= top + 3 * 26 - 8 && y <= top + 3 * 26 + 10
+          ? 3
+          : -1;
+    if (toggleRow >= 0) {
+      this.activateSettingsRow(toggleRow);
+      return;
     }
     // 曲目行:点击循环切换内置曲目
     const trackY = top + 4 * 26;
     if (y >= trackY - 8 && y <= trackY + 10) {
-      settings.bgmTrack = (settings.bgmTrack + 1) % BGM_TRACK_NAMES.length;
-      saveSettings();
-      setBgmTrack();
-      sfx("ui");
-      this.rebuildMenuUi();
+      this.activateSettingsRow(4);
       return;
     }
     const backY = top + 5 * 26 + 6;
     if (y >= backY && y < backY + 20) {
-      this.toggleSettings();
+      this.activateSettingsRow(5);
     }
   }
 
@@ -248,8 +270,11 @@ export class MenuScene extends Phaser.Scene {
               .setDepth(6),
           );
         }
+        const focused = i === this.gpCursor;
         this.settingsTexts.push(
-          makeText(this, SETTINGS.x + 16, y, row.label, { color: hex(C.fg(0)) }).setDepth(6),
+          makeText(this, SETTINGS.x + 16, y, row.label, {
+            color: hex(focused ? C.yellow(0) : C.fg(0)),
+          }).setDepth(6),
         );
         this.settingsTexts.push(
           makeText(this, SETTINGS.sliderX + SETTINGS.sliderW + 8, y, row.value(), {
@@ -258,7 +283,9 @@ export class MenuScene extends Phaser.Scene {
         );
       });
       this.settingsTexts.push(
-        makeText(this, 240, top + 4 * 26 + 6, "返 回", { color: hex(C.fgAlt(0)) })
+        makeText(this, 240, top + 5 * 26 + 6, "返 回", {
+          color: hex(this.gpCursor === 5 ? C.yellow(0) : C.fgAlt(0)),
+        })
           .setOrigin(0.5, 0)
           .setDepth(6),
       );
@@ -301,6 +328,8 @@ export class MenuScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
     this.updatePreview(dt);
+    // 手柄:十字键/左摇杆移动焦点,A 确认,B 返回(与键盘/鼠标共用 hover 与动作)
+    const pad = this.input.gamepad?.getPad(0) ?? null;
     if (!this.showSettings) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.UP) || Phaser.Input.Keyboard.JustDown(this.keys.W)) {
         this.hover = (this.hover - 1 + this.items.length) % this.items.length;
@@ -316,8 +345,37 @@ export class MenuScene extends Phaser.Scene {
       ) {
         this.activate(this.hover);
       }
+      const v = this.gp.vertical(pad);
+      if (v !== 0) {
+        this.hover = (this.hover + v + this.items.length) % this.items.length;
+        this.gpCursor = -1;
+        this.rebuildMenuUi();
+      }
+      if (this.gp.pressed(pad, 0)) this.activate(this.hover);
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.ESC)) {
       this.toggleSettings();
+    } else {
+      const rows = 6; // 音效/音乐/震屏/伤害数字/曲目/返回
+      const v = this.gp.vertical(pad);
+      if (v !== 0) {
+        this.gpCursor = this.gpCursor < 0 ? 0 : (this.gpCursor + v + rows) % rows;
+        this.rebuildMenuUi();
+      }
+      if (this.gp.pressed(pad, 1)) {
+        this.toggleSettings();
+        return;
+      }
+      const h = this.gp.horizontal(pad);
+      if (h !== 0 && (this.gpCursor === 0 || this.gpCursor === 1)) {
+        const key = this.gpCursor === 0 ? "sfxVolume" : "bgmVolume";
+        settings[key] = Math.min(1, Math.max(0, settings[key] + h * 0.1));
+        saveSettings();
+        applyVolumes();
+        this.rebuildMenuUi();
+      }
+      if (this.gp.pressed(pad, 0)) {
+        this.activateSettingsRow(this.gpCursor < 0 ? 0 : this.gpCursor);
+      }
     }
   }
 

@@ -27,6 +27,7 @@ import {
   roundTimeFor,
   statScale,
 } from "../content/sanguo/tables";
+import { recordAchievementUnlocked } from "../core/achievements";
 import { SpatialHash, ballImpact, circleOverlap, impactEnemy, knock, stepKnock } from "../core/collision";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
@@ -54,11 +55,12 @@ import { sfx } from "../game/audio";
 import { HERO_PERIODICS, RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
 import { FxLayer } from "../game/fx";
+import { GamepadNav } from "../game/gamepad";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
-import { ACH } from "../platform/achievements";
+import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
 const FIXED = 1 / 60;
 const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
@@ -114,6 +116,10 @@ export class ArenaScene extends Phaser.Scene {
   private hitStop = 0;
   private slowAmount = 1;
   private slowT = 0;
+  /** 顶部成就 toast 并发数(错位堆叠用) */
+  private achToasts = 0;
+  /** 手柄 Start 键边沿(暂停开关) */
+  private pauseNav = new GamepadNav();
   private wallCd = 0;
   private regenT = 0;
   private deaths = 0;
@@ -169,6 +175,7 @@ export class ArenaScene extends Phaser.Scene {
     this.blasts = [];
     this.dots = [];
     this.decoy = null;
+    this.achToasts = 0;
     this.spawnQueue = [];
     this.path.clear();
     this.betweenTimer = 2.2;
@@ -337,12 +344,15 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    // 暂停开关:选牌/结算/全灭时不允许
+    // 暂停开关:选牌/结算/全灭时不允许(键盘 ESC/P 或手柄 Start)
+    const pausePad = this.input.gamepad?.getPad(0) ?? null;
     if (
       !this.choosing &&
       !this.gameOver &&
       !this.clearing &&
-      (Phaser.Input.Keyboard.JustDown(this.keys.ESC) || Phaser.Input.Keyboard.JustDown(this.keys.P))
+      (Phaser.Input.Keyboard.JustDown(this.keys.ESC) ||
+        Phaser.Input.Keyboard.JustDown(this.keys.P) ||
+        this.pauseNav.pressed(pausePad, 9))
     ) {
       this.togglePause();
     }
@@ -1369,7 +1379,7 @@ export class ArenaScene extends Phaser.Scene {
         this.cameras.main.flash(180, 250, 245, 220);
         this.popup("渠帅授首", hex(C.red(0)), 110, 3);
         this.slowMo(0.35, 0.9);
-        platform.unlockAchievement(ACH.SLAY_BOSS);
+        this.unlockAch(ACH.SLAY_BOSS);
       }
       // 精英死亡留场效果:自爆弹幕环 / 巢母分裂
       if (e.variant === "bomber") {
@@ -1690,7 +1700,7 @@ export class ArenaScene extends Phaser.Scene {
       );
     }
     this.pauseTexts.push(
-      makeText(this, 240, 190, "继 续 [ESC]", { color: hex(C.yellow(0)) })
+      makeText(this, 240, 190, "继 续 [ESC/Start]", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
@@ -1796,6 +1806,34 @@ export class ArenaScene extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 0, delay: 1100, duration: 400, onComplete: () => t.destroy() });
   }
 
+  /** 成就:本地记录去重 → 首次解锁播 toast;Steam 侧每次都转发(activate 幂等,跨环境对账) */
+  private unlockAch(id: AchievementId): void {
+    const fresh = recordAchievementUnlocked(id);
+    platform.unlockAchievement(id);
+    if (fresh) this.achToast(id);
+  }
+
+  /** 成就解锁 toast:顶部居中淡入淡出,同帧多枚错位堆叠 */
+  private achToast(id: AchievementId): void {
+    const y = 10 + this.achToasts * 14;
+    this.achToasts++;
+    const t = makeText(this, 240, y, `成就解锁 · ${ACH_DEFS[id].name}`, { color: hex(C.yellow(0)) })
+      .setOrigin(0.5)
+      .setDepth(31)
+      .setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, y: y + 3, duration: 250, ease: "Quad.Out" });
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: 2200,
+      duration: 400,
+      onComplete: () => {
+        t.destroy();
+        this.achToasts--;
+      },
+    });
+  }
+
   /** 过关结算:三段错峰弹字(克复 → 金币 → 商店经验),之后接被动/转场 */
   private levelClear(): void {
     this.clearing = true;
@@ -1809,8 +1847,8 @@ export class ArenaScene extends Phaser.Scene {
     this.updateHud();
     sfx("coin");
     this.popup(`第 ${this.run.level} 关 克复`, hex(C.yellow(0)), 112, 2);
-    platform.unlockAchievement(ACH.FIRST_CLEAR);
-    if (this.run.level >= 10) platform.unlockAchievement(ACH.REACH_10);
+    this.unlockAch(ACH.FIRST_CLEAR);
+    if (this.run.level >= 10) this.unlockAch(ACH.REACH_10);
     this.time.delayedCall(650, () => {
       sfx("coin");
       this.popup(`金币 +${income}${interest > 0 ? ` · 利息 +${interest}` : ""}`, hex(C.yellow(0)), 146, 1);
@@ -1837,7 +1875,7 @@ export class ArenaScene extends Phaser.Scene {
       this.run.ngPlus += 1;
       this.run.level = 1;
       const ng = this.run.ngPlus;
-      platform.unlockAchievement(ACH.CLEAR_GAME);
+      this.unlockAch(ACH.CLEAR_GAME);
       const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setScale(3)
@@ -1996,8 +2034,10 @@ export class ArenaScene extends Phaser.Scene {
 
   private endGame(): void {
     this.gameOver = true;
-    const best = Math.max(platform.loadProgress()?.bestWave ?? 0, this.run.level);
-    platform.saveProgress({ bestWave: best });
+    // 全灭也保留成就记录(saveProgress 是整写,漏字段会丢成就)
+    const prev = platform.loadProgress();
+    const best = Math.max(prev?.bestWave ?? 0, this.run.level);
+    platform.saveProgress({ bestWave: best, achievements: prev?.achievements });
     platform.clearRun();
     const g = this.add.graphics().setDepth(20);
     g.fillStyle(0x1a1a1a, 0.78);

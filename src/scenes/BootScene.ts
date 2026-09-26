@@ -20,7 +20,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     // 用实际会用到的字形触发字体加载;加载完进主菜单(继续/新开在那里决定)
     const sample =
-      "碰碰三国RX武将黄巾兵头目渠帅金币波全灭关平华佗张飞赵云黄忠马超诸葛亮刘备阵亡接管蛇首按重开移动历史最远出征重掷升级商店已购入通关设置新的征程继续音乐音效震屏伤害数字开返回0123456789+WASD/·×";
+      "碰碰三国RX武将黄巾兵头目渠帅金币波全灭关平华佗张飞赵云黄忠马超诸葛亮刘备阵亡接管蛇首按重开移动历史最远出征重掷升级商店已购入通关设置新的征程继续音乐音效震屏伤害数字开返回暂停成就解锁首战告捷十连直捣龙十字键柄手0123456789+WASD/·×";
     document.fonts
       .load(`${FONT_SIZE}px "${FONT_FAMILY}"`, sample)
       .then(() => document.fonts.ready)

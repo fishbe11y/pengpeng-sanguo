@@ -24,6 +24,7 @@ import type { CharacterId } from "../core/types";
 import { Unit } from "../game/Unit";
 import { sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
+import { GamepadNav } from "../game/gamepad";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
@@ -70,6 +71,9 @@ export class ShopScene extends Phaser.Scene {
   /** 窗口打开时的全屏输入拦截层 */
   private winBlocker!: Phaser.GameObjects.Zone;
   private hoverCard = -1;
+  /** 手柄边沿导航(商店卡选择与四键动作) */
+  private gp = new GamepadNav();
+  private gpHint?: Phaser.GameObjects.Text;
   private hoverBtn = -1;
   private hoverRow = -1;
   private hoverItem = -1;
@@ -224,6 +228,11 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setDepth(10)
       .setAlpha(0.55);
+    // 手柄接入时显示的第二行提示(无手柄为空串)
+    this.gpHint = makeText(this, 240, 254, "", { color: hex(C.fgAlt(0)) })
+      .setOrigin(0.5, 0.5)
+      .setDepth(10)
+      .setAlpha(0.45);
 
     // 锁定恢复(自走棋语义):锁定槽保留原卡跨轮次,未锁槽重抽
     if (this.run.lockedCards?.some((c) => c)) {
@@ -282,6 +291,21 @@ export class ShopScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.C)) this.setItemWin(!this.itemWin);
       if (Phaser.Input.Keyboard.JustDown(this.keys.L) && this.hoverCard >= 0) this.toggleLock(this.hoverCard);
       if (Phaser.Input.Keyboard.JustDown(this.keys.ENTER)) this.clickBtn(3);
+    }
+    // 手柄:十字键/左摇杆选卡,A 买 · X 重掷 · Y 锁定 · B 升级 · Select 锦囊 · Start 出征
+    const pad = this.input.gamepad?.getPad(0) ?? null;
+    const h = this.gp.horizontal(pad);
+    if (h !== 0) {
+      this.hoverCard = this.hoverCard < 0 ? (h > 0 ? 0 : 2) : Math.min(2, Math.max(0, this.hoverCard + h));
+    }
+    if (this.gp.pressed(pad, 0) && this.hoverCard >= 0) this.buyCard(this.hoverCard);
+    if (this.gp.pressed(pad, 2)) this.clickBtn(0);
+    if (this.gp.pressed(pad, 1)) this.clickBtn(1);
+    if (this.gp.pressed(pad, 3) && this.hoverCard >= 0) this.toggleLock(this.hoverCard);
+    if (this.gp.pressed(pad, 8)) this.setItemWin(!this.itemWin);
+    if (this.gp.pressed(pad, 9)) this.clickBtn(3);
+    if (this.gpHint) {
+      this.gpHint.setText(pad ? "手柄:A 买 · X 重掷 · Y 锁定 · B 升级 · Select 锦囊 · Start 出征" : "");
     }
     this.updatePreview(dt);
     this.drawCards();

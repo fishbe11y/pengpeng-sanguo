@@ -14,7 +14,9 @@
     L25 终局 boss、撞墙道具族、25 关/NG+ 循环、4 选 1 商店经济(经济数值原版对齐)
   - 核心战斗 v2.2:连续蓄力交换(虚拟 ratio ≥1 免伤吞噬,<1 按缺口比例受击)+ 击退质量项
     (力度÷体型半径)+ 每次碰撞轮换蛇头 + 台球擦杆(带蓄力撞墙自伤轮换)+ boss 呼吸碰撞盒
-  - 测试 66 全绿(`npx vitest run`);typecheck 干净
+  - Steam 上架推进中(T5):平台层收口 + Electron 壳已冒烟;成就本地系统(去重记录 + 解锁 toast)
+    完成;菜单/商店/暂停手柄导航完成(input.gamepad 已开,实机手柄验证待做)
+  - 测试 80 全绿(`npx vitest run`);typecheck 干净
 - **总账文档**:`docs/ROADMAP.md`(差距清单、设计决策记录、技术债、踩坑记录,都很全)
 
 ## 2. 工作方式与铁律(新会话必读)
@@ -76,12 +78,14 @@
 > 2. ~~Electron 壳~~ ✅ `electron/main.cjs`+`preload.cjs`(纯 .cjs,规避 type:module 打包坑);
 >    `npm run electron:start|pack|dist`;`--smoke` 自检模式;steamworks init 只在设 `STEAM_APPID` 时
 >    (开发期 `STEAM_APPID=480` 连 Steam 测试应用,不设则纯本地文件存档)
-> 3. **用户侧外部依赖(当前阻塞项)**:Steamworks partner 账号 + 建 App(真实 appid)→ 成就后台建表
+> 3. ~~成就本地化~~ ✅ 解锁记录去重存 ProgressData.achievements、解锁 toast(ACH_DEFS 文案)、
+>    ArenaScene.unlockAch 统一入口(本地 fresh 播演出,Steam 侧每次转发幂等对账);剩 Steam 后台建表 + 联调
+> 4. **用户侧外部依赖(当前阻塞项)**:Steamworks partner 账号 + 建 App(真实 appid)→ 成就后台建表
 >    (按 achievements.ts)→ 设 STEAM_APPID 联调云存档/成就/Rich Presence 真机验证
-> 4. steamcmd 上传脚本 + GitHub Actions(要 appid 与 secrets)
-> 5. 菜单/商店手柄导航(原 T5.5,未动)
-> 6. 商店页素材:最小美术包(胶囊图/头像)是硬门槛,美术资产目前为零
-> 7. Steam Deck 验证(1280×800、性能、10px 字体可读性)
+> 5. steamcmd 上传脚本 + GitHub Actions(要 appid 与 secrets)
+> 6. ~~菜单/商店手柄导航~~ ✅(2026-09-26;input.gamepad 已开 + GamepadNav 边沿检测;真手柄实测待做)
+> 7. 商店页素材:最小美术包(胶囊图/头像)是硬门槛,美术资产目前为零
+> 8. Steam Deck 验证(1280×800、性能、10px 字体可读性)
 
 ### T6 — 可选增强(已定位为**上架后免费更新计划**,不阻塞上架)
 - 锦囊 50→84(原版余量还有 34 个;模板齐全,纯内容搬运,计划见 docs/plan-t6.md)

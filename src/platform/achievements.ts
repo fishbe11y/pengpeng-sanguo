@@ -11,3 +11,11 @@ export const ACH = {
 } as const;
 
 export type AchievementId = (typeof ACH)[keyof typeof ACH];
+
+/** 展示用文案:解锁 toast 与将来的成就页共用;Steam 后台描述按此填写 */
+export const ACH_DEFS: Record<AchievementId, { name: string; desc: string }> = {
+  first_clear: { name: "首战告捷", desc: "首次克复任意关卡" },
+  reach_10: { name: "十关连捷", desc: "单周目克复第 10 关" },
+  slay_boss: { name: "渠帅授首", desc: "斩杀黄巾渠帅" },
+  clear_game: { name: "直捣黄龙", desc: "通关 25 关,进入 NG+" },
+};

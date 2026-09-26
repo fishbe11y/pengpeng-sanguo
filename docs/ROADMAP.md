@@ -77,7 +77,12 @@
 4. ~~**撞墙道具系**~~ ✅ 已完成(②,heavy_impact/tremor/fracture + 豪猪术/动力炸弹)
 
 **系统层(小而值得):**
-5. 战斗内暂停菜单(原版 ESC:继续 / 回主菜单);手柄在菜单/商店的导航
+5. ~~战斗内暂停菜单;手柄在菜单/商店的导航~~ ✅ 已完成(2026-09-26。
+   暂停浮层 ESC/P/Start:继续/震屏/伤害数字快捷开关/回主菜单(此前已有,本轮补 Start 键边沿);
+   手柄:main.ts 补开 `input.gamepad`(此前战斗内摇杆代码因配置缺失实际拿不到输入,一并修复),
+   GamepadNav 边沿检测(十字键/左摇杆同源),菜单顶部项 + 设置面板 6 行焦点导航(滑条左右调,
+   A 确认 B 返回),商店十字键选卡 + A 买/X 重掷/Y 锁定/B 升级/Select 锦囊/Start 出征(接入时显示提示行);
+   顺带修复设置面板"返回"按钮绘制位与点击热区错位(796f5ec 加曲目行时引入))
 6. ~~商店卡锁定~~ ✅ 已完成(原版 locked_state:免费锁整排 3 张,跨轮次保留——攒钱买高价卡的窗口;重掷不保留、照常全换,锁定标记仍在 → 新卡成为新锁定对象。RunState 加 shopLocked/lockedCards,商店 L 键/按钮切换,回商店走 create 恢复分支)
 7. ~~敌方弹幕误伤敌人 50%~~ ✅ 已完成(原版 enemies.lua:1097 `source=='shooter'` 限定:
    仅射手精英的弹幕命中其他敌人造成 50% 伤害并消失,静默无击退;boss 弹幕/精英死亡环不误伤。
@@ -115,7 +120,9 @@
     并退出(已验证全 true;userData 文件、Local Storage 均按预期落盘)
 - [x] 成就 + Rich Presence 渲染侧接线(2026-09-26):`platform/achievements.ts` 定 id 表
   (first_clear/reach_10/slay_boss/clear_game,上架建表以该文件为准),接线到克复/杀渠帅/通关;
-  Rich Presence 在三场景 create 上报;Steam 后台建表 + 真机验证待办
+  Rich Presence 在三场景 create 上报;**本地成就系统完成(2026-09-26)**:解锁记录进 ProgressData
+  (本地去重,重复不重播演出),解锁 toast 顶部弹出,全灭保存保留成就字段;Steam 后台建表 +
+  真机验证待办
 - [ ] 构建流水线:electron-builder 配置就绪(win nsis/mac dmg/linux AppImage,asarUnpack
   steamworks.js);steamcmd 上传脚本 + GitHub Actions 待 Steam partner 账号
 - [ ] 商店页素材(截图/GIF/描述)、Steam Deck 验证

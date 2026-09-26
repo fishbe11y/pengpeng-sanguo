@@ -36,6 +36,10 @@ const game = new Phaser.Game({
   backgroundColor: "#262626",
   pixelArt: true,
   roundPixels: true,
+  input: {
+    // 手柄:菜单/商店导航与战斗内摇杆都依赖此项(不开 this.input.gamepad 为 undefined)
+    gamepad: true,
+  },
   scale: {
     mode: Phaser.Scale.NONE,
     autoCenter: Phaser.Scale.NO_CENTER,
