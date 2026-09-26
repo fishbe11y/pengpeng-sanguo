@@ -72,6 +72,9 @@ interface PendingSpawn {
   y: number;
 }
 
+/** 军师锦囊 4 选 1:卡片几何。绘制/悬停/点击三处共用,判定必须等于画面(480 时代曾错位) */
+const CHOICE = { cx0: 95, gap: 150, w: 120, h: 92, y: 145 } as const;
+
 /** 战斗场景,对应 SNKRX 的 arena.lua:关卡制(清空 max_waves 波过关进商店) */
 export class ArenaScene extends Phaser.Scene {
   private run!: RunState;
@@ -276,7 +279,10 @@ export class ArenaScene extends Phaser.Scene {
       }
       if (!this.choosing || !p.leftButtonDown()) return;
       this.choices.forEach((_, i) => {
-        if (Math.abs(p.x - (75 + i * 110)) < 50 && p.y > 100 && p.y < 174) this.pickPassive(i);
+        const cx = CHOICE.cx0 + i * CHOICE.gap;
+        if (Math.abs(p.x - cx) < CHOICE.w / 2 && p.y > CHOICE.y && p.y < CHOICE.y + CHOICE.h) {
+          this.pickPassive(i);
+        }
       });
     });
     const kb = this.input.keyboard;
@@ -388,7 +394,10 @@ export class ArenaScene extends Phaser.Scene {
       const p = this.input.activePointer;
       this.hoverChoice = -1;
       this.choices.forEach((_, i) => {
-        if (Math.abs(p.x - (75 + i * 110)) < 50 && p.y > 100 && p.y < 174) this.hoverChoice = i;
+        const cx = CHOICE.cx0 + i * CHOICE.gap;
+        if (Math.abs(p.x - cx) < CHOICE.w / 2 && p.y > CHOICE.y && p.y < CHOICE.y + CHOICE.h) {
+          this.hoverChoice = i;
+        }
       });
       const kb = this.keys;
       if (kb) {
@@ -2009,11 +2018,11 @@ export class ArenaScene extends Phaser.Scene {
     this.choiceGfx.fillRect(0, 0, VIEW.W, VIEW.H);
     const hot = this.hoverChoice;
     this.choices.forEach((p, i) => {
-      const cx = 95 + i * 150;
+      const cx = CHOICE.cx0 + i * CHOICE.gap;
       const hov = hot === i;
       this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
       this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
-      this.choiceGfx.strokeRoundedRect(cx - 60, 145, 120, 92, 5);
+      this.choiceGfx.strokeRoundedRect(cx - CHOICE.w / 2, CHOICE.y, CHOICE.w, CHOICE.h, 5);
     });
   }
 
