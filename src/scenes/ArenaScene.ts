@@ -403,7 +403,7 @@ export class ArenaScene extends Phaser.Scene {
     this.panelGfx.clear();
     this.drawSynergyChips();
     this.panelGfx.fillStyle(0x1a1a1a, 0.55);
-    this.panelGfx.fillRect(0, 30, 68, this.units.length * 17 + 6);
+    this.panelGfx.fillRect(0, 30, 80, this.units.length * 17 + 6);
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
       for (const t of this.panelTexts) t.destroy();
@@ -417,12 +417,12 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 0; i < this.units.length; i++) {
       const u = this.units[i];
       const y = 42 + i * 17;
-      drawPortrait(this.panelGfx, u.def, 7, y + 8, 12, u.isLeader);
-      this.panelTexts[i].setPosition(14, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
+      drawPortrait(this.panelGfx, u.def, 8, y + 8, 12, u.isLeader);
+      this.panelTexts[i].setPosition(18, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
       this.panelGfx.fillStyle(C.black(2), 1);
-      this.panelGfx.fillRect(14, y + 14, 48, 1);
+      this.panelGfx.fillRect(18, y + 14, 56, 1);
       this.panelGfx.fillStyle(C.green(2), 1);
-      this.panelGfx.fillRect(14, y + 14, 48 * Math.max(0, u.hp / u.maxHp), 1);
+      this.panelGfx.fillRect(18, y + 14, 56 * Math.max(0, u.hp / u.maxHp), 1);
       // 蛇头行显示虚影蓄力条(当前/上限)
       if (u.isLeader) {
         const cap = phantomCap(u.stats.range);
@@ -432,7 +432,7 @@ export class ArenaScene extends Phaser.Scene {
           1,
         );
         this.panelGfx.fillStyle(C.yellow(0), 0.9);
-        this.panelGfx.fillRect(14, y + 16, 48 * ratio, 1);
+        this.panelGfx.fillRect(18, y + 16, 56 * ratio, 1);
       }
     }
     this.drawPhantom();
@@ -1700,9 +1700,9 @@ export class ArenaScene extends Phaser.Scene {
       },
     ];
     for (const row of rows) {
-      this.pauseTexts.push(makeText(this, 210, row.y, row.label, { color: hex(C.fg(0)) }).setDepth(31));
+      this.pauseTexts.push(makeText(this, 190, row.y, row.label, { color: hex(C.fg(0)) }).setDepth(31));
       this.pauseTexts.push(
-        makeText(this, 430, row.y, row.value, { color: hex(row.color) })
+        makeText(this, 450, row.y, row.value, { color: hex(row.color) })
           .setOrigin(1, 0)
           .setDepth(31),
       );
@@ -1726,30 +1726,30 @@ export class ArenaScene extends Phaser.Scene {
     g.fillStyle(0x1a1a1a, 0.85);
     g.fillRect(0, 0, VIEW.W, VIEW.H);
     g.lineStyle(1, C.fgAlt(0), 0.5);
-    g.strokeRect(190, 105, 260, 150);
+    g.strokeRect(160, 105, 320, 160);
     // 两个快捷开关的可点区域下划线
     g.lineStyle(1, C.fgAlt(0), 0.3);
-    g.lineBetween(210, 197, 430, 197);
-    g.lineBetween(210, 217, 430, 217);
+    g.lineBetween(180, 197, 460, 197);
+    g.lineBetween(180, 217, 460, 217);
   }
 
   private handlePauseClick(x: number, y: number): void {
-    const inPanel = x >= 190 && x <= 450;
-    if (inPanel && y >= 179 && y <= 197) {
+    const inPanel = x >= 160 && x <= 480;
+    if (inPanel && y >= 179 && y <= 201) {
       settings.screenShake = !settings.screenShake;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (inPanel && y >= 199 && y <= 217) {
+    if (inPanel && y >= 205 && y <= 227) {
       settings.damageNumbers = !settings.damageNumbers;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (x >= 220 && x <= 420 && y >= 247 && y <= 271) {
+    if (x >= 200 && x <= 440 && y >= 250 && y <= 274) {
       this.paused = false;
       this.pauseGfx.clear();
       for (const t of this.pauseTexts) t.destroy();
@@ -1925,7 +1925,7 @@ export class ArenaScene extends Phaser.Scene {
       .setDepth(31);
     this.choiceTexts.push(title);
     this.choices.forEach((p, i) => {
-      const cx = 125 + i * 130;
+      const cx = 95 + i * 150;
       this.choiceTexts.push(
         makeText(this, cx, 165, p.name, { color: hex(C.green(0)) })
           .setOrigin(0.5)
@@ -1937,7 +1937,7 @@ export class ArenaScene extends Phaser.Scene {
           .setOrigin(0.5)
           .setDepth(31),
       );
-      wrapText(this.choiceTexts[this.choiceTexts.length - 1], 92);
+      wrapText(this.choiceTexts[this.choiceTexts.length - 1], 108);
       this.choiceTexts.push(
         makeText(this, cx, 213, String(i + 1), { color: hex(C.fgAlt(0)) })
           .setOrigin(0.5)
@@ -1999,11 +1999,11 @@ export class ArenaScene extends Phaser.Scene {
     this.choiceGfx.fillRect(0, 0, VIEW.W, VIEW.H);
     const hot = this.hoverChoice;
     this.choices.forEach((p, i) => {
-      const cx = 125 + i * 130;
+      const cx = 95 + i * 150;
       const hov = hot === i;
       this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
       this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
-      this.choiceGfx.strokeRoundedRect(cx - 50, 145, 100, 78, 5);
+      this.choiceGfx.strokeRoundedRect(cx - 60, 145, 120, 84, 5);
     });
   }
 

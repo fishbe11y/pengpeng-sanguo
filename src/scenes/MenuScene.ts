@@ -24,8 +24,8 @@ const SETTING_ICON: Record<string, string> = {
 };
 
 // 排版:标题区 22..84;菜单面板 92..186(居中 180 宽);底部留操作提示与记录
-const MENU = { x: 230, y: 137, w: 180, itemH: 28 };
-const SETTINGS = { x: 190, y: 129, w: 260, h: 172, sliderX: 270, sliderW: 120 };
+const MENU = { x: 210, y: 137, w: 220, itemH: 34 };
+const SETTINGS = { x: 160, y: 125, w: 320, h: 190, sliderX: 240, sliderW: 160 };
 
 /** 主菜单:标题 + 继续/新开/设置;设置含音量滑条与震屏/伤害数字开关 */
 export class MenuScene extends Phaser.Scene {
@@ -186,7 +186,7 @@ export class MenuScene extends Phaser.Scene {
       [0, "sfxVolume"],
       [1, "bgmVolume"],
     ] as const) {
-      const sy = top + row * 26;
+      const sy = top + row * 30;
       if (y >= sy - 7 && y <= sy + 9) {
         settings[key] = Math.min(1, Math.max(0, (x - SETTINGS.sliderX) / SETTINGS.sliderW));
         saveSettings();
@@ -197,9 +197,9 @@ export class MenuScene extends Phaser.Scene {
     }
     // 开关行(与手柄 A 共用动作)
     const toggleRow =
-      y >= top + 2 * 26 - 8 && y <= top + 2 * 26 + 10
+      y >= top + 2 * 30 - 8 && y <= top + 2 * 30 + 10
         ? 2
-        : y >= top + 3 * 26 - 8 && y <= top + 3 * 26 + 10
+        : y >= top + 3 * 30 - 8 && y <= top + 3 * 30 + 10
           ? 3
           : -1;
     if (toggleRow >= 0) {
@@ -207,12 +207,12 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     // 曲目行:点击循环切换内置曲目
-    const trackY = top + 4 * 26;
+    const trackY = top + 4 * 30;
     if (y >= trackY - 8 && y <= trackY + 10) {
       this.activateSettingsRow(4);
       return;
     }
-    const backY = top + 5 * 26 + 6;
+    const backY = top + 5 * 30 + 6;
     if (y >= backY && y < backY + 20) {
       this.activateSettingsRow(5);
     }
@@ -230,7 +230,7 @@ export class MenuScene extends Phaser.Scene {
       this.items.forEach((item, i) => {
         const y = MENU.y + 8 + i * MENU.itemH;
         this.menuTexts.push(
-          makeText(this, MENU.x + 26, y + 7, item.label, {
+          makeText(this, MENU.x + 26, y + 9, item.label, {
             color: hex(i === this.hover ? C.yellow(0) : C.fg(0)),
           })
             .setOrigin(0, 0)
@@ -260,7 +260,7 @@ export class MenuScene extends Phaser.Scene {
         },
       ];
       rows.forEach((row, i) => {
-        const y = top + i * 26;
+        const y = top + i * 30;
         const iconKey = SETTING_ICON[row.label];
         if (iconKey) {
           this.settingsImgs.push(
@@ -283,7 +283,7 @@ export class MenuScene extends Phaser.Scene {
         );
       });
       this.settingsTexts.push(
-        makeText(this, 320, top + 5 * 26 + 6, "返 回", {
+        makeText(this, 320, top + 5 * 30 + 6, "返 回", {
           color: hex(this.gpCursor === 5 ? C.yellow(0) : C.fgAlt(0)),
         })
           .setOrigin(0.5, 0)
@@ -389,7 +389,7 @@ export class MenuScene extends Phaser.Scene {
       g.strokeRoundedRect(SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, 5);
       const top = SETTINGS.y + 8;
       for (let i = 0; i < 2; i++) {
-        const y = top + i * 26;
+        const y = top + i * 30;
         g.fillStyle(C.black(2), 1);
         g.fillRect(SETTINGS.sliderX, y + 3, SETTINGS.sliderW, 6);
         const v = i === 0 ? settings.sfxVolume : settings.bgmVolume;
@@ -398,7 +398,7 @@ export class MenuScene extends Phaser.Scene {
       }
       // 分隔线:开关区与返回之间
       g.lineStyle(1, C.fgAlt(0), 0.25);
-      g.lineBetween(SETTINGS.x + 14, top + 5 * 26 - 2, SETTINGS.x + SETTINGS.w - 14, top + 5 * 26 - 2);
+      g.lineBetween(SETTINGS.x + 14, top + 5 * 30 - 2, SETTINGS.x + SETTINGS.w - 14, top + 5 * 30 - 2);
       return;
     }
     // 菜单面板

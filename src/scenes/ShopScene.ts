@@ -33,30 +33,30 @@ import { platform } from "../platform";
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
 // 重掷/升级/锦囊(蓝)/出征(黄)四键横排;英雄栏 8 上限单行展开,头像带全表情
 const COL_CX = [150, 320, 490];
-const COL_W = 122;
+const COL_W = 150;
 const COL_Y = 75;
-const COL_H = 100;
-const LOCK_Y = 171;
-const LOCK_W = 52;
-const LOCK_H = 14;
-const BTN_Y = 195;
-const BTN_H = 24;
-const BTN_W = 110;
+const COL_H = 122;
+const LOCK_Y = 195;
+const LOCK_W = 64;
+const LOCK_H = 16;
+const BTN_Y = 225;
+const BTN_H = 28;
+const BTN_W = 130;
 /** 四键横排中心:重掷 / 升级 / 锦囊(蓝,被动背包) / 出征(黄,离场) */
-const BTN_CX = [149, 263, 377, 491];
+const BTN_CX = [95, 245, 395, 545];
 const HERO_X = 6;
-const HERO_Y = 227;
+const HERO_Y = 265;
 const HERO_COLS = 4;
-const HERO_W = 112;
-const HERO_H = 34;
+const HERO_W = 130;
+const HERO_H = 36;
 const HERO_GAP = 4;
-const WIN_X = 140;
-const WIN_Y = 91;
-const WIN_W = 360;
-const WIN_H = 158;
+const WIN_X = 90;
+const WIN_Y = 86;
+const WIN_W = 460;
+const WIN_H = 170;
 const WIN_COLS = 2;
-const WIN_CELL_W = 172;
-const WIN_CELL_H = 26;
+const WIN_CELL_W = 220;
+const WIN_CELL_H = 28;
 const ITEM_N = 8;
 
 /** 商店场景(对应原作 buy_screen.lua):大字卡片 + 队伍在背景游走 */
@@ -592,7 +592,7 @@ export class ShopScene extends Phaser.Scene {
         ),
       );
       texts.push(
-        makeText(this, cx, y + 30, def.name, { color: hex(def.color) })
+        makeText(this, cx, y + 34, def.name, { color: hex(def.color) })
           .setOrigin(0.5)
           .setScale(2)
           .setDepth(7),
@@ -610,7 +610,7 @@ export class ShopScene extends Phaser.Scene {
             .setDepth(7),
         );
         texts.push(
-          makeText(this, chipX + 14 + (n.length * FONT_SIZE) / 2, y + 48, n, { color: hex(C.fg(0)) })
+          makeText(this, chipX + 14 + (n.length * FONT_SIZE) / 2, y + 62, n, { color: hex(C.fg(0)) })
             .setOrigin(0.5)
             .setDepth(7),
         );
@@ -618,7 +618,7 @@ export class ShopScene extends Phaser.Scene {
       });
       this.cardIcons[i] = icons;
       if (def.lv3Desc) {
-        const t = makeText(this, cx, y + 74, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
+        const t = makeText(this, cx, y + 96, `3★解锁:${def.lv3Desc}`, { color: hex(C.blue(0)) })
           .setOrigin(0.5)
           .setDepth(7);
         wrapText(t, COL_W - 14);
@@ -633,7 +633,7 @@ export class ShopScene extends Phaser.Scene {
     g.clear();
     // 顶部标题底板
     g.fillStyle(0x1a1a1a, 0.5);
-    g.fillRect(0, 0, 320, 30);
+    g.fillRect(0, 0, 640, 30);
     COL_CX.forEach((cx, i) => {
       const id = this.cards[i];
       const hov = this.hoverCard === i && !!id;
@@ -644,22 +644,22 @@ export class ShopScene extends Phaser.Scene {
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
       // 头像:Q 版大头脸(d=24 → k=2 整数倍缩放,像素零漂移;上缘距卡顶 3px)
-      drawPortrait(g, def, cx, COL_Y + 7, 24);
+      drawPortrait(g, def, cx, COL_Y + 4, 24);
       const cls = def.classes.map((c) => CLASSES[c].name);
       const widths = cls.map((n) => n.length * FONT_SIZE + 18);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
         g.fillStyle(0x2a2a2a, 1);
-        g.fillRect(chipX, COL_Y + 42, widths[k], 13);
+        g.fillRect(chipX, COL_Y + 56, widths[k], 13);
         g.lineStyle(1, C.fgAlt(0), 0.4);
-        g.strokeRect(chipX, COL_Y + 42, widths[k], 13);
+        g.strokeRect(chipX, COL_Y + 56, widths[k], 13);
         chipX += widths[k] + 5;
       });
       const owned = this.run.party.find((m) => m.id === id);
       if (owned) {
         let dx = cx - 14;
-        const dy = COL_Y + 58;
+        const dy = COL_Y + 74;
         for (let k = 0; k < owned.level; k++) {
           g.fillStyle(def.color, 1);
           g.fillRect(dx, dy, 6, 6);
