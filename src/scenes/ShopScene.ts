@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
+import { CHARACTER_BY_ID, ROSTER, heroGlyph } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
 import { CLASS_ICON, PASSIVE_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
@@ -25,7 +25,7 @@ import { Unit } from "../game/Unit";
 import { sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { GamepadNav } from "../game/gamepad";
-import { drawPortrait } from "../game/portrait";
+import { drawTokenBase } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
 import { platform } from "../platform";
@@ -90,6 +90,10 @@ export class ShopScene extends Phaser.Scene {
   private itemWin = false;
   private hoverLock = -1;
   private rowTexts: Phaser.GameObjects.Text[] = [];
+  /** 英雄栏行的圆内字(与 rowTexts 同 sig 缓存) */
+  private rowCharTexts: Phaser.GameObjects.Text[] = [];
+  /** 拖拽幽灵的字(跟随指针) */
+  private dragCharText: Phaser.GameObjects.Text | null = null;
   private sellText!: Phaser.GameObjects.Text;
   private rowSig = "";
   private msgT!: Phaser.GameObjects.Text;
@@ -592,7 +596,12 @@ export class ShopScene extends Phaser.Scene {
         ),
       );
       texts.push(
-        makeText(this, cx, y + 34, def.name, { color: hex(def.color) })
+        makeText(this, cx, COL_Y + 17, heroGlyph(def), { color: hex(C.fg(0)), size: 12 })
+          .setOrigin(0.5)
+          .setDepth(7),
+      );
+      texts.push(
+        makeText(this, cx, y + 44, def.name, { color: hex(def.color) })
           .setOrigin(0.5)
           .setScale(2)
           .setDepth(7),
@@ -605,7 +614,7 @@ export class ShopScene extends Phaser.Scene {
       cls.forEach((n, k) => {
         icons.push(
           this.add
-            .image(chipX + 8, y + 48, CLASS_ICON[def.classes[k]])
+            .image(chipX + 8, y + 58, CLASS_ICON[def.classes[k]])
             .setDisplaySize(8, 8)
             .setDepth(7),
         );
@@ -643,8 +652,8 @@ export class ShopScene extends Phaser.Scene {
       g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, 5);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
-      // 头像:Q 版大头脸(d=24 → k=2 整数倍缩放,像素零漂移;上缘距卡顶 3px)
-      drawPortrait(g, def, cx, COL_Y + 4, 24);
+      // 圆内字棋子(F1):身份色圆 + 内圈环 + 名末字,与战斗单位同形象
+      drawTokenBase(g, def, cx, COL_Y + 18, 24);
       const cls = def.classes.map((c) => CLASSES[c].name);
       const widths = cls.map((n) => n.length * FONT_SIZE + 18);
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
@@ -757,7 +766,13 @@ export class ShopScene extends Phaser.Scene {
     const sig = party.map((m) => `${m.id}:${m.level}`).join(",");
     if (sig !== this.rowSig) {
       for (const t of this.rowTexts) t.destroy();
+      for (const t of this.rowCharTexts) t.destroy();
       this.rowTexts = party.map(() => makeText(this, 0, 0, "", { color: hex(C.fg(0)) }).setDepth(10));
+      this.rowCharTexts = party.map((m) =>
+        makeText(this, 0, 0, heroGlyph(CHARACTER_BY_ID[m.id]), { color: hex(C.fg(0)), size: 10 })
+          .setOrigin(0.5)
+          .setDepth(10),
+      );
       this.rowSig = sig;
     }
     for (let i = 0; i < party.length; i++) {
@@ -771,7 +786,11 @@ export class ShopScene extends Phaser.Scene {
         g.fillStyle(C.black(2), 0.85);
         g.fillRect(x, y, HERO_W, HERO_H);
       }
-      drawPortrait(g, def, x + 14, y + 17, 18, i === 0);
+      drawTokenBase(g, def, x + 14, y + 17, 18);
+      this.rowCharTexts[i]
+        ?.setPosition(x + 14, y + 16)
+        .setVisible(true)
+        .setColor(i === 0 ? hex(C.yellow(0)) : hex(C.fg(0)));
       const rt = this.rowTexts[i];
       if (!rt || !rt.active) {
         this.rowTexts[i] = makeText(this, x + 40, y + 7, "", { color: hex(C.fg(0)) })
@@ -806,7 +825,13 @@ export class ShopScene extends Phaser.Scene {
       g.fillStyle(C.black(2), 0.6);
       g.fillRect(HERO_X + col * (HERO_W + HERO_GAP), HERO_Y + row * (HERO_H + 2), HERO_W, HERO_H);
       const def = CHARACTER_BY_ID[party[this.dragIndex].id];
-      drawPortrait(g, def, this.dragX, this.dragY, 14);
+      drawTokenBase(g, def, this.dragX, this.dragY, 14);
+      this.dragCharText ??= makeText(this, 0, 0, "", { color: hex(C.fg(0)), size: 10 })
+        .setOrigin(0.5)
+        .setDepth(11);
+      this.dragCharText.setPosition(this.dragX, this.dragY - 1).setText(heroGlyph(def)).setVisible(true);
+    } else {
+      this.dragCharText?.setVisible(false);
     }
     // 锦囊窗口内容(文本随集合变化重建)
     const itemSig = this.run.passives.map((p) => `${p.id}:${p.level}:${p.xp ?? 0}`).join(",");

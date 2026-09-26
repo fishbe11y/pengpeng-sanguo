@@ -24,3 +24,22 @@ export function drawPortrait(
   g.strokeEllipse(ex, ey, d, d);
   drawSigil(g, def, ex, ey, d / 2, { face: d >= 8, full: d >= 12, prop: d >= 12 });
 }
+
+/**
+ * 圆内字棋子的图形部分(F1,2026-09-26 用户拍板):身份色圆 + 内圈环。
+ * 名末字须由调用方以 makeText 叠加(Graphics 画不了文字)。
+ * 战斗单位(Unit)/商店卡/英雄栏/拖拽幽灵共用同一形象。
+ */
+export function drawTokenBase(
+  g: Phaser.GameObjects.Graphics,
+  def: CharacterDef,
+  cx: number,
+  cy: number,
+  d: number,
+): void {
+  const r = d / 2;
+  g.fillStyle(def.color, 1);
+  g.fillCircle(cx, cy, r);
+  g.lineStyle(1, shade(def.color, -70), 1);
+  g.strokeCircle(cx, cy, Math.max(r - 1.5, 2));
+}
