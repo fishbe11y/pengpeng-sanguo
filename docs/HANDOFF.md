@@ -68,19 +68,19 @@
 - 华佗轮值空转已由"亏损交换也触发特效(×ratio)"部分缓解,实测定
 
 ### T5 — Stage 6:Steam 上架(ROADMAP 已有清单,展开如下)
-1. **平台层**:新建 `src/platform/steam.ts` 实现与 `platform/web.ts` 相同的 Platform 接口
-   (存档/设置/进度已在接口里抽象好);Electron 主进程按 platform 选择注入
-2. **壳**:`electron/` 目录 + electron-builder;`npm run build`(vite build)产物由 Electron 加载,
-   注意 Phaser 的 pixelArt/antialias 配置在 Electron 下行为一致
-3. **steamworks.js**:成就(后台建成就表 → `unlockAchievement` 接到过关/杀 boss/通关)、
-   云存档(Auto-Cloud 配 `sanguo-rx:*` 存档键,或改走 Remote Storage)、Rich Presence(当前关卡)
-4. **构建流水线**:vite build → electron 打包(win/mac/linux)→ steamcmd 上传脚本;
-   可选 GitHub Actions(注意 steamcmd 需要账号密钥,走 secrets)
-5. **手柄**:菜单/商店手柄导航(ROADMAP 系统层第 5 条遗留);战斗内 WASD+手柄已支持
-6. **商店页素材**:截图/GIF/描述;美术资产目前为零(锦囊/武将均文字+程序绘制),
-   上架前需要最小美术包(头像/图标/胶囊图)
-7. **Steam Deck 验证**:1280×800 横屏、性能、文字可读性(像素字体 10px 已定稿)
-- 验收:Steam 后台看到成就解锁与云存档;Deck 上可玩
+> **进度(2026-09-26):平台层 + Electron 壳已完成并冒烟验证。** 剩余待办按依赖顺序:
+> 1. ~~平台层~~ ✅ `platform/index.ts` 收口选平台(`steam.ts` 桥接 + web 回退);存档 = Steam Cloud +
+>    userData 文件双写,启动回灌;成就 id 表在 `platform/achievements.ts`(建表以它为准),接线到
+>    克复/杀渠帅/通关;Rich Presence 三场景已报
+> 2. ~~Electron 壳~~ ✅ `electron/main.cjs`+`preload.cjs`(纯 .cjs,规避 type:module 打包坑);
+>    `npm run electron:start|pack|dist`;`--smoke` 自检模式;steamworks init 只在设 `STEAM_APPID` 时
+>    (开发期 `STEAM_APPID=480` 连 Steam 测试应用,不设则纯本地文件存档)
+> 3. **用户侧外部依赖(当前阻塞项)**:Steamworks partner 账号 + 建 App(真实 appid)→ 成就后台建表
+>    (按 achievements.ts)→ 设 STEAM_APPID 联调云存档/成就/Rich Presence 真机验证
+> 4. steamcmd 上传脚本 + GitHub Actions(要 appid 与 secrets)
+> 5. 菜单/商店手柄导航(原 T5.5,未动)
+> 6. 商店页素材:最小美术包(胶囊图/头像)是硬门槛,美术资产目前为零
+> 7. Steam Deck 验证(1280×800、性能、10px 字体可读性)
 
 ### T6 — 可选增强(锦上添花,随时可插队)
 - 锦囊 50→84(原版余量还有 34 个;模板齐全,纯内容搬运)
@@ -104,7 +104,8 @@
 | `src/game/Enemy.ts` | 敌人 + 精英/boss 行为参数(silenceT/slowT/curseT/wallSlamT 等状态) |
 | `src/scenes/ArenaScene.ts` | 战斗主场景:时限轮次刷怪、交换结算、特效钩子、毒圈/爆点/幻影 |
 | `src/scenes/ShopScene.ts` | 商店:买卡/合成/升星、锦囊升级卖出、拖拽排序、出征 |
-| `src/platform/web.ts` | 平台抽象(localStorage 存档);Stage 6 在旁边加 steam.ts |
+| `src/platform/` | 平台收口:`index.ts` 选平台(游戏代码只 import 它);`web.ts` localStorage;`steam.ts` 桥接实现;`bridge.ts` window.sanguoSteam 桥类型;`achievements.ts` 成就 id 表 |
+| `electron/` | 壳:main.cjs(窗口/IPC/Steam Cloud+文件双写/`--smoke` 自检)+ preload.cjs(桥);steamworks init 仅设 STEAM_APPID 时 |
 | `docs/` | ROADMAP(总账)/ design-ram + design-collision-v2(战斗演进)/ snkrx-heroes(原版对照) |
 
 ## 5. 设计红线(拍板过的,不要回退)

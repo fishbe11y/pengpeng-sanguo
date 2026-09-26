@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID } from "../content/sanguo/characters";
-import { CLASS_ICON } from "../content/sanguo/icons";
 import { ELITES, ENEMIES } from "../content/sanguo/enemies";
+import { CLASS_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
 import type { ClassId } from "../core/types";
 
@@ -28,7 +28,6 @@ import {
   statScale,
 } from "../content/sanguo/tables";
 import { SpatialHash, ballImpact, circleOverlap, impactEnemy, knock, stepKnock } from "../core/collision";
-import { BASE_DEF, defMitigation } from "../core/stats";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
 import { type Mods, baseMods } from "../core/mods";
@@ -44,6 +43,7 @@ import {
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import { saveSettings, settings } from "../core/settings";
+import { BASE_DEF, defMitigation } from "../core/stats";
 import type { CharacterDef, EnemyDef } from "../core/types";
 import { Construct } from "../game/Construct";
 import { Enemy } from "../game/Enemy";
@@ -57,7 +57,8 @@ import { FxLayer } from "../game/fx";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
-import { webPlatform } from "../platform/web";
+import { platform } from "../platform";
+import { ACH } from "../platform/achievements";
 
 const FIXED = 1 / 60;
 const FOLLOW_SPACING = 14; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
@@ -157,6 +158,7 @@ export class ArenaScene extends Phaser.Scene {
   create(): void {
     // session.run 由商店/启动流程写入
     this.run = session.run ?? freshRun();
+    platform.setRichPresence(`征战 · 第 ${this.run.level} 关`);
     this.mods = computeMods(this.run);
     // scene.restart 后全部状态复位
     this.units = [];
@@ -348,7 +350,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.gameOver) {
       // 全灭后 R:清档重开,回到商店(对应原作死亡回主菜单重开)
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
-        webPlatform.clearRun();
+        platform.clearRun();
         session.run = freshRun();
         this.scene.start("shop");
       }
@@ -1367,6 +1369,7 @@ export class ArenaScene extends Phaser.Scene {
         this.cameras.main.flash(180, 250, 245, 220);
         this.popup("渠帅授首", hex(C.red(0)), 110, 3);
         this.slowMo(0.35, 0.9);
+        platform.unlockAchievement(ACH.SLAY_BOSS);
       }
       // 精英死亡留场效果:自爆弹幕环 / 巢母分裂
       if (e.variant === "bomber") {
@@ -1733,7 +1736,7 @@ export class ArenaScene extends Phaser.Scene {
       this.pauseGfx.clear();
       for (const t of this.pauseTexts) t.destroy();
       this.pauseTexts = [];
-      webPlatform.saveRun(this.run);
+      platform.saveRun(this.run);
       circleTransition(this, 240, 135, () => this.scene.start("menu"));
     }
   }
@@ -1806,6 +1809,8 @@ export class ArenaScene extends Phaser.Scene {
     this.updateHud();
     sfx("coin");
     this.popup(`第 ${this.run.level} 关 克复`, hex(C.yellow(0)), 112, 2);
+    platform.unlockAchievement(ACH.FIRST_CLEAR);
+    if (this.run.level >= 10) platform.unlockAchievement(ACH.REACH_10);
     this.time.delayedCall(650, () => {
       sfx("coin");
       this.popup(`金币 +${income}${interest > 0 ? ` · 利息 +${interest}` : ""}`, hex(C.yellow(0)), 146, 1);
@@ -1832,6 +1837,7 @@ export class ArenaScene extends Phaser.Scene {
       this.run.ngPlus += 1;
       this.run.level = 1;
       const ng = this.run.ngPlus;
+      platform.unlockAchievement(ACH.CLEAR_GAME);
       const t = makeText(this, 240, 110, "通 关", { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setScale(3)
@@ -1839,12 +1845,12 @@ export class ArenaScene extends Phaser.Scene {
       this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 500 });
       this.message(`进入周目 NG+${ng} · 队伍上限 ${Math.min(7 + ng, 12)}`, hex(C.yellow(0)), 150);
       this.time.delayedCall(1900, () => {
-        webPlatform.saveRun(this.run);
+        platform.saveRun(this.run);
         circleTransition(this, 240, 135, () => this.scene.start("shop"));
       });
     } else {
       this.run.level += 1;
-      webPlatform.saveRun(this.run);
+      platform.saveRun(this.run);
       circleTransition(this, 240, 135, () => this.scene.start("shop"));
     }
   }
@@ -1990,9 +1996,9 @@ export class ArenaScene extends Phaser.Scene {
 
   private endGame(): void {
     this.gameOver = true;
-    const best = Math.max(webPlatform.loadProgress()?.bestWave ?? 0, this.run.level);
-    webPlatform.saveProgress({ bestWave: best });
-    webPlatform.clearRun();
+    const best = Math.max(platform.loadProgress()?.bestWave ?? 0, this.run.level);
+    platform.saveProgress({ bestWave: best });
+    platform.clearRun();
     const g = this.add.graphics().setDepth(20);
     g.fillStyle(0x1a1a1a, 0.78);
     g.fillRect(0, 0, 480, 270);

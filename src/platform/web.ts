@@ -1,14 +1,14 @@
 import { type RunState, migrateRun } from "../core/economy";
 import type { Platform, ProgressData, SettingsData } from "./types";
 
-const KEY = "sanguo-rx:progress";
-const RUN_KEY = "sanguo-rx:run";
-const SETTINGS_KEY = "sanguo-rx:settings";
+export const PROGRESS_KEY = "sanguo-rx:progress";
+export const RUN_KEY = "sanguo-rx:run";
+export const SETTINGS_KEY = "sanguo-rx:settings";
 
 export const webPlatform: Platform = {
   loadProgress(): ProgressData | null {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(PROGRESS_KEY);
       return raw ? (JSON.parse(raw) as ProgressData) : null;
     } catch {
       return null;
@@ -16,13 +16,16 @@ export const webPlatform: Platform = {
   },
   saveProgress(data: ProgressData): void {
     try {
-      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(data));
     } catch {
       // 隐私模式等场景下不可写,静默忽略
     }
   },
   unlockAchievement(): void {
     // Web 构建无成就系统
+  },
+  setRichPresence(): void {
+    // Web 构建无 Rich Presence
   },
   loadRun(): RunState | null {
     try {

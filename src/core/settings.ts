@@ -1,5 +1,5 @@
+import { platform } from "../platform";
 import type { SettingsData } from "../platform/types";
-import { webPlatform } from "../platform/web";
 
 export const DEFAULT_SETTINGS: SettingsData = {
   sfxVolume: 0.8,
@@ -35,10 +35,10 @@ export function mergeSettings(raw: Partial<SettingsData> | null | undefined): Se
 export const settings: SettingsData = { ...DEFAULT_SETTINGS };
 
 export function loadSettingsInto(prefill?: Partial<SettingsData>): SettingsData {
-  Object.assign(settings, mergeSettings(prefill ?? webPlatform.loadSettings()));
+  Object.assign(settings, mergeSettings(prefill ?? platform.loadSettings()));
   return settings;
 }
 
 export function saveSettings(): void {
-  webPlatform.saveSettings({ ...settings });
+  platform.saveSettings({ ...settings });
 }

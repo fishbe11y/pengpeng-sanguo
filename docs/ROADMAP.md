@@ -100,11 +100,28 @@
 
 ## 🕐 Stage 6 — Steam 上架(下一站)
 
-- [ ] Electron + [steamworks.js](https://github.com/ceifa/steamworks.js) 壳(`platform/steam.ts` 实现 Platform 接口)
-- [ ] 成就(Steamworks 后台建表 + `unlockAchievement` 接线)、云存档(Auto-Cloud)、Rich Presence
-- [ ] 构建流水线:vite build → electron 打包 → steamcmd 上传脚本(GitHub Actions)
+- [~] Electron + [steamworks.js](https://github.com/ceifa/steamworks.js) 壳 ✅(2026-09-26)
+  - `electron/main.cjs` + `preload.cjs`:窗口(960×540 内容区,整数倍缩放沿用 main.ts 的 applyScale)、
+    contextIsolation 隔离、preload 注入 `window.sanguoSteam` 桥;**纯 .cjs**(规避 package.json
+    `type:module` 的 CJS/ESM 打包坑)
+  - 平台层收口:游戏代码只 import `platform/index.ts` 的 `platform`(5 个消费文件换线);
+    `steam.ts` 同步层复用 localStorage(写穿缓存),写操作异步镜像主进程;`bridge.ts` 是渲染层
+    唯一 Electron 感知点,桥不存在自动回落 web 实现(浏览器/测试零感知)
+  - 存档架构:主进程 = Steam Cloud(`sanguo-rx/<kind>.json` 动态文件)+ userData 文件双写;
+    启动时回灌覆盖本地缓存(冲突策略 v1 = 主进程赢);steamworks.js 0.4 全同步 API
+  - steamworks init 只在设了 `STEAM_APPID` 时进行(开发期可 `STEAM_APPID=480` 连测试应用,
+    不设则完全不碰 Steamworks);打包版走 `restartAppIfNecessary` 标准启动样板
+  - `--smoke` 自检:渲染层起后做 IPC 存档往返,打印 `ELECTRON_SMOKE {hasGame,hasBridge,roundtrip}`
+    并退出(已验证全 true;userData 文件、Local Storage 均按预期落盘)
+- [x] 成就 + Rich Presence 渲染侧接线(2026-09-26):`platform/achievements.ts` 定 id 表
+  (first_clear/reach_10/slay_boss/clear_game,上架建表以该文件为准),接线到克复/杀渠帅/通关;
+  Rich Presence 在三场景 create 上报;Steam 后台建表 + 真机验证待办
+- [ ] 构建流水线:electron-builder 配置就绪(win nsis/mac dmg/linux AppImage,asarUnpack
+  steamworks.js);steamcmd 上传脚本 + GitHub Actions 待 Steam partner 账号
 - [ ] 商店页素材(截图/GIF/描述)、Steam Deck 验证
 - 验收:Steam 后台看到成就解锁与云存档;Deck 上可玩
+- **外部依赖(用户侧)**:Steamworks partner 账号 + 交费建 App(拿到真实 Appid 替换 STEAM_APPID
+  默认值)、成就后台建表、最小美术包(胶囊图/头像,当前美术资产为零)
 
 ---
 

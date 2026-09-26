@@ -23,6 +23,8 @@ export interface Platform {
   saveProgress(data: ProgressData): void;
   /** Steam 成就桩;Web 构建下为空实现 */
   unlockAchievement(id: string): void;
+  /** Steam Rich Presence;Web 构建下为空实现。传入一句话状态(如"征战 · 第 3 关") */
+  setRichPresence(status: string): void;
   /** run 存档:roguelite 中断续玩 */
   loadRun(): RunState | null;
   saveRun(run: RunState): void;

@@ -27,7 +27,7 @@ import { drawCheckerBackground } from "../game/background";
 import { drawPortrait } from "../game/portrait";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
-import { webPlatform } from "../platform/web";
+import { platform } from "../platform";
 
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
 // 重掷/升级/锦囊(蓝)/出征(黄)四键横排;英雄栏 8 上限单行展开,头像带全表情
@@ -112,6 +112,7 @@ export class ShopScene extends Phaser.Scene {
   create(): void {
     this.run = session.run ?? freshRun();
     session.run = this.run;
+    platform.setRichPresence(`整备 · 第 ${this.run.level} 关`);
     this.cards = [null, null, null];
     this.hoverCard = -1;
     this.hoverBtn = -1;
@@ -510,7 +511,7 @@ export class ShopScene extends Phaser.Scene {
         return;
       }
       this.syncLockedCards();
-      webPlatform.saveRun(this.run);
+      platform.saveRun(this.run);
       circleTransition(this, 240, 135, () => this.scene.start("arena"));
     }
   }

@@ -11,7 +11,7 @@ import { BGM_TRACK_NAMES, applyVolumes, setBgmTrack, sfx } from "../game/audio";
 import { drawCheckerBackground } from "../game/background";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
-import { webPlatform } from "../platform/web";
+import { platform } from "../platform";
 
 /** 设置行标签 → 图标 key */
 const SETTING_ICON: Record<string, string> = {
@@ -49,6 +49,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     loadSettingsInto();
+    platform.setRichPresence("主菜单");
     this.g = this.add.graphics().setDepth(1);
     drawCheckerBackground(this);
     this.buildPreview();
@@ -61,7 +62,7 @@ export class MenuScene extends Phaser.Scene {
     makeText(this, 240, 70, "武将结阵 · 讨伐黄巾", { color: hex(C.fgAlt(0)) })
       .setOrigin(0.5, 0)
       .setDepth(5);
-    const best = webPlatform.loadProgress()?.bestWave ?? 0;
+    const best = platform.loadProgress()?.bestWave ?? 0;
     if (best > 0) {
       makeText(this, 474, 6, `最远 第 ${best} 关`, { color: hex(C.fgAlt(0)) })
         .setOrigin(1, 0)
@@ -103,7 +104,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private hasSave(): boolean {
-    return webPlatform.loadRun() !== null;
+    return platform.loadRun() !== null;
   }
 
   private rebuildItems(): void {
@@ -133,10 +134,10 @@ export class MenuScene extends Phaser.Scene {
 
   private enterShop(fresh: boolean): void {
     if (fresh) {
-      webPlatform.clearRun();
+      platform.clearRun();
       session.run = freshRun();
     } else {
-      session.run = webPlatform.loadRun() ?? freshRun();
+      session.run = platform.loadRun() ?? freshRun();
     }
     circleTransition(this, 240, 135, () => this.scene.start("shop"));
   }

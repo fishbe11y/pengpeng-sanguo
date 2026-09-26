@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { ICON_KEYS } from "../content/sanguo/icons";
 import { loadSettingsInto } from "../core/settings";
 import { FONT_FAMILY, FONT_SIZE } from "../game/text";
+import { platformReady } from "../platform";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -23,6 +24,8 @@ export class BootScene extends Phaser.Scene {
     document.fonts
       .load(`${FONT_SIZE}px "${FONT_FAMILY}"`, sample)
       .then(() => document.fonts.ready)
+      // Electron+Steam 模式:等主进程存档回灌进本地缓存后再读设置/进度
+      .then(() => platformReady)
       .then(() => {
         loadSettingsInto();
         this.scene.start("menu");
