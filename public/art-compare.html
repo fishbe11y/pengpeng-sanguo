@@ -56,7 +56,20 @@
 </div>
 <div class="row">
 <div class="cell"><canvas id="ce5" width="200" height="90"></canvas><div class="cap">敌人也配字:兵 / 渠(boss)</div></div>
-<div class="cell"><canvas id="ce6" width="260" height="90"></canvas><div class="cap">整队观感:云·平·飞 字圆蛇</div></div>
+<div class="cell"><canvas id="ce6" width="260" height="90"></canvas><div class="cap">整队观感:云·平·飞·备 字圆蛇</div></div>
+</div>
+
+<h2>F · 象棋风格(用户提案参考)—— 外圆 + 内圈环 + 居中字</h2>
+<p class="note">象棋棋子的语言:圆形棋子、<b>靠边一圈细环</b>、单字精确居中。放到游戏里有两档做法:
+F1 保留武将身份色(环用深一号色),F2 走传统棋子配色(骨白底 + 墨字/朱字,敌我用红黑区分,身份色只留细环)。</p>
+<div class="row">
+<div class="cell"><canvas id="cf1" width="200" height="90"></canvas><div class="cap">F1 身份色 + 内环 + 字(赵云)</div></div>
+<div class="cell"><canvas id="cf2" width="200" height="90"></canvas><div class="cap">F2 骨白底墨字(传统棋子)</div></div>
+<div class="cell"><canvas id="cf3" width="200" height="90"></canvas><div class="cap">F2 敌方:朱底黑字"渠"</div></div>
+</div>
+<div class="row">
+<div class="cell"><canvas id="cf4" width="260" height="90"></canvas><div class="cap">F1 整队:棋子蛇(云·平·飞·备)</div></div>
+<div class="cell"><canvas id="cf5" width="260" height="90"></canvas><div class="cap">满蓄联动:内环变金(吃得下)</div></div>
 </div>
 
 <script>
@@ -118,13 +131,17 @@ function sageCrown(x, hx, hy, r, color) { x.fillStyle = "#5b8bd0"; x.fillRect(hx
   px(0, 0, 16, 14, "#7fb069"); px(0, 0, 16, 4, "#c8553d"); px(3, 6, 3, 3, "#fff"); px(10, 6, 3, 3, "#fff"); px(4, 7, 1, 1, "#111"); px(11, 7, 1, 1, "#111"); px(5, 11, 6, 1, shade("#7fb069", -60)); px(1, 14, 14, 1, shade("#7fb069", -50)); }
 
 // E 圆内字:游戏同款像素字体(FP10 = fusion-pixel-10px),等字体就绪后重绘
+// 居中修正:按 measureText 墨迹包围盒(ascent/descent)精确居中,修正 pixel font 基线偏移
 function charHead(x, hx, hy, r, color, chars, fontPx) {
   ellipseHead(x, hx, hy, r, color);
   x.fillStyle = FG;
   x.font = `${fontPx}px FP10`;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillText(chars, hx, hy + 1);
+  x.textAlign = "left";
+  x.textBaseline = "alphabetic";
+  const m = x.measureText(chars);
+  const inkW = m.actualBoundingBoxRight + m.actualBoundingBoxLeft;
+  const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  x.fillText(chars, hx - inkW / 2 - m.actualBoundingBoxLeft, hy - inkH / 2 + m.actualBoundingBoxAscent);
 }
 function enemyHead(x, hx, hy, r, color, chars) {
   x.fillStyle = color; x.beginPath(); x.arc(hx, hy, r, 0, 7); x.fill();
@@ -147,6 +164,36 @@ function drawE() {
 }
 if (document.fonts.load('10px FP10', "云月英平飞备兵渠").then(() => document.fonts.ready).then(() => true)) drawE(); else drawE();
 document.fonts.ready.then(drawE);
+
+// F 象棋风格:外圆 + 内圈环(距边 1.5px)+ 墨迹居中字
+function chessRing(x, hx, hy, r, ringColor) {
+  x.strokeStyle = ringColor;
+  x.lineWidth = 1;
+  x.beginPath(); x.arc(hx, hy, r - 1.5, 0, 7); x.stroke();
+}
+function f1(x, hx, hy, r, color, chars, fontPx, ring) {
+  ellipseHead(x, hx, hy, r, color);
+  chessRing(x, hx, hy, r, ring ?? shade(color, -70));
+  charHead(x, hx, hy, r, color, chars, fontPx);
+}
+function boneTile(x, hx, hy, r, chars, fontPx, charColor) {
+  x.fillStyle = "#e8e0c9"; x.beginPath(); x.arc(hx, hy, r, 0, 7); x.fill();
+  x.strokeStyle = "#3a352c"; x.lineWidth = 1; x.stroke();
+  chessRing(x, hx, hy, r, "#3a352c");
+  x.fillStyle = charColor; x.font = `${fontPx}px FP10`; x.textAlign = "left"; x.textBaseline = "alphabetic";
+  const m = x.measureText(chars);
+  const inkW = m.actualBoundingBoxRight + m.actualBoundingBoxLeft;
+  const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  x.fillText(chars, hx - inkW / 2 - m.actualBoundingBoxLeft, hy - inkH / 2 + m.actualBoundingBoxAscent);
+}
+function drawF() {
+  { const x = scene("cf1"); body(x, CX + 10, CY, "#7fb069"); f1(x, CX, CY, R, "#7fb069", "云", 10); }
+  { const x = scene("cf2"); body(x, CX + 10, CY, "#7fb069"); boneTile(x, CX, CY, R, "云", 10, "#3a352c"); }
+  { const x = scene("cf3"); x.fillStyle = "#8a3033"; x.beginPath(); x.arc(CX, CY, 12, 0, 7); x.fill(); x.strokeStyle = "#5a1f22"; x.lineWidth = 1; x.stroke(); chessRing(x, CX, CY, 12, "#3a1518"); boneTile; x.fillStyle = "#2a1010"; x.font = "12px FP10"; x.textAlign = "left"; x.textBaseline = "alphabetic"; const m = x.measureText("渠"); x.fillText("渠", CX - m.width / 2, CY + 4); }
+  { const x = scene("cf4"); f1(x, 24, CY, R, "#7fb069", "云", 10); f1(x, 50, CY + 3, 7.4, "#7fb069", "平", 9); f1(x, 70, CY + 6, 6.6, "#c8b26b", "飞", 8); f1(x, 88, CY + 8, 5.8, "#c8b26b", "备", 7); }
+  { const x = scene("cf5"); body(x, CX + 10, CY, "#7fb069"); x.save(); x.shadowColor = "#ffe98a"; x.shadowBlur = 5; ellipseHead(x, CX, CY, 9.5, "#a4d68d", 1.1, 1); x.restore(); chessRing(x, CX, CY, 9.5, "#ffd75e"); charHead(x, CX, CY, 9.5, "#a4d68d", "云", 10); }
+}
+document.fonts.ready.then(drawF);
 </script>
 </body>
 </html>
