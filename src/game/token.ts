@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { heroGlyph } from "../content/sanguo/characters";
-import { C, hex, shade } from "../content/sanguo/palette";
+import { C, shade, tokenCharColor } from "../content/sanguo/palette";
 import type { CharacterDef } from "../core/types";
 import { makeText } from "./text";
 
@@ -30,7 +30,7 @@ export class HeroToken {
     this.opts = opts;
     this.gfx = scene.add.graphics();
     this.charText = makeText(scene, 0, 0, heroGlyph(def), {
-      color: hex(C.fg(0)),
+      color: tokenCharColor(def.color, false),
       size: opts.charSize,
     }).setOrigin(0.5);
     this.redraw();
@@ -41,14 +41,14 @@ export class HeroToken {
   /** 更换武将(拖拽幽灵复用同一实例时) */
   setDef(def: CharacterDef): this {
     this.def = def;
-    this.charText.setText(heroGlyph(def));
+    this.charText.setText(heroGlyph(def)).setColor(tokenCharColor(def.color, this.leader));
     this.redraw();
     return this;
   }
 
   setLeader(leader: boolean): this {
     this.leader = leader;
-    this.charText.setColor(hex(leader ? C.yellow(0) : C.fg(0)));
+    this.charText.setColor(tokenCharColor(this.def.color, leader));
     return this;
   }
 

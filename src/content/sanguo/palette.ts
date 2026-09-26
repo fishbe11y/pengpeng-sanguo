@@ -52,3 +52,14 @@ export function mix(a: number, b: number): number {
   const bl = Math.round((a & 0xff) + (b & 0xff)) >> 1;
   return (r << 16) | (g << 8) | bl;
 }
+
+/**
+ * 圆内字颜色按圆底亮度自动选(F1 棋子用):亮底(白/黄圆)用墨字,暗底用米白字;
+ * 蛇首在暗底用黄字、亮底用朱红字区分。纯函数,便于 Vitest 覆盖。
+ */
+export function tokenCharColor(base: number, leader: boolean): string {
+  const lum = 0.299 * ((base >> 16) & 255) + 0.587 * ((base >> 8) & 255) + 0.114 * (base & 255);
+  const light = lum > 165;
+  if (leader) return light ? hex(C.red(2)) : hex(C.yellow(0));
+  return light ? hex(C.black(2)) : hex(C.fg(0));
+}
