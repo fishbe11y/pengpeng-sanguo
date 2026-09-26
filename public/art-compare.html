@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>蛇头美术方向对比 · 碰碰三国</title>
+<style>
+  body { background: #1b1b1b; color: #ddd; font: 14px/1.6 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 18px; } h2 { font-size: 15px; color: #ffd75e; margin: 18px 0 6px; }
+  p.note { color: #999; margin: 4px 0 10px; max-width: 900px; }
+  canvas { image-rendering: pixelated; background: #262626; border: 1px solid #444; display: block; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .cell { text-align: center; }
+  .cell .cap { color: #aaa; font-size: 12px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>蛇头美术方向对比(游戏同款画法渲染,1 画布像素 = 游戏 1 像素)</h1>
+<p class="note">现状的蛇头其实已经带了纹章帽 + 表情,问题是<b>身形永远是正圆</b>:没有方向感、没有蓄力反馈、
+轮换/撞击时头部没有戏。以下每个方案只改"身形/形变/盔饰"其中一层,可以互相叠加。</p>
+
+<h2>0 · 现状基线</h2>
+<div class="row"><div class="cell"><canvas id="c0a" width="200" height="90"></canvas><div class="cap">静止(椭圆身+帽+脸)</div></div>
+<div class="cell"><canvas id="c0b" width="200" height="90"></canvas><div class="cap">撞击压扁(1.2×/0.8×)</div></div></div>
+
+<h2>A · 楔形身 + 方向感 —— 零素材,像素风最搭</h2>
+<p class="note">身体前尖后圆(水滴/箭头形),尖部即移动方向;撞击瞬间尖部前伸。移动方向、攻击朝向一目了然。</p>
+<div class="row"><div class="cell"><canvas id="ca1" width="200" height="90"></canvas><div class="cap">行进中(尖部=朝向)</div></div>
+<div class="cell"><canvas id="ca2" width="200" height="90"></canvas><div class="cap">撞击瞬间(前伸)</div></div></div>
+
+<h2>B · 蓄力形变 —— 与 v5"撞过才换"机制强联动</h2>
+<p class="note">身体随虚影蓄力从小圆长大、满蓄绷紧发亮;顶不动的怪贴脸时被弹凹——"为什么没换头"直接可视化。</p>
+<div class="row"><div class="cell"><canvas id="cb1" width="200" height="90"></canvas><div class="cap">刚换头(小圆,顶不动)</div></div>
+<div class="cell"><canvas id="cb2" width="200" height="90"></canvas><div class="cap">蓄力中(饱满)</div></div>
+<div class="cell"><canvas id="cb3" width="200" height="90"></canvas><div class="cap">满蓄(绷紧+微光,吃得下)</div></div></div>
+
+<h2>C · 盔饰强化 —— 夸张职业剪影,轮换即换装</h2>
+<p class="note">在现有纹章系统上放大盔饰的特征剪影(枪盔长缨/弓巾双翎/谋士高冠),轮换蛇头时"换装"即反馈。</p>
+<div class="row"><div class="cell"><canvas id="cc1" width="200" height="90"></canvas><div class="cap">枪将(长缨盔)</div></div>
+<div class="cell"><canvas id="cc2" width="200" height="90"></canvas><div class="cap">弓将(双翎巾)</div></div>
+<div class="cell"><canvas id="cc3" width="200" height="90"></canvas><div class="cap">谋士(高冠)</div></div></div>
+
+<h2>D · 像素贴图头像 —— 打破程序同质感,需素材管线</h2>
+<p class="note">16×16 手绘像素头像铺进蛇头(下图为程序模拟效果示意),与上架美术包的武将头像合并制作,量最大。</p>
+<div class="row"><div class="cell"><canvas id="cd1" width="200" height="90"></canvas><div class="cap">贴图像素头(示意)</div></div></div>
+
+<script>
+const PX = 3; // 1 画布像素 = 3 屏幕像素(近距离看细节)
+// 每次取上下文都重置变换(同一 canvas 的 getContext 返回同一 context,scale 会叠加)
+function scene(id) {
+  const c = document.getElementById(id);
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = false;
+  x.setTransform(PX, 0, 0, PX, 0, 0);
+  checker(x, c.width / PX, c.height / PX);
+  return x;
+}
+
+// 调色(取自 content/sanguo/palette 的近似值):背景棋盘 + 13 色
+const BG = "#262626", BG2 = "#2b2b2b", FG = "#e8e0c9", DARK = "#1a1a1a";
+function checker(x, w, h) { x.fillStyle = BG; x.fillRect(0, 0, w, h); x.fillStyle = BG2; for (let y = 0; y < h; y += 16) for (let xx = ((y / 16) % 2) * 16; xx < w; xx += 32) x.fillRect(xx, y, 16, 16); }
+function shade(hex, d) { const n = parseInt(hex.slice(1), 16); const f = (s) => Math.max(0, Math.min(255, s + d)); return "#" + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, "0"); }
+function body(x, cx, cy, color, n = 3) { for (let i = 0; i < n; i++) { const r = 5.2 - i * 0.7; x.fillStyle = color; x.beginPath(); x.arc(cx + 14 + i * 11, cy + i * 1.5, r, 0, 7); x.fill(); x.strokeStyle = shade(color, -40); x.stroke(); } }
+// 帽 + 脸(现状画法的简化:灰巾 + 双眼点)
+function face(x, hx, hy, r) { x.fillStyle = FG; x.fillRect(hx - 1, hy - 1, 2, 2); x.fillRect(hx + 3, hy - 1, 2, 2); x.fillStyle = shade(FG, -60); x.fillRect(hx - 1, hy + 3, 6, 1); }
+function bandana(x, hx, hy, r, color) { x.fillStyle = shade(color, 40); x.fillRect(hx - r + 1, hy - r - 1, r * 2 - 2, 3); x.fillRect(hx + r - 3, hy - r - 4, 4, 4); }
+function ellipseHead(x, hx, hy, r, color, sx = 1, sy = 1) { x.fillStyle = color; x.beginPath(); x.ellipse(hx, hy, r * sx, r * sy, 0, 0, 7); x.fill(); x.strokeStyle = shade(color, -50); x.stroke(); }
+
+const CX = 26, CY = 17, R = 9;
+
+// 0 现状
+{ const x = scene("c0a"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, R, "#7fb069"); bandana(x, CX, CY, R, "#7fb069"); face(x, CX, CY, R); }
+{ const x = scene("c0b"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, R, "#7fb069", 1.25, 0.75); bandana(x, CX, CY, R, "#7fb069"); face(x, CX, CY, R); }
+
+// A 楔形:前尖后圆水滴
+function wedge(x, hx, hy, r, color, stretch = 0) {
+  x.fillStyle = color; x.beginPath();
+  x.moveTo(hx + r * 1.9 + stretch, hy);
+  x.quadraticCurveTo(hx + r * 0.4, hy + r * 1.05, hx - r * 0.7, hy + r * 0.92);
+  x.arc(hx - r * 0.35, hy, r * 0.92, Math.PI / 2, Math.PI * 1.5);
+  x.quadraticCurveTo(hx + r * 0.4, hy - r * 1.05, hx + r * 1.9 + stretch, hy);
+  x.fill(); x.strokeStyle = shade(color, -50); x.stroke();
+  x.fillStyle = FG; x.fillRect(hx + 1, hy - 2, 2, 2); x.fillStyle = shade(FG, -60); x.fillRect(hx + 1, hy + 2, 4, 1);
+}
+{ const x = scene("ca1"); body(x, CX + 14, CY + 1, "#7fb069"); wedge(x, CX, CY, R, "#7fb069", 0); }
+{ const x = scene("ca2"); body(x, CX + 14, CY + 1, "#7fb069"); wedge(x, CX, CY, R, "#a4d68d", 4); }
+
+// B 蓄力形变
+{ const x = scene("cb1"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, 6, "#7fb069"); bandana(x, CX, CY, 6, "#7fb069"); face(x, CX, CY, 6); x.fillStyle = "#999"; x.font = "6px sans-serif"; x.fillText("顶不动", CX - 8, CY - 12); }
+{ const x = scene("cb2"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, 8, "#7fb069"); bandana(x, CX, CY, 8, "#7fb069"); face(x, CX, CY, 8); }
+{ const x = scene("cb3"); body(x, CX + 10, CY, "#7fb069"); x.save(); x.shadowColor = "#ffe98a"; x.shadowBlur = 6; ellipseHead(x, CX, CY, 9.5, "#a4d68d", 1.15, 1); x.restore(); bandana(x, CX, CY, 9.5, "#a4d68d"); face(x, CX, CY, 9.5); }
+
+// C 盔饰强化(椭圆身不变,帽子夸张化)
+function spearHelm(x, hx, hy, r, color) { x.fillStyle = "#8a8f98"; x.fillRect(hx - r + 1, hy - r - 2, r * 2 - 2, 4); x.beginPath(); x.moveTo(hx, hy - r - 2); x.lineTo(hx, hy - r - 9); x.strokeStyle = "#c8553d"; x.stroke(); x.fillStyle = "#c8553d"; x.fillRect(hx - 1, hy - r - 9, 2, 2); }
+function archerHood(x, hx, hy, r, color) { x.fillStyle = "#c8b26b"; x.fillRect(hx - r + 1, hy - r - 1, r * 2 - 2, 3); x.fillRect(hx - r - 2, hy - r - 5, 3, 6); x.fillRect(hx + r - 1, hy - r - 5, 3, 6); }
+function sageCrown(x, hx, hy, r, color) { x.fillStyle = "#5b8bd0"; x.fillRect(hx - r + 2, hy - r - 4, r * 2 - 4, 5); x.fillRect(hx - 1, hy - r - 8, 2, 5); }
+{ const x = scene("cc1"); body(x, CX + 10, CY, "#7fb069"); ellipseHead(x, CX, CY, R, "#7fb069"); spearHelm(x, CX, CY, R); face(x, CX, CY, R); }
+{ const x = scene("cc2"); body(x, CX + 10, CY, "#c8b26b"); ellipseHead(x, CX, CY, R, "#c8b26b"); archerHood(x, CX, CY, R); face(x, CX, CY, R); }
+{ const x = scene("cc3"); body(x, CX + 10, CY, "#5b8bd0"); ellipseHead(x, CX, CY, R, "#5b8bd0"); sageCrown(x, CX, CY, R); face(x, CX, CY, R); }
+
+// D 像素贴图(程序模拟 16×16)
+{ const x = scene("cd1"); body(x, CX + 12, CY, "#7fb069"); const px = (dx, dy, w, h, col) => { x.fillStyle = col; x.fillRect(CX - 8 + dx, CY - 10 + dy, w, h); };
+  px(0, 0, 16, 14, "#7fb069"); px(0, 0, 16, 4, "#c8553d"); px(3, 6, 3, 3, "#fff"); px(10, 6, 3, 3, "#fff"); px(4, 7, 1, 1, "#111"); px(11, 7, 1, 1, "#111"); px(5, 11, 6, 1, shade("#7fb069", -60)); px(1, 14, 14, 1, shade("#7fb069", -50)); }
+</script>
+</body>
+</html>
