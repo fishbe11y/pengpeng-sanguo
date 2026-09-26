@@ -69,15 +69,15 @@ describe("knockForce 击退质量(v2.2:力度 ÷ 体型;v6 半径 ×4/3)", () =>
     expect(knockForce(KNOCK_BASE, 10)).toBeCloseTo(200, 5);
   });
 
-  it("体型越大越难推:精英 r20 ×0.4,boss r29 ×0.275", () => {
-    expect(knockForce(KNOCK_BASE, 20)).toBeCloseTo(100, 5);
-    expect(knockForce(KNOCK_BASE, 29)).toBeCloseTo(200 / (29 / 10), 3);
-    expect(knockForce(KNOCK_BASE, 11)).toBeCloseTo(200 * (10 / 11), 5);
+  it("体型越大越难推:精英 r20 ×0.6,boss r29 ×0.69,杂兵 r11 钳满", () => {
+    expect(knockForce(KNOCK_BASE, 20)).toBeCloseTo(120, 5);
+    expect(knockForce(KNOCK_BASE, 29)).toBeCloseTo(200 / (29 / 12), 3);
+    expect(knockForce(KNOCK_BASE, 11)).toBe(200); // 杂兵 r11 < 蛇头 r12:质量钳制为 1
   });
 
   it("boss 高抗性叠加后几乎纹丝不动(满蓄 ×3 也只有 ≈33 冲量,飞行 ≈11px)", () => {
     const v = knockForce(KNOCK_BASE * 3, 29, 1, 0.8);
-    expect(v).toBeLessThan(45);
+    expect(v).toBeLessThan(50);
   });
 
   it("半径小于蛇头的小怪不额外放大", () => {

@@ -1,12 +1,12 @@
 import Phaser from "phaser";
 import { hex } from "../content/sanguo/palette";
 
-export const FONT_FAMILY = "Fusion Pixel 10px Monospaced SC";
+export const FONT_FAMILY = "Fusion Pixel 12px Monospaced SC";
 
 /** 像素字体设计栅格:文字必须用这个尺寸(或整数倍)渲染才对齐像素点阵。
  *  8px 最有像素味但汉字难认,12px 最易读但点阵感弱,当前用 10px 折中;
  *  三档都在 index.html 注册了 @font-face,切换只需改这两个常量 */
-export const FONT_SIZE = 10;
+export const FONT_SIZE = 12;
 
 export interface TextOpts {
   color?: string;

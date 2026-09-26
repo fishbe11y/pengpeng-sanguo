@@ -8,7 +8,7 @@
  */
 
 /** 与蛇头等大的基础半径 */
-export const PHANTOM_BASE = 10;
+export const PHANTOM_BASE = 12;
 /** 增长速率系数:增速 = GROWTH_RATE × attackSpeed(px/s) */
 export const GROWTH_RATE = 24;
 /** 上限系数:上限 = PHANTOM_BASE + CAP_BASE + range × CAP_PER_RANGE */

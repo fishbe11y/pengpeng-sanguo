@@ -111,7 +111,7 @@ export interface Knock {
  * boss 不再纹丝不动;impactSpeed 由玩法层给(撞退数值 + 蓄力 × 撞击速度)。
  * 同时把敌人分离出重叠,保证下一帧不再贴合 —— "碰到即撞击"无需记忆/滞回状态。
  */
-export function impactEnemy(e: Ball, u: Ball, impactSpeed: number, massBase = 8): void {
+export function impactEnemy(e: Ball, u: Ball, impactSpeed: number, massBase = 12): void {
   const dx = u.x - e.x;
   const dy = u.y - e.y;
   const d = Math.hypot(dx, dy) || 0.01;

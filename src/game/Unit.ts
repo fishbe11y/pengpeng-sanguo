@@ -7,7 +7,7 @@ import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
 import { HeroToken } from "./token";
 
-export const UNIT_RADIUS = 10;
+export const UNIT_RADIUS = 12;
 
 /**
  * 武将单位:原版式小圆单位,紧密相连成一条蛇;
@@ -76,7 +76,7 @@ export class Unit {
     this.gfx = scene.add.graphics().setDepth(3);
     this.token = new HeroToken(scene, def, x, y, {
       d: UNIT_RADIUS * 2,
-      charSize: 10,
+      charSize: 12,
       depth: 3.2,
     });
   }

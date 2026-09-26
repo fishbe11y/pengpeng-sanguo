@@ -54,7 +54,7 @@ import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
 const FIXED = 1 / 60;
-const FOLLOW_SPACING = 22; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
+const FOLLOW_SPACING = 26; // 串珠式:圆与圆之间留 2px 空隙,每节独立可辨(对齐原作)
 const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(落后量≈速度/收敛率)
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
@@ -408,7 +408,7 @@ export class ArenaScene extends Phaser.Scene {
         }).setDepth(10),
       );
       this.panelTokens = this.units.map(
-        (u) => new HeroToken(this, u.def, 10, 0, { d: 14, charSize: 8, depth: 10.2 }),
+        (u) => new HeroToken(this, u.def, 10, 0, { d: 16, charSize: 10, depth: 10.2 }),
       );
       this.panelSig = sig;
     }
@@ -1920,19 +1920,19 @@ export class ArenaScene extends Phaser.Scene {
           .setScale(2),
       );
       this.choiceTexts.push(
-        makeText(this, cx, 190, p.desc, { color: hex(C.fg(0)) })
+        makeText(this, cx, 192, p.desc, { color: hex(C.fg(0)) })
           .setOrigin(0.5)
           .setDepth(31),
       );
       wrapText(this.choiceTexts[this.choiceTexts.length - 1], 108);
       this.choiceTexts.push(
-        makeText(this, cx, 213, String(i + 1), { color: hex(C.fgAlt(0)) })
+        makeText(this, cx, 220, String(i + 1), { color: hex(C.fgAlt(0)) })
           .setOrigin(0.5)
           .setDepth(31),
       );
     });
     this.choiceTexts.push(
-      makeText(this, 320, 241, `重掷 [5金]  (R)`, { color: hex(C.yellow(0)) })
+      makeText(this, 320, 246, `重掷 [5金]  (R)`, { color: hex(C.yellow(0)) })
         .setOrigin(0.5)
         .setDepth(31),
     );
@@ -1990,7 +1990,7 @@ export class ArenaScene extends Phaser.Scene {
       const hov = hot === i;
       this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
       this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
-      this.choiceGfx.strokeRoundedRect(cx - 60, 145, 120, 84, 5);
+      this.choiceGfx.strokeRoundedRect(cx - 60, 145, 120, 92, 5);
     });
   }
 
