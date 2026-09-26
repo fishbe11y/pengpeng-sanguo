@@ -502,8 +502,8 @@ export class ArenaScene extends Phaser.Scene {
       this.panelGfx.fillRect(x, 26, 4, 10);
       const idx = chips.indexOf(c);
       this.synImgs[idx]?.setTexture(CHIP_CLASS[c.name] ? CLASS_ICON[CHIP_CLASS[c.name]] : "class-spear");
-      this.synImgs[idx]?.setPosition(x + 9, 20).setVisible(true);
-      this.synTexts[idx].setPosition(x + 14, 14);
+      this.synImgs[idx]?.setPosition(x + 9, 27).setVisible(true);
+      this.synTexts[idx].setPosition(x + 14, 26);
       x += 18 + c.name.length * FONT_SIZE + 12;
     }
   }
