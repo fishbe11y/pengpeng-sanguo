@@ -75,6 +75,9 @@ interface PendingSpawn {
 /** 军师锦囊 4 选 1:卡片几何。绘制/悬停/点击三处共用,判定必须等于画面(480 时代曾错位) */
 const CHOICE = { cx0: 95, gap: 150, w: 120, h: 92, y: 145 } as const;
 
+/** 暂停面板开关行 y(震屏/伤害数字/静音):点击区与下划线由此派生,禁止两份手写 */
+const PAUSE_ROWS = [152, 174, 196] as const;
+
 /** 战斗场景,对应 SNKRX 的 arena.lua:关卡制(清空 max_waves 波过关进商店) */
 export class ArenaScene extends Phaser.Scene {
   private run!: RunState;
@@ -1697,19 +1700,19 @@ export class ArenaScene extends Phaser.Scene {
         label: "震屏",
         value: settings.screenShake ? "开" : "关",
         color: settings.screenShake ? C.green(0) : C.red(0),
-        y: 152,
+        y: PAUSE_ROWS[0],
       },
       {
         label: "伤害数字",
         value: settings.damageNumbers ? "开" : "关",
         color: settings.damageNumbers ? C.green(0) : C.red(0),
-        y: 174,
+        y: PAUSE_ROWS[1],
       },
       {
         label: "静音",
         value: settings.muted ? "开" : "关",
         color: settings.muted ? C.red(0) : C.green(0),
-        y: 196,
+        y: PAUSE_ROWS[2],
       },
     ];
     for (const row of rows) {
@@ -1740,28 +1743,29 @@ export class ArenaScene extends Phaser.Scene {
     g.fillRect(0, 0, VIEW.W, VIEW.H);
     g.lineStyle(1, C.fgAlt(0), 0.5);
     g.strokeRect(160, 105, 320, 160);
-    // 三个快捷开关的可点区域下划线(行 y+13)
+    // 三个快捷开关的可点区域下划线(行 y+13,与行文字同一常量派生)
     g.lineStyle(1, C.fgAlt(0), 0.3);
-    for (const ry of [165, 187, 209]) g.lineBetween(180, ry, 460, ry);
+    for (const ry of PAUSE_ROWS) g.lineBetween(180, ry + 13, 460, ry + 13);
   }
 
   private handlePauseClick(x: number, y: number): void {
     const inPanel = x >= 160 && x <= 480;
-    if (inPanel && y >= 142 && y <= 162) {
+    const row = inPanel ? PAUSE_ROWS.findIndex((ry) => y >= ry - 6 && y <= ry + 16) : -1;
+    if (row === 0) {
       settings.screenShake = !settings.screenShake;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (inPanel && y >= 164 && y <= 184) {
+    if (row === 1) {
       settings.damageNumbers = !settings.damageNumbers;
       saveSettings();
       sfx("ui");
       this.rebuildPause();
       return;
     }
-    if (inPanel && y >= 186 && y <= 206) {
+    if (row === 2) {
       toggleMuted();
       sfx("ui");
       this.updateHud();

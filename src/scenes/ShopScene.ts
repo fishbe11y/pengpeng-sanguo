@@ -37,6 +37,8 @@ const COL_CX = [150, 320, 490];
 const COL_W = UI.card.w;
 const COL_Y = 75;
 const COL_H = UI.card.h;
+/** 卡框顶:绘制与热区共用,禁止各写一份(热区=画面) */
+const CARD_TOP = COL_Y - 8;
 const LOCK_Y = 195;
 const LOCK_W = 64;
 const LOCK_H = 16;
@@ -50,6 +52,8 @@ const HERO_Y = 265;
 const HERO_COLS = 4;
 const HERO_W = 130;
 const HERO_H = 30;
+/** 英雄行步距:行布局/悬停行判定/面板高共用(曾与 HERO_H+HERO_GAP 两份手写错位 2px) */
+const HERO_STRIDE = HERO_H + 2;
 const HERO_GAP = 4;
 const WIN_X = 90;
 const WIN_Y = 86;
@@ -159,9 +163,9 @@ export class ShopScene extends Phaser.Scene {
     // 背景预览队伍:按当前 party 生成,leader 戴皇冠,在 UI 后面游走
     this.rebuildPreview();
 
-    // 卡片热区
+    // 卡片热区(与 drawCards 的卡框同一几何:CARD_TOP)
     COL_CX.forEach((cx, i) => {
-      const zone = this.add.zone(cx, COL_Y + COL_H / 2, COL_W, COL_H).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(cx, CARD_TOP + COL_H / 2, COL_W, COL_H).setInteractive({ useHandCursor: true });
       zone.on("pointerover", () => (this.hoverCard = i));
       zone.on("pointerout", () => (this.hoverCard = -1));
       zone.on("pointerdown", () => this.buyCard(i));
@@ -262,20 +266,17 @@ export class ShopScene extends Phaser.Scene {
         p.x >= HERO_X &&
         p.x < HERO_X + HERO_COLS * (HERO_W + HERO_GAP) &&
         p.y >= HERO_Y &&
-        p.y < HERO_Y + 2 * (HERO_H + HERO_GAP);
+        p.y < HERO_Y + 2 * HERO_STRIDE;
       if (inGrid) {
         const col = Math.min(HERO_COLS - 1, Math.floor((p.x - HERO_X) / (HERO_W + HERO_GAP)));
-        const row = p.y >= HERO_Y + HERO_H + HERO_GAP ? 1 : 0;
+        const row = p.y >= HERO_Y + HERO_STRIDE ? 1 : 0;
         const i = row * HERO_COLS + col;
         if (i >= 0 && i < this.run.party.length) this.hoverRow = i;
       }
     } else {
       this.hoverItem = -1;
       for (let i = 0; i < Math.min(ITEM_N, this.run.passives.length); i++) {
-        const col = i % WIN_COLS;
-        const row = Math.floor(i / WIN_COLS);
-        const x = WIN_X + 8 + col * (WIN_CELL_W + 4);
-        const y = WIN_Y + 24 + row * (WIN_CELL_H + 2);
+        const { x, y } = this.itemCellPos(i);
         if (p.x >= x - 2 && p.x <= x + WIN_CELL_W && p.y >= y - 2 && p.y <= y + WIN_CELL_H) {
           this.hoverItem = i;
           break;
@@ -448,10 +449,9 @@ export class ShopScene extends Phaser.Scene {
       const name = def?.name ?? entry.id;
       const tag = def?.levels ? ` Lv${entry.level}` : "";
       const color = def?.levels ? hex(C.fg(0)) : hex(C.fgAlt(0));
-      const col = i % WIN_COLS;
-      const row = Math.floor(i / WIN_COLS);
-      const x = WIN_X + 8 + col * (WIN_CELL_W + 4) + 6;
-      const y = WIN_Y + 24 + row * (WIN_CELL_H + 2) + 6;
+      const cell = this.itemCellPos(i);
+      const x = cell.x + 6;
+      const y = cell.y + 6;
       const iconKey = PASSIVE_ICON[entry.id];
       if (iconKey) {
         this.itemImgs.push(
@@ -646,7 +646,7 @@ export class ShopScene extends Phaser.Scene {
       const lockOn = !!this.run.lockedCards[i];
       g.fillStyle(hov ? UI.color.cardBgHover : UI.color.cardBg, 1);
       g.lineStyle(1, lockOn ? C.yellow(0) : hov ? C.fg(0) : C.fgAlt(0), lockOn ? 0.8 : hov ? 0.9 : 0.4);
-      g.strokeRoundedRect(cx - COL_W / 2, COL_Y - 8, COL_W, COL_H, UI.card.radius);
+      g.strokeRoundedRect(cx - COL_W / 2, CARD_TOP, COL_W, COL_H, UI.card.radius);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
       // 圆内字棋子由 cardTokens 子对象渲染(HeroToken),此处只画卡片框与职业标签
@@ -740,13 +740,13 @@ export class ShopScene extends Phaser.Scene {
     const g = this.panelG;
     g.clear();
     const party = this.run.party;
-    // 英雄栏面板底(2×6 全宽)
+    // 英雄栏面板底(2×4 全宽):高 = 行距 + 行高 + 上下 padding(6/2)
     g.fillStyle(0x1a1a1a, 0.72);
     g.fillRoundedRect(
       HERO_X - 4,
       HERO_Y - 6,
       HERO_COLS * (HERO_W + HERO_GAP) + 2,
-      2 * (HERO_H + HERO_GAP) + 2,
+      HERO_STRIDE + HERO_H + 8,
       5,
     );
     g.lineStyle(1, C.fgAlt(0), 0.35);
@@ -754,7 +754,7 @@ export class ShopScene extends Phaser.Scene {
       HERO_X - 4,
       HERO_Y - 6,
       HERO_COLS * (HERO_W + HERO_GAP) + 2,
-      2 * (HERO_H + HERO_GAP) + 2,
+      HERO_STRIDE + HERO_H + 8,
       5,
     );
     g.fillStyle(C.fgAlt(0), 0.85);
@@ -780,7 +780,7 @@ export class ShopScene extends Phaser.Scene {
       const col = i % HERO_COLS;
       const row = Math.floor(i / HERO_COLS);
       const x = HERO_X + col * (HERO_W + HERO_GAP);
-      const y = HERO_Y + row * (HERO_H + 2);
+      const y = HERO_Y + row * HERO_STRIDE;
       if (this.hoverRow === i) {
         g.fillStyle(C.black(2), 0.85);
         g.fillRect(x, y, HERO_W, HERO_H);
@@ -818,7 +818,7 @@ export class ShopScene extends Phaser.Scene {
       const col = this.dragIndex % HERO_COLS;
       const row = Math.floor(this.dragIndex / HERO_COLS);
       g.fillStyle(C.black(2), 0.6);
-      g.fillRect(HERO_X + col * (HERO_W + HERO_GAP), HERO_Y + row * (HERO_H + 2), HERO_W, HERO_H);
+      g.fillRect(HERO_X + col * (HERO_W + HERO_GAP), HERO_Y + row * HERO_STRIDE, HERO_W, HERO_H);
       const def = CHARACTER_BY_ID[party[this.dragIndex].id];
       this.dragToken ??= new HeroToken(this, def, this.dragX, this.dragY, {
         d: 14,
@@ -870,10 +870,7 @@ export class ShopScene extends Phaser.Scene {
     for (let i = 0; i < Math.min(ITEM_N, this.run.passives.length); i++) {
       const entry = this.run.passives[i];
       const def = PASSIVES.find((d) => d.id === entry.id);
-      const col = i % WIN_COLS;
-      const row = Math.floor(i / WIN_COLS);
-      const x = WIN_X + 8 + col * (WIN_CELL_W + 4);
-      const y = WIN_Y + 24 + row * (WIN_CELL_H + 2);
+      const { x, y } = this.itemCellPos(i);
       if (this.hoverItem === i) {
         g.fillStyle(0x262626, 1);
         g.fillRect(x - 2, y - 2, WIN_CELL_W, WIN_CELL_H);
@@ -913,9 +910,17 @@ export class ShopScene extends Phaser.Scene {
     for (const img of this.itemImgs) img.setVisible(this.itemWin);
   }
 
-  /** 锦囊窗口的关闭按钮/外部点击判定 */
+  /** 锦囊窗口格 i 的左上角(悬停/高亮/图标/文本共用,热区=画面) */
+  private itemCellPos(i: number): { x: number; y: number } {
+    return {
+      x: WIN_X + 8 + (i % WIN_COLS) * (WIN_CELL_W + 4),
+      y: WIN_Y + 24 + Math.floor(i / WIN_COLS) * (WIN_CELL_H + 2),
+    };
+  }
+
+  /** 锦囊窗口的关闭按钮/外部点击判定:热区覆盖 × 字形(WIN_X+WIN_W-12, WIN_Y+8 居中) */
   private winCloseHit(p: Phaser.Input.Pointer): boolean {
-    return p.x > WIN_X + WIN_W - 22 && p.x < WIN_X + WIN_W - 8 && p.y > WIN_Y + 4 && p.y < WIN_Y + 18;
+    return p.x > WIN_X + WIN_W - 20 && p.x < WIN_X + WIN_W - 4 && p.y > WIN_Y && p.y < WIN_Y + 16;
   }
 
   private outsideWin(p: Phaser.Input.Pointer): boolean {
