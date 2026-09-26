@@ -1,6 +1,6 @@
 {
   "name": "sanguo-rx",
-  "description": "三国题材贪吃蛇 Roguelite —— SNKRX 系统骨架的三国换皮复刻",
+  "description": "碰碰三国 —— 三国题材贪吃蛇 Roguelite,SNKRX 系统骨架的三国换皮复刻",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -32,7 +32,7 @@
   },
   "build": {
     "appId": "com.sanguo-rx.game",
-    "productName": "sanguo-rx",
+    "productName": "pengpeng-sanguo",
     "files": [
       "dist/**",
       "electron/**"

@@ -149,7 +149,7 @@ function createWindow() {
     minHeight: 270,
     autoHideMenuBar: true,
     backgroundColor: "#262626",
-    title: "三国 RX",
+    title: "碰碰三国",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

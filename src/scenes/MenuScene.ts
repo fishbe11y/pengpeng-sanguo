@@ -55,7 +55,7 @@ export class MenuScene extends Phaser.Scene {
     this.buildPreview();
 
     // 标题区
-    makeText(this, 240, 24, "三国 RX", { color: hex(C.fg(0)) })
+    makeText(this, 240, 24, "碰碰三国", { color: hex(C.fg(0)) })
       .setOrigin(0.5, 0)
       .setScale(4)
       .setDepth(5);
