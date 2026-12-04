@@ -3,3 +3,5 @@ dist/
 *.local
 .DS_Store
 .smoke-*
+# 本地 AI 工作区数据(会话记忆/缓存),不进仓库
+.workbuddy-ai/
