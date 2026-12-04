@@ -34,7 +34,8 @@ Node 版本要求 ≥ 22.12(仓库带 `.node-version`,fnm/nvm 会自动切换)�
 - **蛇身**:纯防御——挨打、弹开、犁开人群,不造成伤害;蛇头未蓄力时接触互换
 - **NG+**:第 25 关通关后 +1,敌人同步成长
 - **羁绊**:职业计数激活(枪破阵/骑铁蹄/弓齐射/谋奇谋/医悬壶),战斗内左上 chips 显示
-- **锦囊(被动)**:每 3 关 4 选 1,18 种(伤害/汲血/再生/经济……),构筑第二维度
+- **锦囊(被动)**:每 3 关 4 选 1,50 种(伤害/汲血/再生/经济/召唤……),
+  商店内可花金币升级、右键卖出回池,构筑第二维度
 - **敌人深度**:6 精英变体(疾风/自爆/头槌/铁壁/射手/巢母)、敌方弹幕、
   boss 关行为按关卡切换(群体加速/弹幕环/召唤流寇/引力圈)
 - **主菜单**:继续/新的征程/设置(音量、震屏、伤害数字);程序合成 8-bit 音效 + chiptune BGM
@@ -72,12 +73,19 @@ src/
 ## 文档
 
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 阶段路线图、每个阶段的验收标准、与原版的自定义差异记录
+- [docs/HANDOFF.md](docs/HANDOFF.md) — 项目快照、工作方式与铁律、待办任务、架构地图、设计红线
+- [docs/sessions/](docs/sessions/) — 开发会话记录:每个阶段为什么这么定、试过什么、哪里返工
+- [docs/design-ui.md](docs/design-ui.md) — UI 排版规范(尺寸/颜色/间距的唯一依据)
 - [docs/snkrx-analysis.md](docs/snkrx-analysis.md) — SNKRX 原版技术分析(架构/风格规格/全部机制条目,带原码行号,移植对照底稿)
 
 ## 风格与许可合规
 
-- 视觉风格(480×270 逻辑分辨率、13 色 + ColorRamp、代码绘制单位与敌人、棋盘格背景)
-  移植自 SNKRX 的 **MIT 许可代码**,声明见 `LICENSES/SNKRX-MIT.txt`;
-  本项目未使用 SNKRX 的任何美术、音频或字体资产
+- 视觉风格(13 色 + ColorRamp、代码绘制单位与敌人、棋盘格背景)移植自 SNKRX 的
+  **MIT 许可代码**,声明见 `LICENSES/SNKRX-MIT.txt`;本项目未使用 SNKRX 的任何美术、
+  音频或字体资产
 - 中文像素字体:[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)(OFL-1.1),
   见 `LICENSES/fusion-pixel-OFL.txt`
+- 职业图标:原用 [game-icons.net](https://game-icons.net/)(CC BY 3.0),现已改为纯文字标签,
+  声明保留在 `LICENSES/game-icons.txt`
+- **本项目自身代码未授权复用**(保留所有权利)。仓库公开用于展示与交流,
+  未经许可请勿直接用于商业项目;其中来自 SNKRX 的部分仍遵循其 MIT 许可。
