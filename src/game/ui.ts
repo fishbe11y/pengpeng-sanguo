@@ -17,17 +17,39 @@ export const UI = {
     info: C.blue(0),
     danger: C.red(0),
     ok: C.green(0),
-    panelBg: 0x1a1a1a,
-    cardBg: 0x1c1c1c,
-    cardBgHover: 0x232323,
-    modalBg: 0x1a1a1a,
+    /**
+     * 四级明度秩序(2026-12-10 借鉴青绿山水底色层级):
+     * L0 棋盘底(0x110f0c/河界 0x16130f) < L1 常驻面板(panelBg) < L2 交互器物(btnBg/cardBg)
+     * < L3 悬停/标签提亮(btnBgHover/cardBgHover/chipBg) < L4 丹金描边与 13 身份色。
+     */
+    panelBg: 0x1a1611,
+    modalBg: 0x15120d,
+    btnBg: 0x211c15,
+    btnBgHover: 0x2d251b,
+    cardBg: 0x241e16,
+    cardBgHover: 0x2f271c,
+    chipBg: 0x2d251b,
+    /**
+     * 边框专用色(2026-12-08 深底国风)。
+     * 原本边框借用 `dim`(fgAlt 灰),与"次要文字"共用一个常量 —— 两个语义绑死,
+     * 改色会连提示行文字一起变。这里拆开:边框走暗金,文字仍用 `dim`。
+     */
+    border: C.gold(0),
+    /** 强强调:印章/选中/出征(朱红,比 danger 的 red 更沉) */
+    seal: C.cinnabar(0),
   },
   panel: {
     pad: 6,
-    radius: 5,
-    alpha: 0.55,
-    alphaModal: 0.85,
-    borderAlpha: 0.35,
+    /** 圆角:国风 UI 偏直角(v2 从 5 收到 2),圆角一大就回到 SNKRX 那套观感 */
+    radius: 2,
+    /** 常驻面板不透明度:盖住棋盘格线并与玄墨底拉开 L1 明度差 */
+    alpha: 0.88,
+    alphaModal: 0.94,
+    borderAlpha: 0.45,
+    /** 双线框内框相对外框的内缩(px);0 = 不画内框 */
+    inset: 2,
+    /** 内框 alpha:比外框更淡,只做层次不抢视线 */
+    insetAlpha: 0.2,
   },
   row: {
     height: 22,
@@ -45,12 +67,12 @@ export const UI = {
   button: {
     w: 130,
     h: 28,
-    radius: 4,
+    radius: 2,
   },
   card: {
     w: 150,
     h: 122,
-    radius: 5,
+    radius: 2,
   },
   chip: {
     bar: { w: 4, h: 10 },
@@ -67,8 +89,11 @@ export const UI = {
 } as const;
 
 /**
- * 信息面板底板:panelBg + 1px 边框 + 圆角。
+ * 信息面板底板:panelBg + 暗金**双线框** + 小圆角。
  * 所有面板(侧栏/英雄栏/菜单/锦囊窗)共用,保证同观感。
+ *
+ * 双线框(外框 + 内缩 2px 的淡内框)是国风 UI 的经典形制 —— 外框定界、内框做层次;
+ * 单框会显得像网页卡片。inset=0 时退化为单框。
  */
 export function drawPanel(
   g: Phaser.GameObjects.Graphics,
@@ -78,8 +103,16 @@ export function drawPanel(
   h: number,
   opts: { modal?: boolean; borderAlpha?: number } = {},
 ): void {
-  g.fillStyle(UI.color.panelBg, opts.modal ? UI.panel.alphaModal : UI.panel.alpha);
+  g.fillStyle(
+    opts.modal ? UI.color.modalBg : UI.color.panelBg,
+    opts.modal ? UI.panel.alphaModal : UI.panel.alpha,
+  );
   g.fillRoundedRect(x, y, w, h, UI.panel.radius);
-  g.lineStyle(1, UI.color.dim, opts.borderAlpha ?? UI.panel.borderAlpha);
+  g.lineStyle(1, UI.color.border, opts.borderAlpha ?? UI.panel.borderAlpha);
   g.strokeRoundedRect(x, y, w, h, UI.panel.radius);
+  if (UI.panel.inset > 0) {
+    const i = UI.panel.inset;
+    g.lineStyle(1, UI.color.border, UI.panel.insetAlpha);
+    g.strokeRect(x + i, y + i, w - i * 2, h - i * 2);
+  }
 }

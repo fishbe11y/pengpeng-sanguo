@@ -21,14 +21,16 @@ import { PathHistory } from "../core/formation";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
+import { VIEW } from "../core/view";
 import { Unit } from "../game/Unit";
 import { sfx, toggleMuted } from "../game/audio";
-import { drawCheckerBackground } from "../game/background";
+import { drawBoardBackground } from "../game/background";
+import { drawBrushButton } from "../game/brush";
 import { GamepadNav } from "../game/gamepad";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { HeroToken } from "../game/token";
-import { UI } from "../game/ui";
 import { circleReveal, circleTransition } from "../game/transition";
+import { UI, drawPanel } from "../game/ui";
 import { platform } from "../platform";
 
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
@@ -150,7 +152,7 @@ export class ShopScene extends Phaser.Scene {
     this.preview = [];
     this.input.mouse?.disableContextMenu();
 
-    drawCheckerBackground(this);
+    drawBoardBackground(this);
     this.g = this.add.graphics().setDepth(5);
     this.panelG = this.add.graphics().setDepth(6);
     this.winG = this.add.graphics().setDepth(30);
@@ -165,7 +167,9 @@ export class ShopScene extends Phaser.Scene {
 
     // 卡片热区(与 drawCards 的卡框同一几何:CARD_TOP)
     COL_CX.forEach((cx, i) => {
-      const zone = this.add.zone(cx, CARD_TOP + COL_H / 2, COL_W, COL_H).setInteractive({ useHandCursor: true });
+      const zone = this.add
+        .zone(cx, CARD_TOP + COL_H / 2, COL_W, COL_H)
+        .setInteractive({ useHandCursor: true });
       zone.on("pointerover", () => (this.hoverCard = i));
       zone.on("pointerout", () => (this.hoverCard = -1));
       zone.on("pointerdown", () => this.buyCard(i));
@@ -637,16 +641,27 @@ export class ShopScene extends Phaser.Scene {
   private drawCards(): void {
     const g = this.g;
     g.clear();
-    // 顶部标题底板
-    g.fillStyle(0x1a1a1a, 0.5);
-    g.fillRect(0, 0, 640, 30);
+    // 顶部标题底板(L1 铺层 + 细暗金底边)
+    g.fillStyle(UI.color.panelBg, 0.76);
+    g.fillRect(0, 0, VIEW.W, 30);
+    g.fillStyle(UI.color.border, 0.22);
+    g.fillRect(0, 29, VIEW.W, 1);
     COL_CX.forEach((cx, i) => {
       const id = this.cards[i];
       const hov = this.hoverCard === i && !!id;
       const lockOn = !!this.run.lockedCards[i];
+      // 补齐实底填充(L2+ 牌面层,遮断下层棋盘线与河界带,并较 L1 面板浮起一档明度)
       g.fillStyle(hov ? UI.color.cardBgHover : UI.color.cardBg, 1);
-      g.lineStyle(1, lockOn ? C.yellow(0) : hov ? C.fg(0) : C.fgAlt(0), lockOn ? 0.8 : hov ? 0.9 : 0.4);
+      g.fillRoundedRect(cx - COL_W / 2, CARD_TOP, COL_W, COL_H, UI.card.radius);
+      g.lineStyle(
+        1,
+        lockOn ? C.yellow(0) : hov ? C.gold(3) : UI.color.border,
+        lockOn ? 0.85 : hov ? 0.95 : 0.5,
+      );
       g.strokeRoundedRect(cx - COL_W / 2, CARD_TOP, COL_W, COL_H, UI.card.radius);
+      // 双线框:静态牌面维持刻版双线语汇,与下方飞白笔触行动按钮形成"静牌/动钮"对照
+      g.lineStyle(1, lockOn ? C.yellow(0) : UI.color.border, UI.panel.insetAlpha);
+      g.strokeRect(cx - COL_W / 2 + 2, CARD_TOP + 2, COL_W - 4, COL_H - 4);
       if (!id) return;
       const def = CHARACTER_BY_ID[id];
       // 圆内字棋子由 cardTokens 子对象渲染(HeroToken),此处只画卡片框与职业标签
@@ -655,9 +670,9 @@ export class ShopScene extends Phaser.Scene {
       const total = widths.reduce((a, b) => a + b, 0) + (cls.length - 1) * 5;
       let chipX = cx - total / 2;
       cls.forEach((n, k) => {
-        g.fillStyle(0x2a2a2a, 1);
+        g.fillStyle(UI.color.chipBg, 1);
         g.fillRect(chipX, COL_Y + 53, widths[k], UI.chip.boxH);
-        g.lineStyle(1, C.fgAlt(0), 0.4);
+        g.lineStyle(1, UI.color.border, 0.45);
         g.strokeRect(chipX, COL_Y + 53, widths[k], UI.chip.boxH);
         chipX += widths[k] + 5;
       });
@@ -676,20 +691,25 @@ export class ShopScene extends Phaser.Scene {
 
   private drawButtons(): void {
     const g = this.g;
-    // 按钮行:重掷 / 升级(商店动作,米白) · 锦囊(被动背包,蓝) · 出征(离场,黄)
+    // 按钮行:重掷 / 升级(商店动作,米白) · 锦囊(被动背包,蓝) · 出征(离场,朱红)
     const labels = [
       `重掷 ${REROLL_COST}金`,
       `升级 ${XP_COST}金`,
       `锦囊 ${this.run.passives.length}`,
       "出征 ▶",
     ];
-    const colors = [hex(C.fg(0)), hex(C.fg(0)), hex(C.blue(0)), hex(C.yellow(0))];
+    const colors = [hex(C.fg(0)), hex(C.fg(0)), hex(C.blue(0)), hex(C.cinnabar(2))];
     BTN_CX.forEach((cx, i) => {
       const hov = this.hoverBtn === i;
-      g.fillStyle(hov ? 0x303030 : UI.color.panelBg, 1);
-      const border = i === 2 ? C.blue(0) : i === 3 ? C.yellow(0) : C.fgAlt(0);
-      g.lineStyle(i === 3 ? 2 : 1, border, hov ? 1 : i === 3 ? 0.9 : 0.55);
-      g.strokeRoundedRect(cx - BTN_W / 2, BTN_Y, BTN_W, BTN_H, UI.button.radius);
+      const border = i === 2 ? C.blue(0) : i === 3 ? C.cinnabar(0) : UI.color.border;
+      drawBrushButton(g, cx - BTN_W / 2, BTN_Y, BTN_W, BTN_H, {
+        fill: hov ? UI.color.btnBgHover : UI.color.btnBg,
+        border,
+        borderAlpha: hov ? 1 : i === 3 ? 0.95 : 0.72,
+        primary: i === 3,
+        active: hov,
+        seed: i,
+      });
     });
     this.drawTop();
     BTN_CX.forEach((cx, i) => {
@@ -699,9 +719,14 @@ export class ShopScene extends Phaser.Scene {
     COL_CX.forEach((cx, i) => {
       const locked = !!this.run.lockedCards[i];
       const hov = this.hoverLock === i;
-      g.fillStyle(locked ? 0x3a3210 : hov ? 0x303030 : 0x1e1e1e, 1);
-      g.lineStyle(1, locked ? C.yellow(0) : C.fgAlt(0), locked || hov ? 1 : 0.4);
-      g.strokeRoundedRect(cx - LOCK_W / 2, LOCK_Y, LOCK_W, LOCK_H, 3);
+      drawBrushButton(g, cx - LOCK_W / 2, LOCK_Y, LOCK_W, LOCK_H, {
+        fill: locked ? 0x382e14 : hov ? UI.color.btnBgHover : UI.color.btnBg,
+        border: locked ? C.yellow(0) : UI.color.border,
+        borderAlpha: locked || hov ? 0.95 : 0.62,
+        compact: true,
+        active: locked || hov,
+        seed: 10 + i,
+      });
       this.lockLabel(i, locked ? "已锁" : "锁定", locked ? hex(C.yellow(0)) : hex(C.fgAlt(0)), cx);
     });
   }
@@ -741,22 +766,7 @@ export class ShopScene extends Phaser.Scene {
     g.clear();
     const party = this.run.party;
     // 英雄栏面板底(2×4 全宽):高 = 行距 + 行高 + 上下 padding(6/2)
-    g.fillStyle(0x1a1a1a, 0.72);
-    g.fillRoundedRect(
-      HERO_X - 4,
-      HERO_Y - 6,
-      HERO_COLS * (HERO_W + HERO_GAP) + 2,
-      HERO_STRIDE + HERO_H + 8,
-      5,
-    );
-    g.lineStyle(1, C.fgAlt(0), 0.35);
-    g.strokeRoundedRect(
-      HERO_X - 4,
-      HERO_Y - 6,
-      HERO_COLS * (HERO_W + HERO_GAP) + 2,
-      HERO_STRIDE + HERO_H + 8,
-      5,
-    );
+    drawPanel(g, HERO_X - 4, HERO_Y - 6, HERO_COLS * (HERO_W + HERO_GAP) + 2, HERO_STRIDE + HERO_H + 8);
     g.fillStyle(C.fgAlt(0), 0.85);
     g.fillRect(HERO_X + 2, HERO_Y - 1, 30, 1);
     const sig = party.map((m) => `${m.id}:${m.level}`).join(",");
@@ -838,12 +848,14 @@ export class ShopScene extends Phaser.Scene {
   private drawItemWindow(): void {
     const g = this.winG;
     g.clear();
-    g.fillStyle(0x000000, 0.65);
-    g.fillRect(0, 0, 480, 270);
-    g.fillStyle(0x141414, 0.98);
-    g.fillRoundedRect(WIN_X, WIN_Y, WIN_W, WIN_H, 6);
+    g.fillStyle(0x000000, 0.72);
+    g.fillRect(0, 0, VIEW.W, VIEW.H);
+    g.fillStyle(UI.color.modalBg, 0.96);
+    g.fillRoundedRect(WIN_X, WIN_Y, WIN_W, WIN_H, UI.panel.radius);
     g.lineStyle(1, C.blue(0), 0.8);
-    g.strokeRoundedRect(WIN_X, WIN_Y, WIN_W, WIN_H, 6);
+    g.strokeRoundedRect(WIN_X, WIN_Y, WIN_W, WIN_H, UI.panel.radius);
+    g.lineStyle(1, C.blue(0), 0.24);
+    g.strokeRect(WIN_X + 2, WIN_Y + 2, WIN_W - 4, WIN_H - 4);
     g.fillStyle(C.blue(0), 0.9);
     g.fillRect(WIN_X + 8, WIN_Y + 16, WIN_W - 16, 1);
     if (!this.winTitle || !this.winTitle.active) {
@@ -872,7 +884,7 @@ export class ShopScene extends Phaser.Scene {
       const def = PASSIVES.find((d) => d.id === entry.id);
       const { x, y } = this.itemCellPos(i);
       if (this.hoverItem === i) {
-        g.fillStyle(0x262626, 1);
+        g.fillStyle(0x2a2419, 1);
         g.fillRect(x - 2, y - 2, WIN_CELL_W, WIN_CELL_H);
       }
       if (def?.levels) {

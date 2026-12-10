@@ -5,6 +5,7 @@ import { starMult } from "../core/economy";
 import { type Mods, baseMods } from "../core/mods";
 import { BASE_DEF, calculateStats } from "../core/stats";
 import type { CharacterDef, Star, StatBlock } from "../core/types";
+import { drawBrushBar } from "./brush";
 import { HeroToken } from "./token";
 
 export const UNIT_RADIUS = 12;
@@ -118,10 +119,9 @@ export class Unit {
     this.token.position(this.x, this.y);
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;
-      g.fillStyle(C.black(2), 1);
-      g.fillRect(this.x - bw / 2, this.y - UNIT_RADIUS - 3, bw, 1);
-      g.fillStyle(C.green(2), 1);
-      g.fillRect(this.x - bw / 2, this.y - UNIT_RADIUS - 3, bw * (this.hp / this.maxHp), 1);
+      drawBrushBar(g, this.x - bw / 2, this.y - UNIT_RADIUS - 5, bw, 2, this.hp / this.maxHp, C.green(2), {
+        headPress: false,
+      });
     }
   }
 

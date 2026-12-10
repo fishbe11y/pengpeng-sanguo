@@ -38,6 +38,15 @@ export const C = {
   purple: ramp(0x8e559e),
   blue2: ramp(0x4778ba),
   yellow2: ramp(0xf59f10),
+  /**
+   * 国风 UI 专用色(2026-12-08 深底国风)。
+   * 与上面 SNKRX 移植的 13 色并列而非替换:那 13 色承担**单位/敌人/职业**的身份色,
+   * 动它们会波及全部玩法可读性;这里只管 UI 边框与印章强调。
+   */
+  /** 暗金:UI 边框/描边(原借用 fgAlt 灰) */
+  gold: ramp(0xc9a25e),
+  /** 朱红:印章/选中/出征等强强调(比 red 更沉,压得住暗金) */
+  cinnabar: ramp(0xc8372d),
 };
 
 /** 0xrrggbb → '#rrggbb'(Phaser Text 用) */
@@ -57,9 +66,12 @@ export function mix(a: number, b: number): number {
  * 圆内字颜色按圆底亮度自动选(F1 棋子用):亮底(白/黄圆)用墨字,暗底用米白字;
  * 蛇首在暗底用黄字、亮底用朱红字区分。纯函数,便于 Vitest 覆盖。
  */
+export function luminance(rgb: number): number {
+  return 0.299 * ((rgb >> 16) & 255) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255);
+}
+
 export function tokenCharColor(base: number, leader: boolean): string {
-  const lum = 0.299 * ((base >> 16) & 255) + 0.587 * ((base >> 8) & 255) + 0.114 * (base & 255);
-  const light = lum > 165;
+  const light = luminance(base) > 165;
   if (leader) return light ? hex(C.red(2)) : hex(C.yellow(0));
   return light ? hex(C.black(2)) : hex(C.fg(0));
 }

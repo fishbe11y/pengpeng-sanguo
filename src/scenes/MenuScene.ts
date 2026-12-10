@@ -8,10 +8,11 @@ import { session } from "../core/session";
 import { loadSettingsInto, saveSettings, settings } from "../core/settings";
 import { Unit } from "../game/Unit";
 import { BGM_TRACK_NAMES, applyVolumes, setBgmTrack, sfx } from "../game/audio";
-import { drawCheckerBackground } from "../game/background";
+import { drawBoardBackground } from "../game/background";
 import { GamepadNav } from "../game/gamepad";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
+import { UI, drawPanel } from "../game/ui";
 import { platform } from "../platform";
 
 /** 设置行标签 → 图标 key */
@@ -56,7 +57,7 @@ export class MenuScene extends Phaser.Scene {
     loadSettingsInto();
     platform.setRichPresence("主菜单");
     this.g = this.add.graphics().setDepth(1);
-    drawCheckerBackground(this);
+    drawBoardBackground(this);
     this.buildPreview();
 
     // 标题区
@@ -231,7 +232,7 @@ export class MenuScene extends Phaser.Scene {
         const y = MENU.y + 8 + i * MENU.itemH;
         this.menuTexts.push(
           makeText(this, MENU.x + 26, y + 9, item.label, {
-            color: hex(i === this.hover ? C.yellow(0) : C.fg(0)),
+            color: hex(i === this.hover ? C.cinnabar(2) : C.fg(0)),
           })
             .setOrigin(0, 0)
             .setDepth(6),
@@ -383,10 +384,10 @@ export class MenuScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     if (this.showSettings) {
-      g.fillStyle(0x1a1a1a, 0.92);
-      g.fillRoundedRect(SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, 5);
-      g.lineStyle(1, C.fgAlt(0), 0.5);
-      g.strokeRoundedRect(SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, 5);
+      drawPanel(g, SETTINGS.x, SETTINGS.y, SETTINGS.w, SETTINGS.h, {
+        modal: true,
+        borderAlpha: 0.55,
+      });
       const top = SETTINGS.y + 8;
       for (let i = 0; i < 2; i++) {
         const y = top + i * 30;
@@ -397,21 +398,18 @@ export class MenuScene extends Phaser.Scene {
         g.fillRect(SETTINGS.sliderX, y + 3, SETTINGS.sliderW * v, 6);
       }
       // 分隔线:开关区与返回之间
-      g.lineStyle(1, C.fgAlt(0), 0.25);
+      g.lineStyle(1, UI.color.border, 0.3);
       g.lineBetween(SETTINGS.x + 14, top + 5 * 30 - 2, SETTINGS.x + SETTINGS.w - 14, top + 5 * 30 - 2);
       return;
     }
     // 菜单面板
     const h = this.items.length * MENU.itemH + 8;
-    g.fillStyle(0x1a1a1a, 0.92);
-    g.fillRoundedRect(MENU.x, MENU.y, MENU.w, h, 5);
-    g.lineStyle(1, C.fgAlt(0), 0.5);
-    g.strokeRoundedRect(MENU.x, MENU.y, MENU.w, h, 5);
-    // 选中项:左侧黄色指针三角
+    drawPanel(g, MENU.x, MENU.y, MENU.w, h, { modal: true, borderAlpha: 0.55 });
+    // 选中项:左侧朱红指针三角(印章式强强调;金色留给货币/暴击,不抢语义)
     if (this.hover >= 0 && this.hover < this.items.length) {
       const iy = MENU.y + 8 + this.hover * MENU.itemH;
       const cy = iy + MENU.itemH / 2 - 2;
-      g.fillStyle(C.yellow(0), 1);
+      g.fillStyle(C.cinnabar(2), 1);
       g.fillTriangle(MENU.x + 10, cy - 3, MENU.x + 10, cy + 3, MENU.x + 16, cy);
     }
   }

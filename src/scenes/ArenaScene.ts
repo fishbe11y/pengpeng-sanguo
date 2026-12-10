@@ -43,14 +43,16 @@ import { EnemyProjectile } from "../game/EnemyProjectile";
 import { Projectile } from "../game/Projectile";
 import { UNIT_RADIUS, Unit } from "../game/Unit";
 import { sfx, toggleMuted } from "../game/audio";
+import { drawBoardBackground } from "../game/background";
 import { HERO_PERIODICS, RAM_EFFECTS } from "../game/behaviors";
 import type { CombatWorld } from "../game/behaviors";
+import { drawBrushBar } from "../game/brush";
 import { FxLayer } from "../game/fx";
 import { GamepadNav } from "../game/gamepad";
-import { FONT_SIZE, makeText, wrapText } from "../game/text";
+import { makeText, wrapText } from "../game/text";
 import { HeroToken } from "../game/token";
-import { UI, drawPanel } from "../game/ui";
 import { circleReveal, circleTransition } from "../game/transition";
+import { UI, drawPanel } from "../game/ui";
 import { platform } from "../platform";
 import { ACH, ACH_DEFS, type AchievementId } from "../platform/achievements";
 
@@ -60,6 +62,18 @@ const FOLLOW_CONVERGE = 30; // 跟随收敛率:越高行进时链越不拉伸(�
 const MARGIN = 8;
 const SPAWN_WARN = 1.1; // 对齐原作 SpawnMarker 的 1.125s 预警时长
 const REGEN_PERIOD = 10;
+/**
+ * 羁绊 chip 几何(2026-12-08 竖排标签形制)。
+ * 羁绊名都是单字,所以宽度是常量 —— 标签 = 2px 竖条 + 3px 间隙 + 12px 字 + 2px 右衬 = 19。
+ * 面板宽度由 `synergyChipsWidth` 派生,绘制与布局共用同一常量,避免"画一套、算一套"。
+ */
+const SYNERGY_CHIP_W = 19;
+const SYNERGY_CHIP_GAP = 3;
+/** chips 行总宽(不含左右各 6px 衬边),供面板宽度自适应 */
+function synergyChipsWidth(run: RunState): number {
+  const n = synergyChips(run).length;
+  return n === 0 ? 0 : n * SYNERGY_CHIP_W + (n - 1) * SYNERGY_CHIP_GAP;
+}
 /** v4.1 球-球弹性:敌-敌法线动量交换的恢复系数(1 = 完全弹性;占位,太散可调低) */
 const BALL_ELASTIC = 0.8;
 /** v4.1 敌咬蛇身的基准撞退数值:撞退距离 ∝ (此值 + 撞击速度) ÷ 体型(占位) */
@@ -414,8 +428,10 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     // 左上信息面板(竖排):羁绊 chips 行 + 武将行(棋子 + 名字 + 血条)共用一块底板
+    // 宽度自适应 chips:满 5 羁绊时 chips 比默认 96 更宽,固定宽会让标签压在框外
     this.panelGfx.clear();
-    drawPanel(this.panelGfx, 0, 30, 96, 22 + this.units.length * 26 + 8);
+    const panelW = Math.max(96, synergyChipsWidth(this.run) + 12);
+    drawPanel(this.panelGfx, 0, 30, panelW, 22 + this.units.length * 26 + 8);
     this.drawSynergyChips();
     const sig = this.units.map((u) => `${u.def.id}:${u.level}`).join(",");
     if (sig !== this.panelSig) {
@@ -436,12 +452,9 @@ export class ArenaScene extends Phaser.Scene {
       const y = 52 + i * 26;
       this.panelTokens[i].position(12, y + 11).setLeader(u.isLeader);
       this.panelTexts[i].setPosition(24, y + 2).setColor(u.isLeader ? hex(C.yellow(0)) : hex(C.fg(0)));
-      // 血条:3px 仪表(暗轨 + 亮填充),不再是 1px 下划线
-      this.panelGfx.fillStyle(0x000000, 0.6);
-      this.panelGfx.fillRect(24, y + 16, 64, 3);
-      this.panelGfx.fillStyle(C.green(0), 1);
-      this.panelGfx.fillRect(24, y + 16, 64 * Math.max(0, u.hp / u.maxHp), 3);
-      // 蛇头行显示虚影蓄力条(当前/上限)
+      // 血条:像素飞白墨迹横杠(起笔顿锋 + 腰部提笔 + 尾端飞白枯丝)
+      drawBrushBar(this.panelGfx, 24, y + 16, 64, 3, u.hp / u.maxHp, C.green(0));
+      // 蛇头行显示虚影蓄力条(紧凑 2px 飞白锋芒,关闭向上顿笔以免贴近上方血条)
       if (u.isLeader) {
         const cap = phantomCap(u.stats.range);
         const ratio = Phaser.Math.Clamp(
@@ -449,10 +462,7 @@ export class ArenaScene extends Phaser.Scene {
           0,
           1,
         );
-        this.panelGfx.fillStyle(0x000000, 0.5);
-        this.panelGfx.fillRect(24, y + 21, 64, 2);
-        this.panelGfx.fillStyle(C.yellow(0), 0.9);
-        this.panelGfx.fillRect(24, y + 21, 64 * ratio, 2);
+        drawBrushBar(this.panelGfx, 24, y + 21, 64, 2, ratio, C.yellow(0), { headPress: false });
       }
     }
     this.drawPhantom();
@@ -509,12 +519,16 @@ export class ArenaScene extends Phaser.Scene {
     }
     let x = 6;
     for (const c of chips) {
-      this.panelGfx.fillStyle(c.color, 1);
-      // 色块与文字同中心:文字 12px 占 y36..48,块 4×10 对齐 y37..47
-      this.panelGfx.fillRect(x, 37, 4, 10);
       const idx = chips.indexOf(c);
-      this.synTexts[idx].setPosition(x + 9, 36);
-      x += 8 + c.name.length * FONT_SIZE + 10;
+      const w = SYNERGY_CHIP_W;
+      // 竖排标签形制(2026-12-08):左侧 2px 身份色竖条 + 文字,底板压一层极淡的同色
+      // ——比原来的 4×10 色块更像"标签",也跟面板的双线框语汇一致
+      this.panelGfx.fillStyle(c.color, 0.1);
+      this.panelGfx.fillRect(x, 35, w, 13);
+      this.panelGfx.fillStyle(c.color, 1);
+      this.panelGfx.fillRect(x, 35, 2, 13);
+      this.synTexts[idx].setPosition(x + 5, 36);
+      x += w + SYNERGY_CHIP_GAP;
     }
   }
 
@@ -1739,12 +1753,11 @@ export class ArenaScene extends Phaser.Scene {
     const g = this.pauseGfx;
     g.clear();
     if (!this.paused) return;
-    g.fillStyle(UI.color.modalBg, UI.panel.alphaModal);
+    g.fillStyle(0x000000, 0.74);
     g.fillRect(0, 0, VIEW.W, VIEW.H);
-    g.lineStyle(1, C.fgAlt(0), 0.5);
-    g.strokeRect(160, 105, 320, 160);
+    drawPanel(g, 160, 105, 320, 160, { modal: true, borderAlpha: 0.55 });
     // 三个快捷开关的可点区域下划线(行 y+13,与行文字同一常量派生)
-    g.lineStyle(1, C.fgAlt(0), 0.3);
+    g.lineStyle(1, UI.color.border, 0.3);
     for (const ry of PAUSE_ROWS) g.lineBetween(180, ry + 13, 460, ry + 13);
   }
 
@@ -2018,15 +2031,19 @@ export class ArenaScene extends Phaser.Scene {
 
   private drawPassiveOverlay(): void {
     this.choiceGfx.clear();
-    this.choiceGfx.fillStyle(UI.color.modalBg, UI.panel.alphaModal);
+    this.choiceGfx.fillStyle(0x000000, 0.76);
     this.choiceGfx.fillRect(0, 0, VIEW.W, VIEW.H);
     const hot = this.hoverChoice;
-    this.choices.forEach((p, i) => {
+    this.choices.forEach((_p, i) => {
       const cx = CHOICE.cx0 + i * CHOICE.gap;
       const hov = hot === i;
-      this.choiceGfx.fillStyle(hov ? 0x2e2e2e : 0x1e1e1e, 1);
-      this.choiceGfx.lineStyle(1, hov ? C.fg(0) : C.fgAlt(0), hov ? 1 : 0.5);
-      this.choiceGfx.strokeRoundedRect(cx - CHOICE.w / 2, CHOICE.y, CHOICE.w, CHOICE.h, 5);
+      const x = cx - CHOICE.w / 2;
+      this.choiceGfx.fillStyle(hov ? UI.color.cardBgHover : UI.color.cardBg, 1);
+      this.choiceGfx.fillRoundedRect(x, CHOICE.y, CHOICE.w, CHOICE.h, UI.card.radius);
+      this.choiceGfx.lineStyle(1, hov ? C.gold(3) : UI.color.border, hov ? 1 : 0.55);
+      this.choiceGfx.strokeRoundedRect(x, CHOICE.y, CHOICE.w, CHOICE.h, UI.card.radius);
+      this.choiceGfx.lineStyle(1, UI.color.border, UI.panel.insetAlpha);
+      this.choiceGfx.strokeRect(x + 2, CHOICE.y + 2, CHOICE.w - 4, CHOICE.h - 4);
     });
   }
 
@@ -2091,23 +2108,6 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private drawBackground(): void {
-    const g = this.add.graphics().setDepth(0);
-    // 近黑的深灰棋盘格:压暗环境,让彩色单位跳出来(对齐原作对比度策略)
-    g.fillStyle(0x232323, 1);
-    for (let i = 0; i < Math.ceil(VIEW.W / 22); i++) {
-      for (let j = 0; j < Math.ceil(VIEW.H / 22); j++) {
-        if ((i + j) % 2 === 0) g.fillRect(i * 22, j * 22, 22, 22);
-      }
-    }
-    // 暗星点:15px 网格(对齐原作星星行距)
-    g.fillStyle(0x2a2a2a, 1);
-    for (let x = 0; x < VIEW.W; x += 15) {
-      for (let y = 0; y < VIEW.H; y += 15) {
-        g.fillRect(x + 7, y + 7, 1, 1);
-      }
-    }
-    // 四周墙
-    g.lineStyle(1, C.fgAlt(0), 0.4);
-    g.strokeRect(1, 1, VIEW.W - 2, VIEW.H - 2);
+    drawBoardBackground(this);
   }
 }

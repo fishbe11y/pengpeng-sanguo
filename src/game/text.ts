@@ -4,9 +4,30 @@ import { hex } from "../content/sanguo/palette";
 export const FONT_FAMILY = "Fusion Pixel 12px Monospaced SC";
 
 /** 像素字体设计栅格:文字必须用这个尺寸(或整数倍)渲染才对齐像素点阵。
- *  8px 最有像素味但汉字难认,12px 最易读但点阵感弱,当前用 10px 折中;
+ *  8px 最有像素味但汉字难认,12px 最易读但点阵感弱;
  *  三档都在 index.html 注册了 @font-face,切换只需改这两个常量 */
 export const FONT_SIZE = 12;
+
+/**
+ * 点阵档位 → 字族名。**关键**:每一档点阵字体是独立设计的字形,不是同一套字形的缩放。
+ * 用 12px 字族去渲染 fontSize=10px 会发生 0.83 倍非整数缩放,笔画被抽稀;
+ * 再经 pixelate() 的 alpha 阈值化,残缺笔画直接被砍成透明 —— 这就是历史上
+ * "兵"字缺笔画、10px 侧栏字发虚的根因(2026-12-08 修复)。
+ * 档位不在表内时回退到 12px 字族。
+ */
+const FAMILY_BY_SIZE: Record<number, string> = {
+  8: "Fusion Pixel 8px Monospaced SC",
+  10: "Fusion Pixel 10px Monospaced SC",
+  12: FONT_FAMILY,
+};
+
+/** 全部点阵档位(BootScene 预加载用,漏加载会静默回退到系统字体) */
+export const FONT_SIZES = Object.keys(FAMILY_BY_SIZE).map(Number);
+
+/** 按字号取对应点阵字族;未知档位回退 12px */
+export function familyFor(size: number): string {
+  return FAMILY_BY_SIZE[size] ?? FONT_FAMILY;
+}
 
 export interface TextOpts {
   color?: string;
@@ -43,9 +64,10 @@ export function makeText(
   content: string,
   opts: TextOpts = {},
 ): Phaser.GameObjects.Text {
+  const size = opts.size ?? FONT_SIZE;
   const t = scene.add.text(x, y, content, {
-    fontFamily: `"${FONT_FAMILY}"`,
-    fontSize: `${opts.size ?? FONT_SIZE}px`,
+    fontFamily: `"${familyFor(size)}"`,
+    fontSize: `${size}px`,
     color: opts.color ?? hex(0xdadada),
   });
   t.setResolution(1);

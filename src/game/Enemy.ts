@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { C, hex, shade } from "../content/sanguo/palette";
 import type { EnemyDef } from "../core/types";
+import { drawBrushBar } from "./brush";
 import { makeText } from "./text";
 
 /**
@@ -161,10 +162,17 @@ export class Enemy {
     }
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = this.def.radius * 2;
-      g.fillStyle(C.black(2), 1);
-      g.fillRect(this.x - bw / 2, this.y - this.def.radius - 4, bw, 1);
-      g.fillStyle(C.red(2), 1);
-      g.fillRect(this.x - bw / 2, this.y - this.def.radius - 4, bw * (this.hp / this.maxHp), 1);
+      const bh = this.def.radius >= 20 ? 3 : 2;
+      drawBrushBar(
+        g,
+        this.x - bw / 2,
+        this.y - this.def.radius - (bh + 3),
+        bw,
+        bh,
+        this.hp / this.maxHp,
+        C.red(2),
+        { headPress: bh >= 3 },
+      );
     }
   }
 
