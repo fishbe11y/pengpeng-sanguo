@@ -2,9 +2,8 @@
 
 状态:✅ 已完成 · 🔜 下一站 · 🕐 计划中。
 每个阶段完成时在本文档补充"实际交付清单"并勾选。
-原版机制细节的对照底稿(全部条目带原码行号)见 [snkrx-analysis.md](snkrx-analysis.md) 与 [snkrx-heroes.md](snkrx-heroes.md);内容补齐实施计划见 [plan-content-gaps.md](plan-content-gaps.md)。
-**新会话开工前先读 [HANDOFF.md](HANDOFF.md)** —— 项目快照、工作方式与铁律、待办任务(T1-T6)、架构地图、设计红线都在那里。
-各阶段的开发过程(为什么这么定、试过什么、哪里返工)见 [sessions/](sessions/README.md)。
+策划案总览见 [README.md](README.md)，核心玩法见 [01-gameplay.md](01-gameplay.md)，UI 规范见 [02-ui-ux.md](02-ui-ux.md)。
+原版机制细节的对照底稿(全部条目带原码行号)见 [reference/snkrx-analysis.md](reference/snkrx-analysis.md) 与 [reference/snkrx-heroes.md](reference/snkrx-heroes.md)。
 
 ---
 

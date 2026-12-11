@@ -5,7 +5,7 @@
 
 本项目以 [SNKRX](https://github.com/a327ex/SNKRX) 的系统骨架为参考做 TypeScript 复刻,
 在其上替换为三国题材与自己的玩法,最终目标具备 Steam 发行能力。
-路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+策划案总览见 [docs/README.md](docs/README.md)，路线图见 [docs/03-roadmap.md](docs/03-roadmap.md)。
 
 ## 运行
 
@@ -84,11 +84,11 @@ src/
 
 ## 文档
 
-- [docs/ROADMAP.md](docs/ROADMAP.md) — 阶段路线图、每个阶段的验收标准、与原版的自定义差异记录
-- [docs/HANDOFF.md](docs/HANDOFF.md) — 项目快照、工作方式与铁律、待办任务、架构地图、设计红线
-- [docs/sessions/](docs/sessions/) — 开发会话记录:每个阶段为什么这么定、试过什么、哪里返工
-- [docs/design-ui.md](docs/design-ui.md) — UI 排版规范(尺寸/颜色/间距的唯一依据)
-- [docs/snkrx-analysis.md](docs/snkrx-analysis.md) — SNKRX 原版技术分析(架构/风格规格/全部机制条目,带原码行号,移植对照底稿)
+- [docs/README.md](docs/README.md) — 策划案总览（One-Pager 与文档目录）
+- [docs/01-gameplay.md](docs/01-gameplay.md) — 核心玩法与战斗系统（撞击/虚影/轮换/流派与属性定义）
+- [docs/02-ui-ux.md](docs/02-ui-ux.md) — UI/UX 与视觉规范（尺寸/颜色/间距的唯一依据）
+- [docs/03-roadmap.md](docs/03-roadmap.md) — 版本路线图、阶段交付记录与差异决策
+- [docs/reference/](docs/reference/) — SNKRX 原版参考底稿（`snkrx-analysis.md` / `snkrx-heroes.md`）
 
 ## 风格与许可合规
 
