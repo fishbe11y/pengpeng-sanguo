@@ -1,3 +1,6 @@
+import type { PeriodicDef, RamEffect } from "./combat";
+import type { Mods } from "./mods";
+
 export type ClassId =
   | "spear"
   | "cavalry"
@@ -128,6 +131,12 @@ export interface CharacterDef {
   ramMult3?: number;
   /** 撞击暴击:本人交换按概率打倍率(chance3 = 3★ 概率) */
   ramCrit?: { chance: number; mult: number; chance3?: number };
+  /** 常驻光环（单点定义，computeMods 自动聚合） */
+  aura?: (m: Mods, level: Star) => void;
+  /** 蛇头撞击特效（单点定义，RAM_EFFECTS 自动派生） */
+  onRam?: RamEffect;
+  /** 周期性自动动作（单点定义，HERO_PERIODICS 自动派生） */
+  periodic?: PeriodicDef;
 }
 
 export interface EnemyDef {

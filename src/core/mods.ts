@@ -27,6 +27,8 @@ export interface Mods {
   projSpeedMult: number;
   /** 利息上限额外 +N */
   interestCapBonus: number;
+  /** 过关商店经验额外 +N(军师) */
+  shopXpBonus: number;
   /** 过关金币倍率 */
   goldGainMult: number;
   /** 击杀额外掉金概率(佣兵羁绊,0-1) */
@@ -101,6 +103,7 @@ export function baseMods(): Mods {
     healOnHurtPct: 0,
     projSpeedMult: 1,
     interestCapBonus: 0,
+    shopXpBonus: 0,
     goldGainMult: 1,
     goldDropChance: 0,
     killHeal: 0,

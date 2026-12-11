@@ -45,10 +45,6 @@ export const GOLD_GAINED: Array<[number, number]> = [
 
 export const LEVELS_PER_LOOP = 25;
 
-export function maxWavesFor(level: number): number {
-  return MAX_WAVES[(level - 1) % LEVELS_PER_LOOP];
-}
-
 /**
  * 时限制每关时长(秒):v2.1"吃吃吃"轮次(Brotato 式连续刷怪)的占位数值。
  * base = 30 + 6/关(cap 90),boss 关 ×1.5;平衡期再调。
@@ -87,7 +83,7 @@ export interface StatScale {
  */
 export function statScale(level: number, ngPlus = 0, boss = false): StatScale {
   const idx = (((level - 1) % 25) + 25) % 25;
-  const ng = Math.pow(1.07, ngPlus); // 原版周目复利系数
+  const ng = 1.07 ** ngPlus; // 原版周目复利系数
   if (boss) {
     const y = BOSS_Y[idx];
     return {

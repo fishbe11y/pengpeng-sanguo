@@ -295,7 +295,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildPreview(): void {
-    this.preview = Object.values(CHARACTER_BY_ID).map((def, i) => new Unit(this, def, 320 - i * 26, 270, 1));
+    this.preview = Object.values(CHARACTER_BY_ID)
+      .slice(0, 8)
+      .map((def, i) => new Unit(this, def, 320 - i * 26, 270, 1));
     for (const u of this.preview) u.depth = 2;
     this.previewPath.push({ x: 320, y: 270 });
   }

@@ -12,6 +12,29 @@ export interface HeroTokenOpts {
   depth?: number;
 }
 
+/** F1 圆内字字号分档(原生点阵 8/10/12px):敌我棋子共用同一分档规则 */
+export function glyphSizeForRadius(radius: number): 8 | 10 | 12 {
+  return radius >= 18 ? 12 : radius >= 10 ? 10 : 8;
+}
+
+/** F1 棋子内圈环绘制:敌我棋子共用同一笔触与缩放公式 */
+export function drawTokenInnerRing(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  bodyColor: number,
+  darken = -70,
+): void {
+  g.lineStyle(1, shade(bodyColor, darken), 1);
+  if (rx === ry) {
+    g.strokeCircle(x, y, Math.max(rx - 1.5, 3));
+  } else {
+    g.strokeEllipse(x, y, Math.max(rx * 2 - 2, 4), Math.max(ry * 2 - 2, 4));
+  }
+}
+
 /**
  * 武将棋子(F1 圆内字)——唯一模型:身份色圆 + 外描边 + 内圈环 + 名末字。
  * 所有出现武将形象的地方共用本组件:
@@ -64,8 +87,9 @@ export class HeroToken {
     g.fillEllipse(0, 0, this.opts.d * sx, this.opts.d * sy);
     g.lineStyle(1, shade(this.def.color, -2), flash ? 0 : 1);
     g.strokeEllipse(0, 0, this.opts.d * sx, this.opts.d * sy);
-    g.lineStyle(1, shade(this.def.color, -70), flash ? 0 : 1);
-    g.strokeEllipse(0, 0, this.opts.d * sx - 2, this.opts.d * sy - 2);
+    if (!flash) {
+      drawTokenInnerRing(g, 0, 0, (this.opts.d * sx) / 2, (this.opts.d * sy) / 2, this.def.color);
+    }
     this.charText.setVisible(!flash);
   }
 

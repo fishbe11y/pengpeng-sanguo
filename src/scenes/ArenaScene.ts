@@ -5,8 +5,8 @@ import { C, hex } from "../content/sanguo/palette";
 import {
   type PassiveDef,
   computeMods,
+  dispatchPassiveHook,
   drawPassives,
-  hasPassive,
   synergyChips,
 } from "../content/sanguo/passives";
 import {
@@ -17,6 +17,7 @@ import {
   statScale,
 } from "../content/sanguo/tables";
 import { recordAchievementUnlocked } from "../core/achievements";
+import type { PassiveCombatWorld } from "../core/combat";
 import { SpatialHash, ballImpact, circleOverlap, impactEnemy, knock, stepKnock } from "../core/collision";
 import { type RunState, addShopXp, freshRun, interestOf } from "../core/economy";
 import { PathHistory } from "../core/formation";
@@ -113,6 +114,7 @@ export class ArenaScene extends Phaser.Scene {
   private readonly rng = new Rng();
   private fx!: FxLayer;
   private world!: CombatWorld;
+  private passiveWorld!: PassiveCombatWorld;
   private betweenTimer = 2.2; // 开局 3-2-1 倒计时(期间不计时不刷怪)
   /** v2.1 吃吃吃轮次:本关时限 / 剩余 / 刷怪计时 / 已吃数 */
   private roundTotal = 30;
@@ -252,7 +254,8 @@ export class ArenaScene extends Phaser.Scene {
           }),
         );
       },
-      dealDamage: (target, dmg, dirX, dirY, force) => this.damageEnemy(target, dmg, dirX, dirY, force),
+      dealDamage: (target, dmg, dirX, dirY, force) =>
+        this.damageEnemy(target as Enemy, dmg, dirX, dirY, force),
       // 延时爆点(黄月英/陆逊/司马懿):到点对圆内敌人结算,方向由圆心外推
       delayedBlast: (x, y, r, dmg, delay) => {
         this.blasts.push({ t: delay, x, y, r, dmg });
@@ -287,6 +290,53 @@ export class ArenaScene extends Phaser.Scene {
       },
       healLowestUnit: (amount) => this.healLowest(amount),
       blessLowestUnit: () => this.blessLowestUnit(),
+    };
+    const sceneRef = this;
+    this.passiveWorld = {
+      units: this.units,
+      enemies: this.enemies,
+      fx: this.fx,
+      rng: this.rng,
+      get strategistCount() {
+        return sceneRef.strategistCount;
+      },
+      get lastStandApplied() {
+        return sceneRef.lastStandApplied;
+      },
+      set lastStandApplied(v: boolean) {
+        sceneRef.lastStandApplied = v;
+      },
+      queryEnemies: (x, y, r) => this.hash.query(x, y, r),
+      dealDamage: (target, dmg, dirX, dirY, force, opts) =>
+        this.damageEnemy(target as Enemy, dmg, dirX, dirY, force, opts),
+      knockEnemy: (target, dirX, dirY, force) => knock(target as Enemy, dirX, dirY, force),
+      spawnProjectile: (x, y, vx, vy, dmg, color, opts) => {
+        if (opts?.playSfx !== false) sfx("shoot");
+        this.projectiles.push(
+          new Projectile(this, {
+            x,
+            y,
+            vx,
+            vy,
+            dmg: opts?.rawDmg ? dmg : dmg * this.mods.projDmgMult,
+            color,
+            pierce: opts?.pierce,
+            homing: opts?.homing,
+            ttl: opts?.ttl,
+          }),
+        );
+      },
+      addGold: (amount, x, y) => {
+        this.run.gold += amount;
+        this.fx.damageText(x, y, `+${amount}金`, hex(C.yellow(0)), 2);
+        this.updateHud();
+      },
+      triggerHarden: (duration, x, y) => {
+        this.hardenT = duration;
+        this.fx.hitCircle(x, y, 14, C.white(-1));
+      },
+      shake: (duration, intensity) => this.shakeFx(duration, intensity),
+      message: (text, color) => this.message(text, color),
     };
 
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
@@ -554,7 +604,6 @@ export class ArenaScene extends Phaser.Scene {
     this.stepFollowers(dt);
     for (const u of this.units) {
       u.hitFlash = Math.max(0, u.hitFlash - dt);
-      u.attackFlash = Math.max(0, u.attackFlash - dt);
       u.showHpT = Math.max(0, u.showHpT - dt);
     }
     // 吐纳/悬壶:每 10s 按比例回血
@@ -572,7 +621,7 @@ export class ArenaScene extends Phaser.Scene {
     this.punishT -= dt;
     if (this.punishT <= 0) {
       this.punishT = 5;
-      this.divinePunishment();
+      dispatchPassiveHook(this.run, "onPeriodic5s", this.passiveWorld);
     }
     // 英雄周期动作(木鹿/沮授/徐庶/糜夫人)
     this.stepHeroPeriodics(dt);
@@ -873,7 +922,13 @@ export class ArenaScene extends Phaser.Scene {
       for (const o of this.hash.query(e.x, e.y, e.radius + 16)) {
         if (o === e || !o.alive) continue;
         if (circleOverlap(e.x, e.y, e.radius, o.x, o.y, o.radius)) {
+          const relSpd = Math.hypot(e.kx - o.kx, e.ky - o.ky);
           ballImpact(e, o, 0, BALL_ELASTIC);
+          // 保龄球连撞(design-core §3.2):被高速撞飞的敌人撞到同伴时造成碰撞伤害
+          if (relSpd > 130) {
+            const bowlDmg = Math.max(2, Math.round(relSpd / 20));
+            this.damageEnemy(o, bowlDmg, 0, 0, 0, { silent: true });
+          }
         }
       }
       // 撞墙后果:wallSlam 标记(张飞/马超)吃 3 倍;道具系对高速被推的敌人生效
@@ -889,31 +944,7 @@ export class ArenaScene extends Phaser.Scene {
         this.fx.hitCircle(cx, cy, 10, C.orange(0));
       }
       if (hitWall && pushSpd > 100) {
-        if (hasPassive(this.run, "heavy_impact")) {
-          this.damageEnemy(e, pushSpd / 25, 0, 0, 0);
-          this.fx.hitCircle(cx, cy, 8, C.orange(0));
-        }
-        if (hasPassive(this.run, "tremor")) {
-          for (const o of this.hash.query(cx, cy, 34)) {
-            if (o.alive && circleOverlap(cx, cy, 30, o.x, o.y, o.radius)) {
-              this.damageEnemy(o, pushSpd / 50, (o.x - cx) / 30 || 0, 0, 60);
-            }
-          }
-          this.fx.hitCircle(cx, cy, 30, C.orange(0));
-        }
-        if (hasPassive(this.run, "fracture")) {
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2;
-            this.world.spawnProjectile(
-              cx,
-              cy,
-              Math.cos(a) * 150,
-              Math.sin(a) * 150,
-              Math.max(4, pushSpd / 40),
-              C.orange(0),
-            );
-          }
-        }
+        dispatchPassiveHook(this.run, "onEnemyWallSlam", this.passiveWorld, e, cx, cy, pushSpd);
       }
       e.x = cx;
       e.y = cy;
@@ -1420,29 +1451,7 @@ export class ArenaScene extends Phaser.Scene {
         }
       }
       if (this.mods.killHeal > 0) this.healLowest(this.mods.killHeal);
-      // 幸运:击杀 8% 掉 2 金(原版为攻击标记掉落,简化为击杀判定,金额自定)
-      if (hasPassive(this.run, "lucky_strike") && Math.random() < 0.08) {
-        this.run.gold += 2;
-        this.fx.damageText(e.x, e.y - e.def.radius - 12, "+2金", hex(C.yellow(0)), 2);
-        this.updateHud();
-      }
-      // 献祭匕:射出伤害=死者最大生命的追踪匕首(原版 enemies.lua:646-655 dmg=max_hp)
-      if (hasPassive(this.run, "ceremonial_dagger")) {
-        const a = this.rng.float(0, Math.PI * 2);
-        sfx("shoot");
-        this.projectiles.push(
-          new Projectile(this, {
-            x: e.x + Math.cos(a) * 8,
-            y: e.y + Math.sin(a) * 8,
-            vx: Math.cos(a) * 250,
-            vy: Math.sin(a) * 250,
-            dmg: Math.max(1, Math.round(e.maxHp)),
-            color: C.red(0),
-            homing: true,
-            ttl: 4,
-          }),
-        );
-      }
+      dispatchPassiveHook(this.run, "onEnemyKill", this.passiveWorld, e);
     }
   }
 
@@ -1499,16 +1508,6 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private divinePunishment(): void {
-    if (!hasPassive(this.run, "divine_punishment") || this.strategistCount === 0) return;
-    const targets = this.enemies.filter((e) => e.alive);
-    if (targets.length === 0) return;
-    this.shakeFx(80, 0.004);
-    for (const e of targets) {
-      this.fx.slash(e.x, e.y - 20, e.x, e.y, C.blue(0));
-      this.damageEnemy(e, 10 * this.strategistCount, 0, 0, 0, { silent: true });
-    }
-  }
 
   private damageUnit(u: Unit, dmg: number, dirX: number, dirY: number): void {
     if (!u.alive) return;
@@ -1541,32 +1540,7 @@ export class ArenaScene extends Phaser.Scene {
         if (e.alive) this.damageEnemy(e, amount * this.mods.shareDmgPct, 0, 0, 0, { silent: true });
       }
     }
-    // 受击反应道具:豪猪术(8 向刺弹)/ 动力炸弹(震开周围敌人)
-    if (hasPassive(this.run, "porcupine_technique")) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        this.world.spawnProjectile(
-          u.x,
-          u.y,
-          Math.cos(a) * 180,
-          Math.sin(a) * 180,
-          u.stats.dmg,
-          u.def.color,
-          undefined,
-          2,
-        );
-      }
-    }
-    if (hasPassive(this.run, "kinetic_bomb")) {
-      for (const e of this.hash.query(u.x, u.y, 104)) {
-        if (!e.alive) continue;
-        if (circleOverlap(u.x, u.y, 96, e.x, e.y, e.radius)) {
-          const d = Math.hypot(e.x - u.x, e.y - u.y) || 1;
-          knock(e, (e.x - u.x) / d, (e.y - u.y) / d, 150);
-        }
-      }
-      this.fx.hitCircle(u.x, u.y, 96, C.blue(0));
-    }
+    dispatchPassiveHook(this.run, "onUnitHurt", this.passiveWorld, u);
     sfx("hit");
     this.shakeFx(60, 0.004);
     if (u.hp <= 0) {
@@ -1578,22 +1552,7 @@ export class ArenaScene extends Phaser.Scene {
       if (idx >= 0) this.units.splice(idx, 1);
       this.deaths += 1;
       this.empowerMult = 1 + this.deaths * this.mods.deathEmpower;
-      // 硬化:阵亡后 3 秒我方减伤窗口
-      if (hasPassive(this.run, "hardening")) {
-        this.hardenT = 3;
-        this.fx.hitCircle(this.units[0]?.x ?? u.x, this.units[0]?.y ?? u.y, 14, C.white(-1));
-      }
-      // 背水:只剩最后一名武将时回满血 + 全属性 20%(每次阵容只触发一次)
-      if (!this.lastStandApplied && this.units.length === 1 && hasPassive(this.run, "last_stand")) {
-        this.lastStandApplied = true;
-        const last = this.units[0];
-        last.hp = last.maxHp;
-        last.stats.dmg *= 1.2;
-        last.stats.attackSpeed *= 1.2;
-        last.stats.moveSpeed *= 1.2;
-        this.message("背水一战!", hex(C.yellow(0)));
-        this.fx.hitCircle(last.x, last.y, 18, C.yellow(0));
-      }
+      dispatchPassiveHook(this.run, "onUnitDeath", this.passiveWorld, u);
       if (idx === 0 && this.units[0]) {
         this.units[0].isLeader = true;
         this.message(`${this.units[0].def.name} 接管蛇首`, hex(C.fgAlt(0)));
@@ -1885,8 +1844,7 @@ export class ArenaScene extends Phaser.Scene {
     const income = Math.round(this.rng.int(lo, hi) * this.mods.goldGainMult);
     const interest = interestOf(this.run.gold, this.mods.interestCapBonus);
     this.run.gold += income + interest;
-    let xpGain = 1;
-    if (hasPassive(this.run, "junshi")) xpGain += 1;
+    const xpGain = 1 + this.mods.shopXpBonus;
     if (this.run.level % 2 === 0) addShopXp(this.run, xpGain);
     this.updateHud();
     sfx("coin");

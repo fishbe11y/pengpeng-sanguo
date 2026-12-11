@@ -94,7 +94,7 @@ export const SYNERGIES: SynergyDef[] = [
     name: "枪",
     color: C.red(0),
     thresholds: [2],
-    chip: () => "破阵:击退+50% 体术+50%",
+    chip: () => "破阵:冲力+50% 撞击+50%",
     apply: (m) => {
       m.knockDealtMult *= 1.5;
       m.ramDmgMult *= 1.5;
@@ -105,10 +105,10 @@ export const SYNERGIES: SynergyDef[] = [
     name: "骑",
     color: C.orange(0),
     thresholds: [2, 4],
-    chip: (lv) => (lv >= 2 ? "铁蹄·双:体术 ×2" : "铁蹄:移速+15%"),
+    chip: (lv) => (lv >= 2 ? "铁蹄·双:移速+15% 撞击×2" : "铁蹄:移速+15%"),
     apply: (m, lv) => {
+      m.moveMult *= 1.15;
       if (lv >= 2) m.ramDmgMult *= 2;
-      else m.moveMult *= 1.15;
     },
   },
   {
@@ -116,7 +116,7 @@ export const SYNERGIES: SynergyDef[] = [
     name: "弓",
     color: C.green(0),
     thresholds: [2],
-    chip: () => "齐射:攻速+12% 弹速+25%",
+    chip: () => "齐射:聚势+12% 弹速+25%",
     apply: (m) => {
       m.aspdMult *= 1.12;
       m.projSpeedMult *= 1.25;
@@ -147,7 +147,7 @@ export const SYNERGIES: SynergyDef[] = [
     name: "力",
     color: C.orange(-1),
     thresholds: [2, 4],
-    chip: (lv) => `力拨:击退 +${lv >= 2 ? 50 : 25}%`,
+    chip: (lv) => `力拨:冲力 +${lv >= 2 ? 50 : 25}%`,
     apply: (m, lv) => {
       m.knockDealtMult *= lv >= 2 ? 1.5 : 1.25;
     },
@@ -177,7 +177,7 @@ export const SYNERGIES: SynergyDef[] = [
     name: "行",
     color: C.green(-1),
     thresholds: [2, 4],
-    chip: (lv) => `游历:每激活羁绊 攻速/伤害 +${lv >= 2 ? 20 : 15}%`,
+    chip: (lv) => `游历:每激活羁绊 聚势/威力 +${lv >= 2 ? 20 : 15}%`,
     apply: (m, lv, activeCount) => {
       const bonus = (lv >= 2 ? 0.2 : 0.15) * activeCount;
       m.aspdMult *= 1 + bonus;

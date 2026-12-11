@@ -3,7 +3,7 @@ import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
 import { PASSIVE_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
-import { ITEM_XP_COST, PASSIVES, buyItemXp, itemSellPrice, itemXpNeeded } from "../content/sanguo/passives";
+import { ITEM_XP_COST, PASSIVE_BY_ID, buyItemXp, itemSellPrice, itemXpNeeded } from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
 import {
   REROLL_COST,
@@ -402,7 +402,7 @@ export class ShopScene extends Phaser.Scene {
   private buyItemClick(i: number): void {
     const entry = this.run.passives[i];
     if (!entry) return;
-    const def = PASSIVES.find((d) => d.id === entry.id);
+    const def = PASSIVE_BY_ID[entry.id];
     if (!def?.levels) {
       this.flashMsg("该道具不可升级");
       return;
@@ -431,7 +431,7 @@ export class ShopScene extends Phaser.Scene {
   private sellItemClick(i: number): void {
     const entry = this.run.passives[i];
     if (!entry) return;
-    const def = PASSIVES.find((d) => d.id === entry.id);
+    const def = PASSIVE_BY_ID[entry.id];
     const price = itemSellPrice(entry.level ?? 1);
     this.run.passives.splice(i, 1);
     this.run.gold += price;
@@ -449,7 +449,7 @@ export class ShopScene extends Phaser.Scene {
     this.itemSig = sig;
     this.itemImgs = [];
     this.itemTexts = this.run.passives.slice(0, ITEM_N).map((entry, i) => {
-      const def = PASSIVES.find((d) => d.id === entry.id);
+      const def = PASSIVE_BY_ID[entry.id];
       const name = def?.name ?? entry.id;
       const tag = def?.levels ? ` Lv${entry.level}` : "";
       const color = def?.levels ? hex(C.fg(0)) : hex(C.fgAlt(0));
@@ -881,7 +881,7 @@ export class ShopScene extends Phaser.Scene {
     // 2×4 网格:悬停高亮 + 等级/经验豆
     for (let i = 0; i < Math.min(ITEM_N, this.run.passives.length); i++) {
       const entry = this.run.passives[i];
-      const def = PASSIVES.find((d) => d.id === entry.id);
+      const def = PASSIVE_BY_ID[entry.id];
       const { x, y } = this.itemCellPos(i);
       if (this.hoverItem === i) {
         g.fillStyle(0x2a2419, 1);
@@ -911,7 +911,7 @@ export class ShopScene extends Phaser.Scene {
         .setDepth(31);
     }
     const hovered = this.hoverItem >= 0 ? this.run.passives[this.hoverItem] : undefined;
-    const hoveredDef = hovered ? PASSIVES.find((d) => d.id === hovered.id) : undefined;
+    const hoveredDef = hovered ? PASSIVE_BY_ID[hovered.id] : undefined;
     if (hovered && hoveredDef) {
       const lvTag = hoveredDef.levels ? ` Lv${hovered.level}/3` : " 不可升级";
       this.itemTip.setText(`${hoveredDef.name}${lvTag} · ${hoveredDef.desc}`).setVisible(true);

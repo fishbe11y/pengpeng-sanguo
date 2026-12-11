@@ -1,14 +1,13 @@
 import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
 import { circleOverlap } from "../core/collision";
-import type { Enemy } from "./Enemy";
-import type { Unit } from "./Unit";
+import type { CombatEnemy, CombatUnit } from "../core/combat";
 import type { CombatWorld } from "./behaviors";
 
 export type ConstructKind = "turret" | "bomb" | "critter" | "healtree";
 
-function nearestEnemy(enemies: Enemy[], x: number, y: number): Enemy | null {
-  let best: Enemy | null = null;
+function nearestEnemy(enemies: CombatEnemy[], x: number, y: number): CombatEnemy | null {
+  let best: CombatEnemy | null = null;
   let bestD = Number.POSITIVE_INFINITY;
   for (const e of enemies) {
     if (!e.alive) continue;
@@ -83,7 +82,7 @@ export class Construct {
       this.shootCd -= dt;
       if (this.shootCd <= 0) {
         this.shootCd = 2.5;
-        let target: Unit | null = null;
+        let target: CombatUnit | null = null;
         let best = Number.POSITIVE_INFINITY;
         for (const u of world.units) {
           if (!u.alive || u.hp >= u.maxHp) continue;

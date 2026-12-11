@@ -25,7 +25,6 @@ export class Unit {
   kx = 0;
   ky = 0;
   hitFlash = 0;
-  attackFlash = 0;
   /** 受击后头顶血条显示 2 秒(对齐原作 show_hp) */
   showHpT = 0;
   /** 上一帧位置(场景每帧写入):碰撞时求我方法向撞击速度用 */
@@ -104,18 +103,15 @@ export class Unit {
     const g = this.gfx;
     g.clear();
     const flash = this.hitFlash > 0;
-    // 攻击瞬间的压扁拉伸
-    const sx = this.attackFlash > 0 ? 1.2 : 1;
-    const sy = this.attackFlash > 0 ? 0.8 : 1;
-    const w = UNIT_RADIUS * 2 * sx;
+    const w = UNIT_RADIUS * 2;
     // 双层软影子(接地感)
     g.fillStyle(0x000000, 0.14);
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 2, w * 1.3, 4);
     g.fillStyle(0x000000, 0.22);
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 1, w * 0.8, 3);
-    // 本体(圆内字棋子,HeroToken 唯一模型):压扁/闪白由 token 绘制
+    // 本体(圆内字棋子,HeroToken 唯一模型):闪白由 token 绘制
     this.token.setLeader(this.isLeader);
-    this.token.redraw(sx, sy, flash);
+    this.token.redraw(1, 1, flash);
     this.token.position(this.x, this.y);
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;

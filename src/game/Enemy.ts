@@ -3,6 +3,7 @@ import { C, hex, shade } from "../content/sanguo/palette";
 import type { EnemyDef } from "../core/types";
 import { drawBrushBar } from "./brush";
 import { makeText } from "./text";
+import { drawTokenInnerRing, glyphSizeForRadius } from "./token";
 
 /**
  * 黄巾兵系敌人:灰白有机 blob(衬托彩色单位,对齐原作 Seeker 观感),
@@ -132,10 +133,9 @@ export class Enemy {
     }
     // 圆内字(F1,2026-09-26):内圈环 + 兵/贼/渠,墨字;中心眼睛随之退役(字即脸);
     // 受击/充能白身帧略去,白色团身本身就是预警
-    g.lineStyle(1, shade(body, -60), 1);
-    g.strokeCircle(this.x, this.y, Math.max(r - 1.5, 3));
+    drawTokenInnerRing(g, this.x, this.y, r, r, body, -60);
     if (!flash && !charging && this.def.radius >= 8) {
-      const fs = this.def.radius >= 18 ? 12 : this.def.radius >= 10 ? 10 : 8;
+      const fs = glyphSizeForRadius(this.def.radius);
       this.charText ??= makeText(this.sceneRef, this.x, this.y, this.glyph, {
         color: hex(C.black(2)),
         size: fs,

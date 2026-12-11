@@ -1,3 +1,5 @@
+import { circleOverlap } from "../../core/collision";
+import type { PassiveHooks } from "../../core/combat";
 import type { RunState } from "../../core/economy";
 import type { Mods } from "../../core/mods";
 import { baseMods } from "../../core/mods";
@@ -5,6 +7,7 @@ import type { Rng } from "../../core/rng";
 import type { CharacterId, ClassId } from "../../core/types";
 import { AURAS, CHARACTER_BY_ID } from "./characters";
 import { CLASSES, SYNERGIES } from "./classes";
+import { C, hex } from "./palette";
 
 /**
  * 职业羁绊 + 道具池(三国内容包)。
@@ -20,8 +23,9 @@ export interface PassiveDef {
   /** 1/2/3 级数值(原版 ts(lvl,a,b,c));缺省 = 不可升级 */
   levels?: readonly [number, number, number];
   apply: (m: Mods, level: number) => void;
+  /** 战斗事件钩子（单点定义，ArenaScene 通过 dispatchPassiveHook 统一派发） */
+  hooks?: PassiveHooks;
 }
-
 /** 取道具当前等级数值 */
 export function lv(level: number, vals: readonly [number, number, number]): number {
   return vals[Math.min(3, Math.max(1, level)) - 1];
@@ -56,7 +60,7 @@ export const PASSIVES: PassiveDef[] = [
   {
     id: "liannu",
     name: "连弩",
-    desc: "攻速 +20%",
+    desc: "聚势 +20%",
     apply: (m) => {
       m.aspdMult *= 1.2;
     },
@@ -88,7 +92,7 @@ export const PASSIVES: PassiveDef[] = [
   {
     id: "bati",
     name: "霸体",
-    desc: "体术伤害 +60%",
+    desc: "撞击伤害 +60%",
     apply: (m) => {
       m.ramDmgMult *= 1.6;
     },
@@ -96,9 +100,9 @@ export const PASSIVES: PassiveDef[] = [
   {
     id: "qianjin",
     name: "千斤",
-    desc: "被击退距离 -50%",
+    desc: "受到伤害 -15%",
     apply: (m) => {
-      m.knockResist = Math.min(0.9, m.knockResist + 0.5);
+      m.incomingDmgMult *= 0.85;
     },
   },
   {
@@ -149,23 +153,115 @@ export const PASSIVES: PassiveDef[] = [
       m.goldGainMult *= 1.25;
     },
   },
-  { id: "junshi", name: "军师", desc: "每关过关额外 +1 商店经验", apply: () => {} },
-  { id: "yizhi", name: "遗志", desc: "每阵亡一名武将,其余伤害 +6%", apply: () => {} },
+  {
+    id: "junshi",
+    name: "军师",
+    desc: "每关过关额外 +1 商店经验",
+    apply: (m) => {
+      m.shopXpBonus += 1;
+    },
+  },
+  {
+    id: "yizhi",
+    name: "遗志",
+    desc: "每阵亡一名武将,其余伤害 +6%",
+    apply: (m) => {
+      m.deathEmpower += 0.06;
+    },
+  },
   {
     id: "lueying",
     name: "掠影",
-    desc: "攻速 +10%,移速 +10%",
+    desc: "聚势 +10%,移速 +10%",
     apply: (m) => {
       m.aspdMult *= 1.1;
       m.moveMult *= 1.1;
     },
   },
   // ---- 撞墙/受击反应系(② 原版平移,unlevellable_items)----
-  { id: "heavy_impact", name: "重击", desc: "被推开的敌人撞墙受反冲伤害", apply: () => {} },
-  { id: "tremor", name: "震地", desc: "敌人撞墙时发生震波", apply: () => {} },
-  { id: "fracture", name: "碎裂", desc: "敌人撞墙时碎成 6 枚碎片", apply: () => {} },
-  { id: "porcupine_technique", name: "豪猪术", desc: "受击时向 8 方向发射刺弹", apply: () => {} },
-  { id: "kinetic_bomb", name: "动力炸弹", desc: "受击时震开周围敌人", apply: () => {} },
+  {
+    id: "heavy_impact",
+    name: "重击",
+    desc: "被推开的敌人撞墙受反冲伤害",
+    apply: () => {},
+    hooks: {
+      onEnemyWallSlam: (world, e, cx, cy, pushSpd) => {
+        world.dealDamage(e, pushSpd / 25, 0, 0, 0);
+        world.fx.hitCircle(cx, cy, 8, C.orange(0));
+      },
+    },
+  },
+  {
+    id: "tremor",
+    name: "震地",
+    desc: "敌人撞墙时发生震波",
+    apply: () => {},
+    hooks: {
+      onEnemyWallSlam: (world, _e, cx, cy, pushSpd) => {
+        for (const o of world.queryEnemies(cx, cy, 34)) {
+          if (o.alive && circleOverlap(cx, cy, 30, o.x, o.y, o.radius)) {
+            world.dealDamage(o, pushSpd / 50, (o.x - cx) / 30 || 0, 0, 60);
+          }
+        }
+        world.fx.hitCircle(cx, cy, 30, C.orange(0));
+      },
+    },
+  },
+  {
+    id: "fracture",
+    name: "碎裂",
+    desc: "敌人撞墙时碎成 6 枚碎片",
+    apply: () => {},
+    hooks: {
+      onEnemyWallSlam: (world, _e, cx, cy, pushSpd) => {
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          world.spawnProjectile(
+            cx,
+            cy,
+            Math.cos(a) * 150,
+            Math.sin(a) * 150,
+            Math.max(4, pushSpd / 40),
+            C.orange(0),
+          );
+        }
+      },
+    },
+  },
+  {
+    id: "porcupine_technique",
+    name: "豪猪术",
+    desc: "受击时向 8 方向发射刺弹",
+    apply: () => {},
+    hooks: {
+      onUnitHurt: (world, u) => {
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          world.spawnProjectile(u.x, u.y, Math.cos(a) * 180, Math.sin(a) * 180, u.stats.dmg, u.def.color, {
+            pierce: 2,
+          });
+        }
+      },
+    },
+  },
+  {
+    id: "kinetic_bomb",
+    name: "动力炸弹",
+    desc: "受击时震开周围敌人",
+    apply: () => {},
+    hooks: {
+      onUnitHurt: (world, u) => {
+        for (const e of world.queryEnemies(u.x, u.y, 104)) {
+          if (!e.alive) continue;
+          if (circleOverlap(u.x, u.y, 96, e.x, e.y, e.radius)) {
+            const d = Math.hypot(e.x - u.x, e.y - u.y) || 1;
+            world.knockEnemy(e, (e.x - u.x) / d, (e.y - u.y) / d, 150);
+          }
+        }
+        world.fx.hitCircle(u.x, u.y, 96, C.blue(0));
+      },
+    },
+  },
   // ---- ③ 敌人削弱系(原版数值 main.lua:1306-1400)----
   {
     id: "vulnerability",
@@ -301,30 +397,82 @@ export const PASSIVES: PassiveDef[] = [
     name: "献祭匕",
     desc: "击杀敌人时射出伤害=其最大生命的追踪匕首",
     apply: () => {},
+    hooks: {
+      onEnemyKill: (world, e) => {
+        const a = world.rng.float(0, Math.PI * 2);
+        world.spawnProjectile(
+          e.x + Math.cos(a) * 8,
+          e.y + Math.sin(a) * 8,
+          Math.cos(a) * 250,
+          Math.sin(a) * 250,
+          Math.max(1, Math.round(e.maxHp)),
+          C.red(0),
+          { homing: true, ttl: 4, rawDmg: true },
+        );
+      },
+    },
   },
   {
     id: "lucky_strike",
     name: "幸运",
     desc: "击杀敌人 8% 概率掉落 2 金",
     apply: () => {},
+    hooks: {
+      onEnemyKill: (world, e) => {
+        if (world.rng.bool(0.08)) {
+          world.addGold(2, e.x, e.y - e.def.radius - 12);
+        }
+      },
+    },
   },
   {
     id: "last_stand",
     name: "背水",
     desc: "只剩一名武将时回满血,全属性 +20%",
     apply: () => {},
+    hooks: {
+      onUnitDeath: (world) => {
+        if (world.lastStandApplied || world.units.length !== 1) return;
+        world.lastStandApplied = true;
+        const last = world.units[0];
+        last.hp = last.maxHp;
+        last.stats.dmg *= 1.2;
+        last.stats.attackSpeed *= 1.2;
+        last.stats.moveSpeed *= 1.2;
+        world.message("背水一战!", hex(C.yellow(0)));
+        world.fx.hitCircle(last.x, last.y, 18, C.yellow(0));
+      },
+    },
   },
   {
     id: "hardening",
     name: "硬化",
-    desc: "武将阵亡后 3 秒内我方受伤 -60%",
+    desc: "武将阵亡后 3 秒内护甲 +150%",
     apply: () => {},
+    hooks: {
+      onUnitDeath: (world, u) => {
+        const anchor = world.units[0] ?? u;
+        world.triggerHarden(3, anchor.x, anchor.y);
+      },
+    },
   },
   {
     id: "divine_punishment",
     name: "天罚",
     desc: "每 5 秒对全体敌人造成 10×谋士数 伤害",
     apply: () => {},
+    hooks: {
+      onPeriodic5s: (world) => {
+        if (world.strategistCount === 0) return;
+        const targets = world.enemies.filter((e) => e.alive);
+        if (targets.length === 0) return;
+        world.shake(80, 0.004);
+        for (const e of targets) {
+          world.fx.slash(e.x, e.y - 20, e.x, e.y, C.blue(0));
+          world.dealDamage(e, 10 * world.strategistCount, 0, 0, 0, { silent: true });
+        }
+      },
+    },
   },
   // ---- ④ 环绕弹系(psyker 原型,数值照抄原版 main.lua)----
   {
@@ -463,8 +611,20 @@ export function computeMods(run: RunState): Mods {
   return m;
 }
 
-export function hasPassive(run: RunState, id: string): boolean {
-  return run.passives.some((p) => p.id === id);
+export const PASSIVE_BY_ID: Record<string, PassiveDef> = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
+
+/** 统一派发锦囊事件钩子，消除场景层散落的 hasPassive 分支 */
+export function dispatchPassiveHook<K extends keyof PassiveHooks>(
+  run: RunState,
+  hook: K,
+  ...args: Parameters<NonNullable<PassiveHooks[K]>>
+): void {
+  for (const entry of run.passives) {
+    const fn = PASSIVE_BY_ID[entry.id]?.hooks?.[hook] as
+      | ((...a: Parameters<NonNullable<PassiveHooks[K]>>) => void)
+      | undefined;
+    if (fn) fn(...args);
+  }
 }
 
 /** 从剩余池随机抽 n 个不重复道具(排除已拥有的) */

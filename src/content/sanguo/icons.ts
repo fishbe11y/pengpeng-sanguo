@@ -1,20 +1,9 @@
-import type { ClassId } from "../../core/types";
-
 /**
  * 图标资产清单:public/icons/<key>.svg,来源 game-icons.net(CC BY 3.0,
  * 逐枚署名见 LICENSES/game-icons.txt)。白色单色贴图,运行时 setTint 上色。
  * BootScene 统一预载为 16×16 纹理;展示用 setDisplaySize 取整数倍缩放。
  */
 export const ICON_KEYS = [
-  "class-spear",
-  "class-cavalry",
-  "class-archer",
-  "class-strategist",
-  "class-healer",
-  "class-forcer",
-  "class-psyker",
-  "class-mercenary",
-  "class-explorer",
   "fengrui",
   "tiebi",
   "jixing",
@@ -65,16 +54,11 @@ export const ICON_KEYS = [
   "fracture",
   "porcupine_technique",
   "kinetic_bomb",
-  "ui-coin",
-  "ui-lock",
-  "ui-reroll",
-  "ui-upgrade",
   "ui-sfx",
   "ui-bgm",
   "ui-shake",
   "ui-dmgnum",
   "ui-track",
-  "ui-march",
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -133,29 +117,11 @@ export const PASSIVE_ICON: Readonly<Record<string, IconKey>> = {
   kinetic_bomb: "kinetic_bomb",
 };
 
-/** 职业图标(商店卡片职业 chips / 战斗羁绊 chips) */
-export const CLASS_ICON: Record<ClassId, IconKey> = {
-  spear: "class-spear",
-  cavalry: "class-cavalry",
-  archer: "class-archer",
-  strategist: "class-strategist",
-  healer: "class-healer",
-  forcer: "class-forcer",
-  psyker: "class-psyker",
-  mercenary: "class-mercenary",
-  explorer: "class-explorer",
-};
-
-/** 通用 UI 图标 */
+/** 通用 UI 图标(主菜单设置行) */
 export const UI_ICON = {
-  coin: "ui-coin",
-  lock: "ui-lock",
-  reroll: "ui-reroll",
-  upgrade: "ui-upgrade",
   sfx: "ui-sfx",
   bgm: "ui-bgm",
   shake: "ui-shake",
   dmgnum: "ui-dmgnum",
   track: "ui-track",
-  march: "ui-march",
 } as const;
