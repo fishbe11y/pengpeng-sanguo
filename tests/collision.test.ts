@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SpatialHash, ballImpact, circleOverlap, impactEnemy, knock, stepKnock } from "../src/core/collision";
+import {
+  SpatialHash,
+  ballImpact,
+  circleOverlap,
+  impactEnemy,
+  knock,
+  segmentCircleOverlap,
+  stepKnock,
+} from "../src/core/collision";
 
 describe("SpatialHash", () => {
   it("查询返回覆盖格内的候选", () => {
@@ -13,11 +21,22 @@ describe("SpatialHash", () => {
     expect(r).not.toContain("b");
   });
 
-  it("clear 后不再返回候选", () => {
+  it("clear 后不再返回候选且桶池复用正常", () => {
     const h = new SpatialHash<string>(16);
     h.insert(10, 10, "a");
     h.clear();
     expect(h.query(10, 10, 16)).toEqual([]);
+    h.insert(12, 12, "b");
+    expect(h.query(10, 10, 16)).toEqual(["b"]);
+  });
+
+  it("支持负坐标查询与复用外部 out 缓冲零分配", () => {
+    const h = new SpatialHash<string>(16);
+    h.insert(2, 2, "edge");
+    const out: string[] = ["stale"];
+    const res = h.query(2, 2, 20, out);
+    expect(res).toBe(out);
+    expect(out).toEqual(["edge"]);
   });
 });
 
@@ -82,5 +101,26 @@ describe("ballImpact 敌-敌对撞(v4.1:仅敌-敌使用,对称物理)", () => {
     expect(a.kx).toBeCloseTo(-135, 0);
     expect(b.kx).toBeCloseTo(135, 0);
     expect(b.x - a.x).toBeCloseTo(12, 5);
+  });
+});
+
+describe("segmentCircleOverlap 扫掠防穿模", () => {
+  it("高速弹幕单步跨越小目标圆心仍能命中(起点与终点均在圆外)", () => {
+    expect(segmentCircleOverlap(0, 0, 40, 0, 20, 0, 5)).toBe(true);
+  });
+
+  it("斜向擦边相切命中,超出半径未命中", () => {
+    expect(segmentCircleOverlap(0, 0, 30, 0, 15, 5, 5)).toBe(true);
+    expect(segmentCircleOverlap(0, 0, 30, 0, 15, 5.1, 5)).toBe(false);
+  });
+
+  it("圆在线段延长线上但超出端点时不误判命中", () => {
+    expect(segmentCircleOverlap(0, 0, 10, 0, 20, 0, 5)).toBe(false);
+    expect(segmentCircleOverlap(0, 0, 10, 0, -6, 0, 5)).toBe(false);
+  });
+
+  it("零长度退化线段退化为点-圆判定", () => {
+    expect(segmentCircleOverlap(5, 5, 5, 5, 8, 9, 5)).toBe(true);
+    expect(segmentCircleOverlap(5, 5, 5, 5, 9, 9, 5)).toBe(false);
   });
 });

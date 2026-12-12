@@ -4,28 +4,38 @@
  */
 export class SpatialHash<T> {
   private cells = new Map<number, T[]>();
+  private pool: T[][] = [];
 
   constructor(private readonly cell = 16) {}
 
   clear(): void {
+    for (const bucket of this.cells.values()) {
+      bucket.length = 0;
+      this.pool.push(bucket);
+    }
     this.cells.clear();
   }
 
   private key(cx: number, cy: number): number {
-    // 场景坐标非负且远小于 2048 格,直接拼接即可
-    return cx * 4096 + cy;
+    // 偏移 +2048 规避负格坐标(如 x-r < 0)造成的哈希冲突
+    return (cx + 2048) * 4096 + (cy + 2048);
   }
 
   insert(x: number, y: number, data: T): void {
     const k = this.key(Math.floor(x / this.cell), Math.floor(y / this.cell));
     const bucket = this.cells.get(k);
-    if (bucket) bucket.push(data);
-    else this.cells.set(k, [data]);
+    if (bucket) {
+      bucket.push(data);
+    } else {
+      const fresh = this.pool.pop() ?? [];
+      fresh.push(data);
+      this.cells.set(k, fresh);
+    }
   }
 
-  /** 返回圆心落在 (x,y,r) 覆盖格内的候选,精确检测由调用方完成 */
-  query(x: number, y: number, r: number): T[] {
-    const out: T[] = [];
+  /** 返回圆心落在 (x,y,r) 覆盖格内的候选,精确检测由调用方完成;传入 out 可零分配复用 */
+  query(x: number, y: number, r: number, out: T[] = []): T[] {
+    out.length = 0;
     const x0 = Math.floor((x - r) / this.cell);
     const x1 = Math.floor((x + r) / this.cell);
     const y0 = Math.floor((y - r) / this.cell);
@@ -33,7 +43,9 @@ export class SpatialHash<T> {
     for (let cx = x0; cx <= x1; cx++) {
       for (let cy = y0; cy <= y1; cy++) {
         const bucket = this.cells.get(this.key(cx, cy));
-        if (bucket) out.push(...bucket);
+        if (bucket) {
+          for (let i = 0; i < bucket.length; i++) out.push(bucket[i]);
+        }
       }
     }
     return out;
@@ -140,4 +152,32 @@ export function stepKnock(e: Knock, dt: number): void {
   const d = 0.05 ** dt;
   e.kx *= d;
   e.ky *= d;
+}
+
+/**
+ * 线段-圆扫掠重叠检测(防高速弹幕穿模):点到线段最短距离平方 <= r²,零分配零开方。
+ */
+export function segmentCircleOverlap(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  r: number,
+): boolean {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq === 0) {
+    const dx = cx - ax;
+    const dy = cy - ay;
+    return dx * dx + dy * dy <= r * r;
+  }
+  let t = ((cx - ax) * abx + (cy - ay) * aby) / lenSq;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const dx = ax + abx * t - cx;
+  const dy = ay + aby * t - cy;
+  return dx * dx + dy * dy <= r * r;
 }
