@@ -116,3 +116,26 @@ export function drawPanel(
     g.strokeRect(x + i, y + i, w - i * 2, h - i * 2);
   }
 }
+
+/** 轻量 Canvas UI 矩形盒模型:绘制与命中检测共用同一对象,杜绝热区与画面错位 */
+export interface UiRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export function rectFromCenter(cx: number, cy: number, w: number, h: number): UiRect {
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+export function rectContains(r: UiRect, px: number, py: number): boolean {
+  return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+}
+
+/** 菜单/浮层焦点环形步进 */
+export function wrapIndex(cur: number, delta: number, count: number): number {
+  if (count <= 0) return -1;
+  if (cur < 0) return delta > 0 ? 0 : count - 1;
+  return (cur + delta + count) % count;
+}
