@@ -3,7 +3,7 @@ import { CHARACTER_BY_ID, ROSTER } from "../content/sanguo/characters";
 import { CLASSES } from "../content/sanguo/classes";
 import { PASSIVE_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
-import { ITEM_XP_COST, PASSIVE_BY_ID, buyItemXp, itemSellPrice, itemXpNeeded } from "../content/sanguo/passives";
+import { PASSIVE_BY_ID } from "../content/sanguo/passives";
 import { LEVELS_PER_LOOP, SHOP_ODDS } from "../content/sanguo/tables";
 import {
   REROLL_COST,
@@ -17,12 +17,12 @@ import {
   maxUnits,
   salePrice,
 } from "../core/economy";
-import { PathHistory } from "../core/formation";
+import { ITEM_XP_COST, buyItemXp, itemXpNeeded, sellItem } from "../core/items";
 import { Rng } from "../core/rng";
 import { session } from "../core/session";
 import type { CharacterId } from "../core/types";
 import { VIEW } from "../core/view";
-import { Unit } from "../game/Unit";
+import { PreviewSnake } from "../game/PreviewSnake";
 import { sfx, toggleMuted } from "../game/audio";
 import { drawBoardBackground } from "../game/background";
 import { drawBrushButton } from "../game/brush";
@@ -30,7 +30,7 @@ import { GamepadNav } from "../game/gamepad";
 import { FONT_SIZE, makeText, wrapText } from "../game/text";
 import { HeroToken } from "../game/token";
 import { circleReveal, circleTransition } from "../game/transition";
-import { UI, drawPanel } from "../game/ui";
+import { UI, type UiRect, drawPanel, rectContains } from "../game/ui";
 import { platform } from "../platform";
 
 // 布局(自走棋式):三列卡片置顶,卡下各挂独立锁定按钮;
@@ -61,6 +61,8 @@ const WIN_X = 90;
 const WIN_Y = 86;
 const WIN_W = 460;
 const WIN_H = 170;
+const WIN_RECT: UiRect = { x: WIN_X, y: WIN_Y, w: WIN_W, h: WIN_H };
+const WIN_CLOSE_RECT: UiRect = { x: WIN_X + WIN_W - 20, y: WIN_Y, w: 16, h: 16 };
 const WIN_COLS = 2;
 const WIN_CELL_W = 220;
 const WIN_CELL_H = 28;
@@ -116,11 +118,8 @@ export class ShopScene extends Phaser.Scene {
   private dragX = 0;
   private dragY = 0;
 
-  // 背景游走的队伍预览(对齐原作商店里蛇到处爬的点睛细节)
-  private preview: Unit[] = [];
-  private previewPath = new PathHistory();
-  private previewTarget = { x: 320, y: 245 };
-  private previewTimer = 0;
+  // 背景游走的队伍预览(与主菜单共用 PreviewSnake)
+  private preview!: PreviewSnake;
 
   constructor() {
     super("shop");
@@ -149,7 +148,7 @@ export class ShopScene extends Phaser.Scene {
     this.itemTip = undefined;
     this.setItemWin(false);
     this.hoverLock = -1;
-    this.preview = [];
+    this.preview = new PreviewSnake(this, { x: 60, y: 40, w: 520, h: 280 }, 1);
     this.input.mouse?.disableContextMenu();
 
     drawBoardBackground(this);
@@ -325,7 +324,7 @@ export class ShopScene extends Phaser.Scene {
           : "左键买卡 · 卡下按钮/L 锁定(重掷保留) · R 重掷 · E 升级 · C 锦囊 · 右键卖 · 拖拽排序 · Enter 出征",
       );
     }
-    this.updatePreview(dt);
+    this.preview.step(dt);
     this.drawCards();
     this.drawButtons();
     this.drawPanel();
@@ -341,35 +340,6 @@ export class ShopScene extends Phaser.Scene {
       if (this.itemTip) this.itemTip.setVisible(false);
     }
     this.drawTop();
-  }
-
-  /** 队伍预览:leader 随机选点漫游,随从按路径历史跟随 */
-  private updatePreview(dt: number): void {
-    if (this.preview.length === 0) return;
-    const leader = this.preview[0];
-    this.previewTimer -= dt;
-    const dx = this.previewTarget.x - leader.x;
-    const dy = this.previewTarget.y - leader.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 12 || this.previewTimer <= 0) {
-      this.previewTarget = {
-        x: 60 + Math.random() * 520,
-        y: 40 + Math.random() * 280,
-      };
-      this.previewTimer = 2 + Math.random() * 3;
-    } else {
-      leader.x += (dx / d) * 42 * dt;
-      leader.y += (dy / d) * 42 * dt;
-    }
-    this.previewPath.push({ x: leader.x, y: leader.y });
-    for (let i = 1; i < this.preview.length; i++) {
-      const u = this.preview[i];
-      const target = this.previewPath.sample(i * 26);
-      const f = Math.min(1, dt * 10);
-      u.x += (target.x - u.x) * f;
-      u.y += (target.y - u.y) * f;
-    }
-    for (const u of this.preview) u.draw();
   }
 
   private rollCards(): void {
@@ -416,7 +386,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     this.run.gold -= ITEM_XP_COST;
-    const r = buyItemXp(this.run, entry.id);
+    const r = buyItemXp(this.run, entry.id, PASSIVE_BY_ID);
     if (r.leveledUp) {
       this.flashMsg(`${def.name} 升到 ${entry.level} 级!`, hex(C.yellow(0)));
       sfx("starup");
@@ -432,8 +402,7 @@ export class ShopScene extends Phaser.Scene {
     const entry = this.run.passives[i];
     if (!entry) return;
     const def = PASSIVE_BY_ID[entry.id];
-    const price = itemSellPrice(entry.level ?? 1);
-    this.run.passives.splice(i, 1);
+    const price = sellItem(this.run, entry.id);
     this.run.gold += price;
     sfx("sell");
     this.flashMsg(`卖出 ${def?.name ?? entry.id} +${price}金`, hex(C.yellow(0)));
@@ -571,16 +540,11 @@ export class ShopScene extends Phaser.Scene {
 
   /** 重建背景预览队伍(购买/卖出/升星后) */
   private rebuildPreview(): void {
-    for (const u of this.preview) u.destroy();
-    this.preview = [];
-    this.previewPath.clear();
-    this.run.party.forEach((m, i) => {
-      const u = new Unit(this, CHARACTER_BY_ID[m.id], 320 - i * 26, 255, m.level);
-      u.isLeader = i === 0;
-      u.depth = 1;
-      this.preview.push(u);
-    });
-    this.previewPath.push({ x: 320, y: 255 });
+    this.preview.rebuild(
+      this.run.party.map((m) => ({ def: CHARACTER_BY_ID[m.id], level: m.level })),
+      320,
+      255,
+    );
   }
 
   private rebuildCardUi(): void {
@@ -930,13 +894,13 @@ export class ShopScene extends Phaser.Scene {
     };
   }
 
-  /** 锦囊窗口的关闭按钮/外部点击判定:热区覆盖 × 字形(WIN_X+WIN_W-12, WIN_Y+8 居中) */
+  /** 锦囊窗口的关闭按钮/外部点击判定:与 WIN_RECT / WIN_CLOSE_RECT 共用盒模型 */
   private winCloseHit(p: Phaser.Input.Pointer): boolean {
-    return p.x > WIN_X + WIN_W - 20 && p.x < WIN_X + WIN_W - 4 && p.y > WIN_Y && p.y < WIN_Y + 16;
+    return rectContains(WIN_CLOSE_RECT, p.x, p.y);
   }
 
   private outsideWin(p: Phaser.Input.Pointer): boolean {
-    return p.x < WIN_X || p.x > WIN_X + WIN_W || p.y < WIN_Y || p.y > WIN_Y + WIN_H;
+    return !rectContains(WIN_RECT, p.x, p.y);
   }
 
   private drawTop(): void {

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { AURAS, CHARACTER_BY_ID, ROSTER } from "../src/content/sanguo/characters";
-import { computeMods, dispatchPassiveHook } from "../src/content/sanguo/passives";
-import type { CombatEnemy, CombatUnit, PassiveCombatWorld } from "../src/core/combat";
+import { PASSIVE_BY_ID, computeMods } from "../src/content/sanguo/passives";
+import type { CombatEnemy, CombatUnit, CombatWorld, PassiveCombatWorld } from "../src/core/combat";
 import { freshRun } from "../src/core/economy";
+import { dispatchPassiveHook } from "../src/core/items";
+import { baseMods } from "../src/core/mods";
 import { Rng } from "../src/core/rng";
-import { HERO_PERIODICS, RAM_EFFECTS } from "../src/game/behaviors";
+import { HERO_ON_KILL, HERO_PERIODICS, RAM_EFFECTS } from "../src/game/behaviors";
 
 function makeUnit(id: string, overrides?: Partial<CombatUnit>): CombatUnit {
   const def = CHARACTER_BY_ID[id as keyof typeof CHARACTER_BY_ID];
@@ -130,7 +132,7 @@ describe("CombatHooks 锦囊统一派发管线", () => {
     const e2 = makeEnemy({ x: 20, y: 100 });
     const { world, damaged, projectiles } = makeMockPassiveWorld({ enemies: [e1, e2] });
 
-    dispatchPassiveHook(run, "onEnemyWallSlam", world, e1, 10, 100, 200);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onEnemyWallSlam", world, e1, 10, 100, 200);
     // heavy_impact 对 e1 造成 200/25=8;tremor 对范围内 e1/e2 各造成 200/50=4
     expect(damaged.length).toBe(3);
     expect(damaged[0].dmg).toBeCloseTo(8);
@@ -151,7 +153,7 @@ describe("CombatHooks 锦囊统一派发管线", () => {
     const e = makeEnemy({ x: 140, y: 100 });
     const { world, projectiles, knocked } = makeMockPassiveWorld({ units: [u], enemies: [e] });
 
-    dispatchPassiveHook(run, "onUnitHurt", world, u);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onUnitHurt", world, u);
     expect(projectiles.length).toBe(8);
     expect(projectiles[0].pierce).toBe(2);
     expect(knocked.length).toBe(1);
@@ -164,7 +166,7 @@ describe("CombatHooks 锦囊统一派发管线", () => {
     const e = makeEnemy({ maxHp: 137.4 });
     const { world, projectiles } = makeMockPassiveWorld();
 
-    dispatchPassiveHook(run, "onEnemyKill", world, e);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onEnemyKill", world, e);
     expect(projectiles.length).toBe(1);
     expect(projectiles[0].dmg).toBe(137);
     expect(projectiles[0].rawDmg).toBe(true);
@@ -177,7 +179,7 @@ describe("CombatHooks 锦囊统一派发管线", () => {
     const survivor = makeUnit("zhangfei", { hp: 20, maxHp: 140 });
     const { world, hardens, messages } = makeMockPassiveWorld({ units: [survivor] });
 
-    dispatchPassiveHook(run, "onUnitDeath", world, dead);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onUnitDeath", world, dead);
     expect(hardens).toEqual([3]);
     expect(world.lastStandApplied).toBe(true);
     expect(survivor.hp).toBe(140);
@@ -186,7 +188,7 @@ describe("CombatHooks 锦囊统一派发管线", () => {
 
     // 再次触发不会重复叠加属性
     survivor.hp = 50;
-    dispatchPassiveHook(run, "onUnitDeath", world, dead);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onUnitDeath", world, dead);
     expect(survivor.hp).toBe(50);
     expect(survivor.stats.dmg).toBeCloseTo(12);
   });
@@ -196,13 +198,94 @@ describe("CombatHooks 锦囊统一派发管线", () => {
     run.passives.push({ id: "divine_punishment", level: 1, xp: 0 });
     const e = makeEnemy();
     const noStrat = makeMockPassiveWorld({ enemies: [e], strategistCount: 0 });
-    dispatchPassiveHook(run, "onPeriodic5s", noStrat.world);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onPeriodic5s", noStrat.world);
     expect(noStrat.damaged.length).toBe(0);
 
     const twoStrat = makeMockPassiveWorld({ enemies: [e], strategistCount: 2 });
-    dispatchPassiveHook(run, "onPeriodic5s", twoStrat.world);
+    dispatchPassiveHook(run, PASSIVE_BY_ID, "onPeriodic5s", twoStrat.world);
     expect(twoStrat.damaged.length).toBe(1);
     expect(twoStrat.damaged[0].dmg).toBe(20);
+  });
+});
+
+describe("英雄击杀钩子与确定性 RNG", () => {
+  function makeMockCombatWorld(overrides?: Partial<CombatWorld>) {
+    const critters: { x: number; y: number; dmg: number }[] = [];
+    const gold: number[] = [];
+    const damaged: CombatEnemy[] = [];
+    const world: CombatWorld = {
+      units: [],
+      enemies: [],
+      fx: {
+        hitCircle: () => {},
+        burst: () => {},
+        slash: () => {},
+        streak: () => {},
+        damageText: () => {},
+      },
+      mods: baseMods(),
+      rng: new Rng(42),
+      spawnProjectile: () => {},
+      dealDamage: (target) => {
+        damaged.push(target);
+      },
+      delayedBlast: () => {},
+      dotArea: () => {},
+      empower: () => {},
+      pullAt: () => {},
+      deployTurret: () => {},
+      deployCritter: (x, y, dmg) => {
+        critters.push({ x, y, dmg });
+      },
+      deployBomb: () => {},
+      deployHealTree: () => {},
+      placeDecoy: () => {},
+      healLowestUnit: () => {},
+      blessLowestUnit: () => {},
+      addGold: (amount) => {
+        gold.push(amount);
+      },
+      ...overrides,
+    };
+    return { world, critters, gold, damaged };
+  }
+
+  it("潘凤(panfeng)与张绣(zhangxiu)击杀钩子从 ROSTER 自动派生并按星级生效", () => {
+    const killed = makeEnemy({ x: 50, y: 60 });
+    const pf1 = makeUnit("panfeng", { level: 1 });
+    const pf3 = makeUnit("panfeng", { level: 3 });
+    const zx1 = makeUnit("zhangxiu", { level: 1 });
+    const zx3 = makeUnit("zhangxiu", { level: 3 });
+
+    const { world, critters, gold } = makeMockCombatWorld();
+    HERO_ON_KILL.panfeng?.(pf1, world, killed);
+    HERO_ON_KILL.panfeng?.(pf3, world, killed);
+    expect(critters).toHaveLength(3);
+
+    HERO_ON_KILL.zhangxiu?.(zx1, world, killed);
+    HERO_ON_KILL.zhangxiu?.(zx3, world, killed);
+    expect(gold).toEqual([1, 2]);
+  });
+
+  it("法正(fazheng)同一种子下随机爆裂目标完全可复现", () => {
+    const enemiesA = [
+      makeEnemy({ x: 10, y: 10 }),
+      makeEnemy({ x: 200, y: 200 }),
+      makeEnemy({ x: 400, y: 400 }),
+    ];
+    const enemiesB = [
+      makeEnemy({ x: 10, y: 10 }),
+      makeEnemy({ x: 200, y: 200 }),
+      makeEnemy({ x: 400, y: 400 }),
+    ];
+    const self = makeUnit("fazheng", { level: 1 });
+    const ctx = { dirX: 1, dirY: 0, impactX: 100, impactY: 100, phantomR: 12, mult: 1 };
+
+    const a = makeMockCombatWorld({ enemies: enemiesA, rng: new Rng(99) });
+    const b = makeMockCombatWorld({ enemies: enemiesB, rng: new Rng(99) });
+    RAM_EFFECTS.fazheng(self, a.world, ctx);
+    RAM_EFFECTS.fazheng(self, b.world, ctx);
+    expect(a.damaged.map((e) => e.x)).toEqual(b.damaged.map((e) => e.x));
   });
 });
 

@@ -30,6 +30,9 @@ export class Unit {
   /** 上一帧位置(场景每帧写入):碰撞时求我方法向撞击速度用 */
   px = 0;
   py = 0;
+  /** 撞击/受击压扁拉伸缩放(在固定步长内回弹至 1,静止时命中 HeroToken 脏检查跳过重绘) */
+  sx = 1;
+  sy = 1;
   /** 神佑(糜夫人 3★):下一次致死伤害免死并回满 */
   blessing = false;
   isLeader = false;
@@ -99,6 +102,24 @@ export class Unit {
     return this.stats.hp;
   }
 
+  /** 触发瞬时压扁拉伸形变(面积近似守恒:sx × sy ≈ 1) */
+  squash(sx: number, sy: number): void {
+    this.sx = sx;
+    this.sy = sy;
+  }
+
+  /** 帧率无关指数回弹到 1,接近 1 时归整以复用 HeroToken 脏缓存 */
+  stepSquash(dt: number): void {
+    if (this.sx === 1 && this.sy === 1) return;
+    const k = 1 - Math.exp(-16 * dt);
+    this.sx += (1 - this.sx) * k;
+    this.sy += (1 - this.sy) * k;
+    if (Math.abs(this.sx - 1) < 0.01 && Math.abs(this.sy - 1) < 0.01) {
+      this.sx = 1;
+      this.sy = 1;
+    }
+  }
+
   draw(): void {
     const g = this.gfx;
     g.clear();
@@ -109,9 +130,9 @@ export class Unit {
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 2, w * 1.3, 4);
     g.fillStyle(0x000000, 0.22);
     g.fillEllipse(this.x, this.y + UNIT_RADIUS * 0.9 + 1, w * 0.8, 3);
-    // 本体(圆内字棋子,HeroToken 唯一模型):闪白由 token 绘制
+    // 本体(圆内字棋子,HeroToken 唯一模型):闪白与压扁拉伸由 token 绘制(汉字保持 1:1 清晰)
     this.token.setLeader(this.isLeader);
-    this.token.redraw(1, 1, flash);
+    this.token.redraw(this.sx, this.sy, flash);
     this.token.position(this.x, this.y);
     if (this.showHpT > 0 && this.hp < this.maxHp) {
       const bw = UNIT_RADIUS * 2;

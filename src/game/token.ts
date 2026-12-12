@@ -47,6 +47,11 @@ export class HeroToken {
   private def: CharacterDef;
   private opts: HeroTokenOpts;
   private leader = false;
+  /** 脏标记缓存:常规帧无形变/闪白变化时跳过 Graphics 清空与重绘 */
+  private drawnDefId = "";
+  private drawnSx = Number.NaN;
+  private drawnSy = Number.NaN;
+  private drawnFlash = false;
 
   constructor(scene: Phaser.Scene, def: CharacterDef, x: number, y: number, opts: HeroTokenOpts) {
     this.def = def;
@@ -81,6 +86,18 @@ export class HeroToken {
 
   /** 重绘本体;战斗单位传压扁拉伸与受击闪白(闪白时环/字隐藏,白身即预警) */
   redraw(sx = 1, sy = 1, flash = false): void {
+    if (
+      this.drawnDefId === this.def.id &&
+      this.drawnSx === sx &&
+      this.drawnSy === sy &&
+      this.drawnFlash === flash
+    ) {
+      return;
+    }
+    this.drawnDefId = this.def.id;
+    this.drawnSx = sx;
+    this.drawnSy = sy;
+    this.drawnFlash = flash;
     const g = this.gfx;
     g.clear();
     g.fillStyle(flash ? C.fg(0) : this.def.color, 1);

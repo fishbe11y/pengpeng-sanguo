@@ -186,7 +186,7 @@ export const pangtong: CharacterDef = {
     const n = self.level === 3 ? 3 : 2;
     const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
     for (let k = 0; k < n && pool.length > 0; k++) {
-      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const t = pool.splice(world.rng.int(0, pool.length - 1), 1)[0];
       aoeAt(world, t.x, t.y, 30, self.stats.dmg * 1.5);
       t.slowT = Math.max(t.slowT, 2);
     }
@@ -264,8 +264,13 @@ export const panfeng: CharacterDef = {
   color: shade(classColor(["archer"]), -2),
   stats: { hp: 100, dmg: 10, attackSpeed: 1, range: 75, moveSpeed: 100 },
   lv3Desc: "击杀放出 2 虫兵",
-  // 击杀召唤挂 ArenaScene damageEnemy 死亡钩子
   onRam: () => {},
+  onEnemyKill: (self, world, killed) => {
+    const count = self.level >= 3 ? 2 : 1;
+    for (let k = 0; k < count; k++) {
+      world.deployCritter(killed.x, killed.y, self.stats.dmg * 0.5, 12);
+    }
+  },
 };
 
 export const yuji: CharacterDef = {
@@ -293,7 +298,7 @@ export const chengyu: CharacterDef = {
     const n = self.level === 3 ? 4 : 3;
     const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
     for (let k = 0; k < n && pool.length > 0; k++) {
-      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const t = pool.splice(world.rng.int(0, pool.length - 1), 1)[0];
       aoeAt(world, t.x, t.y, 22, self.stats.dmg);
     }
   },

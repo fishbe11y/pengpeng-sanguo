@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { PASSIVES, PASSIVE_BY_ID, type PassiveDef } from "../src/content/sanguo/passives";
+import { type RunState, freshRun, migrateRun } from "../src/core/economy";
 import {
   ITEM_XP_COST,
-  PASSIVES,
-  type PassiveDef,
   buyItemXp,
   drawPassives,
   itemSellPrice,
   itemXpNeeded,
   sellItem,
-} from "../src/content/sanguo/passives";
-import { type RunState, freshRun, migrateRun } from "../src/core/economy";
+} from "../src/core/items";
 import { Rng } from "../src/core/rng";
 
 const byId = (id: string) => PASSIVES.find((d) => d.id === id) as PassiveDef;
@@ -29,26 +28,29 @@ describe("道具升级经济(原版 buy_screen.lua:1425-1487)", () => {
     const run = freshRun();
     run.passives = [{ id: "vulnerability", level: 1, xp: 0 }];
     // 1→2:2 点经验
-    buyItemXp(run, "vulnerability");
+    buyItemXp(run, "vulnerability", PASSIVE_BY_ID);
     expect(run.passives[0].level).toBe(1);
-    buyItemXp(run, "vulnerability");
+    buyItemXp(run, "vulnerability", PASSIVE_BY_ID);
     expect(run.passives[0].level).toBe(2);
     expect(run.passives[0].xp).toBe(0);
     // 2→3:3 点经验
-    buyItemXp(run, "vulnerability");
-    buyItemXp(run, "vulnerability");
+    buyItemXp(run, "vulnerability", PASSIVE_BY_ID);
+    buyItemXp(run, "vulnerability", PASSIVE_BY_ID);
     expect(run.passives[0].level).toBe(2);
-    buyItemXp(run, "vulnerability");
+    buyItemXp(run, "vulnerability", PASSIVE_BY_ID);
     expect(run.passives[0].level).toBe(3);
     // 3 级拒绝
-    expect(buyItemXp(run, "vulnerability")).toMatchObject({ ok: false, reason: "max" });
+    expect(buyItemXp(run, "vulnerability", PASSIVE_BY_ID)).toMatchObject({ ok: false, reason: "max" });
   });
 
   it("不可升级道具(重击)拒绝升级", () => {
     const run = freshRun();
     run.passives = [{ id: "heavy_impact", level: 1, xp: 0 }];
     expect(byId("heavy_impact").levels).toBeUndefined();
-    expect(buyItemXp(run, "heavy_impact")).toMatchObject({ ok: false, reason: "unlevellable" });
+    expect(buyItemXp(run, "heavy_impact", PASSIVE_BY_ID)).toMatchObject({
+      ok: false,
+      reason: "unlevellable",
+    });
   });
 
   it("卖出按等级计价并回池(池里重新可抽,金币由调用方加)", () => {
@@ -84,7 +86,7 @@ describe("道具等级数值", () => {
   it("4 选 1 抽取排除已拥有", () => {
     const run: RunState = freshRun();
     run.passives = [{ id: "fengrui", level: 1, xp: 0 }];
-    const picks = drawPassives(run, 4, new Rng(3));
+    const picks = drawPassives(run, PASSIVES, 4, new Rng(3));
     expect(picks).toHaveLength(4);
     expect(picks.some((p) => p.id === "fengrui")).toBe(false);
   });

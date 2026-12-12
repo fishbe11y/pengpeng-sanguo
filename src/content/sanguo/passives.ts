@@ -1,9 +1,8 @@
 import { circleOverlap } from "../../core/collision";
-import type { PassiveHooks } from "../../core/combat";
 import type { RunState } from "../../core/economy";
+import type { PassiveSpec } from "../../core/items";
 import type { Mods } from "../../core/mods";
 import { baseMods } from "../../core/mods";
-import type { Rng } from "../../core/rng";
 import type { CharacterId, ClassId } from "../../core/types";
 import { AURAS, CHARACTER_BY_ID } from "./characters";
 import { CLASSES, SYNERGIES } from "./classes";
@@ -16,16 +15,7 @@ import { C, hex } from "./palette";
  * 可升级道具有 1/2/3 级数值(levels),其余为不可升级(unlevellable_items 语义)。
  */
 
-export interface PassiveDef {
-  id: string;
-  name: string;
-  desc: string;
-  /** 1/2/3 级数值(原版 ts(lvl,a,b,c));缺省 = 不可升级 */
-  levels?: readonly [number, number, number];
-  apply: (m: Mods, level: number) => void;
-  /** 战斗事件钩子（单点定义，ArenaScene 通过 dispatchPassiveHook 统一派发） */
-  hooks?: PassiveHooks;
-}
+export type PassiveDef = PassiveSpec;
 /** 取道具当前等级数值 */
 export function lv(level: number, vals: readonly [number, number, number]): number {
   return vals[Math.min(3, Math.max(1, level)) - 1];
@@ -466,7 +456,7 @@ export const PASSIVES: PassiveDef[] = [
         if (world.strategistCount === 0) return;
         const targets = world.enemies.filter((e) => e.alive);
         if (targets.length === 0) return;
-        world.shake(80, 0.004);
+        world.shake(0.34);
         for (const e of targets) {
           world.fx.slash(e.x, e.y - 20, e.x, e.y, C.blue(0));
           world.dealDamage(e, 10 * world.strategistCount, 0, 0, 0, { silent: true });
@@ -549,6 +539,8 @@ export const PASSIVES: PassiveDef[] = [
   },
 ];
 
+export const PASSIVE_BY_ID: Record<string, PassiveDef> = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
+
 /** 按档位求羁绊等级(1 起,0 = 未激活) */
 export function synergyLevel(id: ClassId, count: number): number {
   const def = SYNERGIES.find((s) => s.id === id);
@@ -600,7 +592,7 @@ export function computeMods(run: RunState): Mods {
   }
 
   for (const p of run.passives) {
-    const def = PASSIVES.find((d) => d.id === p.id);
+    const def = PASSIVE_BY_ID[p.id];
     if (def) def.apply(m, p.level ?? 1);
   }
   // 英雄光环(刘备/鲁肃/貂蝉等,定义在 characters.ts AURAS)
@@ -609,78 +601,4 @@ export function computeMods(run: RunState): Mods {
     if (aura) aura(m, mem.level);
   }
   return m;
-}
-
-export const PASSIVE_BY_ID: Record<string, PassiveDef> = Object.fromEntries(PASSIVES.map((p) => [p.id, p]));
-
-/** 统一派发锦囊事件钩子，消除场景层散落的 hasPassive 分支 */
-export function dispatchPassiveHook<K extends keyof PassiveHooks>(
-  run: RunState,
-  hook: K,
-  ...args: Parameters<NonNullable<PassiveHooks[K]>>
-): void {
-  for (const entry of run.passives) {
-    const fn = PASSIVE_BY_ID[entry.id]?.hooks?.[hook] as
-      | ((...a: Parameters<NonNullable<PassiveHooks[K]>>) => void)
-      | undefined;
-    if (fn) fn(...args);
-  }
-}
-
-/** 从剩余池随机抽 n 个不重复道具(排除已拥有的) */
-export function drawPassives(run: RunState, n: number, rng: Rng): PassiveDef[] {
-  const remaining = PASSIVES.filter((d) => !run.passives.some((p) => p.id === d.id));
-  const out: PassiveDef[] = [];
-  const pool = [...remaining];
-  while (out.length < n && pool.length > 0) {
-    const idx = Math.floor(rng.next() * pool.length);
-    out.push(pool.splice(idx, 1)[0]);
-  }
-  return out;
-}
-
-// ---- 道具升级经济(原版 buy_screen.lua ItemCard:1425-1487)----
-
-/** 每点道具经验 5 金(与商店经验同价) */
-export const ITEM_XP_COST = 5;
-
-/** 升级所需经验:1→2 级 2 点,2→3 级 3 点(buy_screen.lua:1425) */
-export function itemXpNeeded(level: number): number {
-  return level === 1 ? 2 : 3;
-}
-
-/** 卖出价:1/2/3 级 = 10/20/30 金(buy_screen.lua:1461-1462) */
-export function itemSellPrice(level: number): number {
-  return level * 10;
-}
-
-export type ItemXpFail = "missing" | "unlevellable" | "max";
-
-/** 商店点击道具:+1 经验,满则升级(原地修改 run.passives) */
-export function buyItemXp(
-  run: RunState,
-  id: string,
-): { ok: boolean; reason?: ItemXpFail; leveledUp?: boolean } {
-  const entry = run.passives.find((p) => p.id === id);
-  if (!entry) return { ok: false, reason: "missing" };
-  const def = PASSIVES.find((d) => d.id === id);
-  if (!def?.levels) return { ok: false, reason: "unlevellable" };
-  if (entry.level >= 3) return { ok: false, reason: "max" };
-  entry.xp = (entry.xp ?? 0) + 1;
-  let leveledUp = false;
-  if (entry.xp >= itemXpNeeded(entry.level)) {
-    entry.xp = 0;
-    entry.level += 1;
-    leveledUp = true;
-  }
-  return { ok: true, leveledUp };
-}
-
-/** 右键卖出:按等级返还金币并回池(从 run.passives 移除即回池) */
-export function sellItem(run: RunState, id: string): number {
-  const idx = run.passives.findIndex((p) => p.id === id);
-  if (idx < 0) return 0;
-  const price = itemSellPrice(run.passives[idx].level ?? 1);
-  run.passives.splice(idx, 1);
-  return price;
 }

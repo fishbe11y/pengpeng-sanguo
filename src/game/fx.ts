@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { C } from "../content/sanguo/palette";
-import { settings } from "../core/settings";
+import { settings } from "../platform/settings";
 import { makeText } from "./text";
 
 interface CircleFx {
@@ -43,6 +43,19 @@ interface MarkerFx {
   x: number;
   y: number;
   t: number;
+}
+
+/** 原地 swap-pop 压缩数组(瞬态特效无顺序要求,零 GC 分配) */
+function compact<T>(arr: T[], keep: (item: T) => boolean): void {
+  let i = 0;
+  while (i < arr.length) {
+    if (keep(arr[i])) {
+      i++;
+    } else {
+      const last = arr.pop() as T;
+      if (i < arr.length) arr[i] = last;
+    }
+  }
 }
 
 /**
@@ -193,10 +206,10 @@ export class FxLayer {
       p.y += p.vy * dt;
     }
     for (const m of this.markers) m.t -= dt;
-    this.circles = this.circles.filter((c) => c.life < c.ttl);
-    this.lines = this.lines.filter((l) => l.life < l.ttl);
-    this.parts = this.parts.filter((p) => p.life < p.ttl);
-    this.markers = this.markers.filter((m) => m.t > 0);
+    compact(this.circles, (c) => c.life < c.ttl);
+    compact(this.lines, (l) => l.life < l.ttl);
+    compact(this.parts, (p) => p.life < p.ttl);
+    compact(this.markers, (m) => m.t > 0);
   }
 
   draw(): void {

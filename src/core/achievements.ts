@@ -1,6 +1,8 @@
-import { platform } from "../platform";
-import type { AchievementId } from "../platform/achievements";
-import type { ProgressData } from "../platform/types";
+export interface ProgressData {
+  bestWave: number;
+  /** 已解锁成就 id 集(本地记录;Steam 上线后 activate 幂等对账) */
+  achievements?: string[];
+}
 
 /**
  * 成就解锁合并(纯函数):去重 + 保留 bestWave。
@@ -8,7 +10,7 @@ import type { ProgressData } from "../platform/types";
  */
 export function mergeAchievementUnlock(
   prev: ProgressData | null,
-  id: AchievementId,
+  id: string,
 ): { fresh: boolean; data: ProgressData } {
   const list = prev?.achievements ?? [];
   if (list.includes(id)) {
@@ -18,11 +20,4 @@ export function mergeAchievementUnlock(
     fresh: true,
     data: { bestWave: prev?.bestWave ?? 0, achievements: [...list, id] },
   };
-}
-
-/** 记录成就解锁到本地进度;返回是否为首次解锁(调用方据此决定是否播演出) */
-export function recordAchievementUnlocked(id: AchievementId): boolean {
-  const { fresh, data } = mergeAchievementUnlock(platform.loadProgress(), id);
-  if (fresh) platform.saveProgress(data);
-  return fresh;
 }

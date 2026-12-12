@@ -1,8 +1,8 @@
-import { circleOverlap } from "../../../core/collision";
+import { circleOverlap, segmentCircleOverlap } from "../../../core/collision";
 import type { CharacterDef } from "../../../core/types";
 import { CLASSES } from "../classes";
 import { C, mix, shade } from "../palette";
-import { classColor, distToSegment, fanShots, nearestEnemies } from "./helpers";
+import { classColor, fanShots, nearestEnemies } from "./helpers";
 
 export const zhangfei: CharacterDef = {
   id: "zhangfei",
@@ -107,7 +107,7 @@ export const taishici: CharacterDef = {
     const ey = self.y + ctx.dirY * reach;
     for (const e of world.enemies) {
       if (!e.alive) continue;
-      if (distToSegment(e.x, e.y, self.x, self.y, ex, ey) < ctx.phantomR + e.radius) {
+      if (segmentCircleOverlap(self.x, self.y, ex, ey, e.x, e.y, ctx.phantomR + e.radius)) {
         e.wallSlamT = Math.max(e.wallSlamT, 1.2);
         e.wallSlamDmg = self.stats.dmg * 0.5;
         world.dealDamage(e, self.stats.dmg * 0.3, ctx.dirX, ctx.dirY, 300);
@@ -312,7 +312,7 @@ export const zuoci: CharacterDef = {
     fire: (self, world) => {
       const pool = world.enemies.filter((e) => e.alive);
       if (pool.length === 0) return;
-      const t = pool[Math.floor(Math.random() * pool.length)];
+      const t = world.rng.pick(pool);
       world.dotArea(t.x, t.y, 30, self.stats.dmg, 4);
     },
   },
@@ -361,6 +361,10 @@ export const zhangxiu: CharacterDef = {
       );
     }
   },
+  onEnemyKill: (self, world, killed) => {
+    const gold = self.level >= 3 ? 2 : 1;
+    world.addGold(gold, killed.x, killed.y - killed.def.radius - 20);
+  },
 };
 
 export const zhenmi: CharacterDef = {
@@ -408,7 +412,7 @@ export const zhangjiao: CharacterDef = {
       const jumps = lv >= 3 ? 5 : 3;
       const pool = world.enemies.filter((e) => e.alive);
       if (pool.length === 0) return;
-      let cur = pool[Math.floor(Math.random() * pool.length)];
+      let cur = world.rng.pick(pool);
       const hit = new Set([cur]);
       let dmg = self.stats.dmg * 1.2;
       for (let k = 0; k < jumps && cur; k++) {
@@ -503,7 +507,7 @@ export const xuyou: CharacterDef = {
     const t = nearestEnemies(world, ctx.impactX, ctx.impactY, 8);
     if (t.length === 0) return;
     const cursedCount = world.enemies.filter((e) => e.alive && e.curseT > 0).length;
-    const target = t[Math.floor(Math.random() * t.length)];
+    const target = world.rng.pick(t);
     const mult = self.level === 3 ? 5 : 3;
     world.dealDamage(target, self.stats.dmg * mult * Math.max(1, cursedCount), ctx.dirX, ctx.dirY, 60);
     world.fx.damageText(target.x, target.y - 20, "债!", "#ffd94a", 2);

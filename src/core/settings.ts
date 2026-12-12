@@ -1,5 +1,14 @@
-import { platform } from "../platform";
-import type { SettingsData } from "../platform/types";
+/** 玩家设置:主菜单/暂停可改,即时生效并持久化 */
+export interface SettingsData {
+  sfxVolume: number;
+  bgmVolume: number;
+  /** 一键静音(战斗中 M 键/暂停面板):压过两条音量,增益直接置 0 */
+  muted: boolean;
+  /** BGM 曲目索引(内置曲目表,循环切换) */
+  bgmTrack: number;
+  screenShake: boolean;
+  damageNumbers: boolean;
+}
 
 export const DEFAULT_SETTINGS: SettingsData = {
   sfxVolume: 0.8,
@@ -31,16 +40,4 @@ export function mergeSettings(raw: Partial<SettingsData> | null | undefined): Se
     damageNumbers:
       typeof raw.damageNumbers === "boolean" ? raw.damageNumbers : DEFAULT_SETTINGS.damageNumbers,
   };
-}
-
-/** 全局设置单例;BootScene 调 loadSettings 完成初始化,各处改完调 saveSettings */
-export const settings: SettingsData = { ...DEFAULT_SETTINGS };
-
-export function loadSettingsInto(prefill?: Partial<SettingsData>): SettingsData {
-  Object.assign(settings, mergeSettings(prefill ?? platform.loadSettings()));
-  return settings;
-}
-
-export function saveSettings(): void {
-  platform.saveSettings({ ...settings });
 }

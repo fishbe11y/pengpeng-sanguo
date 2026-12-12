@@ -1,3 +1,6 @@
+import { mergeAchievementUnlock } from "../core/achievements";
+import { platform } from "./index";
+
 /**
  * 成就清单:id 一经上架即冻结,须与 Steamworks 后台建表一一对应(建表按本文件为准)。
  * 触发点:首次克复/到达第 10 关 → ArenaScene.levelClear;首杀渠帅 → ArenaScene boss 死亡;
@@ -19,3 +22,10 @@ export const ACH_DEFS: Record<AchievementId, { name: string; desc: string }> = {
   slay_boss: { name: "渠帅授首", desc: "斩杀黄巾渠帅" },
   clear_game: { name: "直捣黄龙", desc: "通关 25 关,进入 NG+" },
 };
+
+/** 记录成就解锁到本地进度;返回是否为首次解锁(调用方据此决定是否播演出) */
+export function recordAchievementUnlocked(id: AchievementId): boolean {
+  const { fresh, data } = mergeAchievementUnlock(platform.loadProgress(), id);
+  if (fresh) platform.saveProgress(data);
+  return fresh;
+}

@@ -1,6 +1,7 @@
+import { segmentCircleOverlap } from "../../../core/collision";
 import type { CharacterDef } from "../../../core/types";
 import { C, shade } from "../palette";
-import { aoeAt, classColor, distToSegment, nearestEnemies } from "./helpers";
+import { aoeAt, classColor, nearestEnemies } from "./helpers";
 
 export const guanping: CharacterDef = {
   id: "guanping",
@@ -18,7 +19,7 @@ export const guanping: CharacterDef = {
     const ey = self.y + ctx.dirY * reach;
     for (const e of world.enemies) {
       if (!e.alive) continue;
-      if (distToSegment(e.x, e.y, self.x, self.y, ex, ey) < ctx.phantomR + e.radius) {
+      if (segmentCircleOverlap(self.x, self.y, ex, ey, e.x, e.y, ctx.phantomR + e.radius)) {
         world.dealDamage(e, self.stats.dmg * 0.7 * ctx.mult, ctx.dirX, ctx.dirY, 120);
       }
     }
@@ -83,7 +84,7 @@ export const fazheng: CharacterDef = {
     const n = self.level === 3 ? 2 : 1;
     const pool = nearestEnemies(world, ctx.impactX, ctx.impactY, 12);
     for (let k = 0; k < n && pool.length > 0; k++) {
-      const t = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const t = pool.splice(world.rng.int(0, pool.length - 1), 1)[0];
       aoeAt(world, t.x, t.y, 24, self.stats.dmg * 1.2);
     }
   },

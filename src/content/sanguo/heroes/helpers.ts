@@ -13,22 +13,6 @@ export function classColor(ids: ClassId[]): number {
   return ids.length > 1 ? shade(mixed, -2) : mixed;
 }
 
-export function distToSegment(
-  px: number,
-  py: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-): number {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const l2 = dx * dx + dy * dy;
-  if (l2 === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
-  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
-}
-
 /** 最近的 n 个存活敌人(可选排除,用于连锁/索敌) */
 export function nearestEnemies(
   world: CombatWorld,

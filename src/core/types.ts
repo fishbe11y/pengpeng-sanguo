@@ -1,4 +1,4 @@
-import type { PeriodicDef, RamEffect } from "./combat";
+import type { KillEffect, PeriodicDef, RamEffect } from "./combat";
 import type { Mods } from "./mods";
 
 export type ClassId =
@@ -137,6 +137,8 @@ export interface CharacterDef {
   onRam?: RamEffect;
   /** 周期性自动动作（单点定义，HERO_PERIODICS 自动派生） */
   periodic?: PeriodicDef;
+  /** 击杀敌人触发钩子（单点定义，HERO_ON_KILL 自动派生） */
+  onEnemyKill?: KillEffect;
 }
 
 export interface EnemyDef {

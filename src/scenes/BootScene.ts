@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import { CHARACTER_BY_ID, heroGlyph } from "../content/sanguo/characters";
 import { ICON_KEYS } from "../content/sanguo/icons";
-import { loadSettingsInto } from "../core/settings";
 import { FONT_SIZES, familyFor } from "../game/text";
 import { platformReady } from "../platform";
+import { loadSettingsInto } from "../platform/settings";
 
 export class BootScene extends Phaser.Scene {
   constructor() {

@@ -23,28 +23,28 @@ export interface ProjectileOpts {
 export class Projectile {
   x: number;
   y: number;
+  /** 上一步坐标:用于线段-圆扫掠碰撞,防止高弹速穿模 */
+  px: number;
+  py: number;
   dead = false;
   /** 剩余穿透次数 */
   pierceLeft = 0;
   private readonly hitSet = new Set<Enemy>();
   private life = 0;
   private readonly ttl: number;
-  private readonly gfx: Phaser.GameObjects.Graphics;
   /** 当前速度(spin 旋转 / 追踪转向都会改写,与 opts 初值解耦) */
   private curVx: number;
   private curVy: number;
 
-  constructor(
-    scene: Phaser.Scene,
-    readonly opts: ProjectileOpts,
-  ) {
+  constructor(readonly opts: ProjectileOpts) {
     this.x = opts.x;
     this.y = opts.y;
+    this.px = opts.x;
+    this.py = opts.y;
     this.curVx = opts.vx;
     this.curVy = opts.vy;
     this.ttl = opts.ttl ?? 2.2;
     this.pierceLeft = opts.pierce ?? 0;
-    this.gfx = scene.add.graphics().setDepth(4);
   }
 
   /** 穿透去重:该敌人本次飞行是否已吃过伤害 */
@@ -85,6 +85,8 @@ export class Projectile {
   }
 
   step(dt: number): void {
+    this.px = this.x;
+    this.py = this.y;
     if (this.opts.spin) {
       // 螺旋轨迹:速度矢量按角速度旋转
       const a = this.opts.spin * dt;
@@ -100,22 +102,17 @@ export class Projectile {
     if (this.life > this.ttl) this.dead = true;
   }
 
-  draw(): void {
-    const g = this.gfx;
-    g.clear();
-    // 沿速度反方向拖出彩色尾迹
-    const l = Math.hypot(this.opts.vx, this.opts.vy) || 1;
-    const tailX = this.x - (this.opts.vx / l) * 7;
-    const tailY = this.y - (this.opts.vy / l) * 7;
+  /** 绘制到共享弹幕 Graphics 层(避免每颗子弹单独建 Graphics 打断批处理) */
+  draw(g: Phaser.GameObjects.Graphics): void {
+    // 沿当前速度反方向拖出彩色尾迹
+    const l = Math.hypot(this.curVx, this.curVy) || 1;
+    const tailX = this.x - (this.curVx / l) * 7;
+    const tailY = this.y - (this.curVy / l) * 7;
     g.lineStyle(1, this.opts.color, 0.55);
     g.lineBetween(tailX, tailY, this.x, this.y);
     g.fillStyle(C.fg(0), 1);
     g.fillCircle(this.x, this.y, this.radius);
     g.fillStyle(this.opts.color, 1);
     g.fillCircle(this.x, this.y, this.radius - 1);
-  }
-
-  destroy(): void {
-    this.gfx.destroy();
   }
 }

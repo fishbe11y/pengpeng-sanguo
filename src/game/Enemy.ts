@@ -105,7 +105,6 @@ export class Enemy {
   }
 
   draw(): void {
-    this.animT += 1 / 60;
     const g = this.gfx;
     g.clear();
     const flash = this.hitFlash > 0;

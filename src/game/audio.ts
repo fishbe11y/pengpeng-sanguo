@@ -1,4 +1,4 @@
-import { saveSettings, settings } from "../core/settings";
+import { saveSettings, settings } from "../platform/settings";
 
 /**
  * 程序合成 8-bit 音效 + chiptune BGM(Web Audio,零素材零授权)。

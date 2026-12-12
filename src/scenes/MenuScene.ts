@@ -3,17 +3,16 @@ import { CHARACTER_BY_ID } from "../content/sanguo/characters";
 import { UI_ICON } from "../content/sanguo/icons";
 import { C, hex } from "../content/sanguo/palette";
 import { freshRun } from "../core/economy";
-import { PathHistory } from "../core/formation";
 import { session } from "../core/session";
-import { loadSettingsInto, saveSettings, settings } from "../core/settings";
-import { Unit } from "../game/Unit";
+import { PreviewSnake } from "../game/PreviewSnake";
 import { BGM_TRACK_NAMES, applyVolumes, setBgmTrack, sfx } from "../game/audio";
 import { drawBoardBackground } from "../game/background";
 import { GamepadNav } from "../game/gamepad";
 import { makeText } from "../game/text";
 import { circleReveal, circleTransition } from "../game/transition";
-import { UI, drawPanel } from "../game/ui";
+import { UI, drawPanel, rectContains, wrapIndex } from "../game/ui";
 import { platform } from "../platform";
+import { loadSettingsInto, saveSettings, settings } from "../platform/settings";
 
 /** 设置行标签 → 图标 key */
 const SETTING_ICON: Record<string, string> = {
@@ -43,11 +42,8 @@ export class MenuScene extends Phaser.Scene {
   /** 设置面板手柄焦点行 0..5(0/1 滑条 2/3 开关 4 曲目 5 返回;-1 未用) */
   private gpCursor = -1;
 
-  // 背景游走的武将蛇(与商店一致的点睛细节):只在下部条带走,不穿菜单
-  private preview: Unit[] = [];
-  private previewPath = new PathHistory();
-  private previewTarget = { x: 320, y: 300 };
-  private previewTimer = 0;
+  // 背景游走的武将蛇(与商店共用 PreviewSnake):只在下部条带走,不穿菜单
+  private preview!: PreviewSnake;
 
   constructor() {
     super("menu");
@@ -128,7 +124,7 @@ export class MenuScene extends Phaser.Scene {
   private itemAt(x: number, y: number): number {
     for (let i = 0; i < this.items.length; i++) {
       const iy = MENU.y + 8 + i * MENU.itemH;
-      if (x >= MENU.x && x <= MENU.x + MENU.w && y >= iy && y < iy + MENU.itemH - 4) {
+      if (rectContains({ x: MENU.x, y: iy, w: MENU.w, h: MENU.itemH - 4 }, x, y)) {
         return i;
       }
     }
@@ -227,7 +223,7 @@ export class MenuScene extends Phaser.Scene {
     this.settingsTexts = [];
     this.settingsImgs = [];
     if (!this.showSettings) {
-      for (const u of this.preview) u.depth = 2;
+      this.preview.setDepth(2);
       this.items.forEach((item, i) => {
         const y = MENU.y + 8 + i * MENU.itemH;
         this.menuTexts.push(
@@ -239,7 +235,7 @@ export class MenuScene extends Phaser.Scene {
         );
       });
     } else {
-      for (const u of this.preview) u.depth = 0; // 设置展开时蛇压到面板底下
+      this.preview.setDepth(0); // 设置展开时蛇压到面板底下
       const top = SETTINGS.y + 8;
       const rows: { label: string; value: () => string; color: number }[] = [
         { label: "音效", value: () => `${Math.round(settings.sfxVolume * 100)}`, color: C.fgAlt(0) },
@@ -295,51 +291,28 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildPreview(): void {
-    this.preview = Object.values(CHARACTER_BY_ID)
-      .slice(0, 8)
-      .map((def, i) => new Unit(this, def, 320 - i * 26, 270, 1));
-    for (const u of this.preview) u.depth = 2;
-    this.previewPath.push({ x: 320, y: 270 });
-  }
-
-  private updatePreview(dt: number): void {
-    if (this.preview.length === 0) return;
-    const leader = this.preview[0];
-    this.previewTimer -= dt;
-    const dx = this.previewTarget.x - leader.x;
-    const dy = this.previewTarget.y - leader.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 12 || this.previewTimer <= 0) {
-      // 只在底部条带走,不穿标题与面板
-      this.previewTarget = { x: 50 + Math.random() * 540, y: 272 + Math.random() * 58 };
-      this.previewTimer = 2 + Math.random() * 3;
-    } else {
-      leader.x += (dx / d) * 42 * dt;
-      leader.y += (dy / d) * 42 * dt;
-    }
-    this.previewPath.push({ x: leader.x, y: leader.y });
-    for (let i = 1; i < this.preview.length; i++) {
-      const u = this.preview[i];
-      const target = this.previewPath.sample(i * 26);
-      const f = Math.min(1, dt * 10);
-      u.x += (target.x - u.x) * f;
-      u.y += (target.y - u.y) * f;
-    }
-    for (const u of this.preview) u.draw();
+    this.preview = new PreviewSnake(this, { x: 50, y: 272, w: 540, h: 58 }, 2);
+    this.preview.rebuild(
+      Object.values(CHARACTER_BY_ID)
+        .slice(0, 8)
+        .map((def) => ({ def })),
+      320,
+      270,
+    );
   }
 
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
-    this.updatePreview(dt);
+    this.preview.step(dt);
     // 手柄:十字键/左摇杆移动焦点,A 确认,B 返回(与键盘/鼠标共用 hover 与动作)
     const pad = this.input.gamepad?.getPad(0) ?? null;
     if (!this.showSettings) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.UP) || Phaser.Input.Keyboard.JustDown(this.keys.W)) {
-        this.hover = (this.hover - 1 + this.items.length) % this.items.length;
+        this.hover = wrapIndex(this.hover, -1, this.items.length);
         this.rebuildMenuUi();
       }
       if (Phaser.Input.Keyboard.JustDown(this.keys.DOWN) || Phaser.Input.Keyboard.JustDown(this.keys.S)) {
-        this.hover = (this.hover + 1) % this.items.length;
+        this.hover = wrapIndex(this.hover, 1, this.items.length);
         this.rebuildMenuUi();
       }
       if (
@@ -350,7 +323,7 @@ export class MenuScene extends Phaser.Scene {
       }
       const v = this.gp.vertical(pad);
       if (v !== 0) {
-        this.hover = (this.hover + v + this.items.length) % this.items.length;
+        this.hover = wrapIndex(this.hover, v, this.items.length);
         this.gpCursor = -1;
         this.rebuildMenuUi();
       }
@@ -361,7 +334,7 @@ export class MenuScene extends Phaser.Scene {
       const rows = 6; // 音效/音乐/震屏/伤害数字/曲目/返回
       const v = this.gp.vertical(pad);
       if (v !== 0) {
-        this.gpCursor = this.gpCursor < 0 ? 0 : (this.gpCursor + v + rows) % rows;
+        this.gpCursor = wrapIndex(this.gpCursor, v, rows);
         this.rebuildMenuUi();
       }
       if (this.gp.pressed(pad, 1)) {

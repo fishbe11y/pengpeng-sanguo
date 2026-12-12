@@ -60,12 +60,13 @@ export interface CombatFx {
   damageText(x: number, y: number, text: string, color: string, scale?: number): void;
 }
 
-/** 武将撞击特效与周期动作共享的世界接口（ArenaScene 实现） */
+/** 武将撞击特效与周期动作共享的世界接口（CombatSim 实现） */
 export interface CombatWorld {
   units: CombatUnit[];
   enemies: CombatEnemy[];
   fx: CombatFx;
-  mods: Mods;
+  readonly mods: Mods;
+  readonly rng: Rng;
   spawnProjectile(
     x: number,
     y: number,
@@ -101,6 +102,8 @@ export interface CombatWorld {
   healLowestUnit(amount: number): void;
   /** 给血量最低的武将施加"神佑":下一次致死伤害免死满血 */
   blessLowestUnit(): void;
+  /** 增加金币并弹出飘字提示 */
+  addGold(amount: number, x: number, y: number): void;
 }
 
 /** 一次蛇头撞击的上下文 */
@@ -116,6 +119,8 @@ export interface RamContext {
 }
 
 export type RamEffect = (self: CombatUnit, world: CombatWorld, ctx: RamContext) => void;
+
+export type KillEffect = (self: CombatUnit, world: CombatWorld, killed: CombatEnemy) => void;
 
 export interface PeriodicDef {
   interval: (level: 1 | 2 | 3) => number;
@@ -151,7 +156,7 @@ export interface PassiveCombatWorld {
   ): void;
   addGold(amount: number, x: number, y: number): void;
   triggerHarden(duration: number, x: number, y: number): void;
-  shake(duration: number, intensity: number): void;
+  shake(trauma: number): void;
   message(text: string, color: string): void;
 }
 

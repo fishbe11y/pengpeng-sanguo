@@ -34,10 +34,8 @@ export class Construct {
   private animT = Math.random() * 10;
   private aimX = 1;
   private aimY = 0;
-  private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(
-    scene: Phaser.Scene,
     readonly kind: ConstructKind,
     x: number,
     y: number,
@@ -47,7 +45,6 @@ export class Construct {
     this.x = x;
     this.y = y;
     this.life = lifetime;
-    this.gfx = scene.add.graphics().setDepth(3);
   }
 
   /** @returns "expired" 寿命耗尽 / "hit" 自爆命中 / null 仍在场 */
@@ -146,9 +143,8 @@ export class Construct {
     world.fx.burst(this.x, this.y, C.orange(0), 10, 80);
   }
 
-  draw(): void {
-    const g = this.gfx;
-    g.clear();
+  /** 绘制到共享构造体 Graphics 层 */
+  draw(g: Phaser.GameObjects.Graphics): void {
     if (this.kind === "turret") {
       // 方块底座 + 炮管线,寿命末端闪烁
       const blink = this.life < 2 && Math.floor(this.animT * 6) % 2 === 0;
@@ -177,9 +173,5 @@ export class Construct {
       g.fillStyle(C.orange(0), 1);
       g.fillCircle(this.x, this.y, r * 0.5);
     }
-  }
-
-  destroy(): void {
-    this.gfx.destroy();
   }
 }

@@ -6,15 +6,16 @@ import type { Enemy } from "./Enemy";
 export class EnemyProjectile {
   x: number;
   y: number;
+  /** 上一步坐标:用于线段-圆扫掠碰撞 */
+  px: number;
+  py: number;
   dmg: number;
   dead = false;
   radius = 2;
   private life = 0;
   private readonly ttl = 3.5;
-  private readonly gfx: Phaser.GameObjects.Graphics;
 
   constructor(
-    scene: Phaser.Scene,
     x: number,
     y: number,
     readonly vx: number,
@@ -26,27 +27,25 @@ export class EnemyProjectile {
   ) {
     this.x = x;
     this.y = y;
+    this.px = x;
+    this.py = y;
     this.dmg = dmg;
-    this.gfx = scene.add.graphics().setDepth(4);
   }
 
   step(dt: number): void {
+    this.px = this.x;
+    this.py = this.y;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.life += dt;
     if (this.life > this.ttl) this.dead = true;
   }
 
-  draw(): void {
-    const g = this.gfx;
-    g.clear();
+  /** 绘制到共享弹幕 Graphics 层 */
+  draw(g: Phaser.GameObjects.Graphics): void {
     g.fillStyle(this.color, 1);
     g.fillCircle(this.x, this.y, 2);
     g.fillStyle(C.fg(0), 1);
     g.fillCircle(this.x, this.y, 0.8);
-  }
-
-  destroy(): void {
-    this.gfx.destroy();
   }
 }
